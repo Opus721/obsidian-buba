@@ -6,7 +6,9 @@ What changed in each release of Buba, in plain words. The newest release is at t
 
 - In a project, add a Milestone property to create stages such as “Design” and “Beta”. A task can take one milestone from its project. Open a milestone to see the tasks assigned to it across teams. Moving a task to another project clears its former milestone.
 - Connect a GitHub repository through the agents’ service to see the pull request and branch on the corresponding task. Task bases with GitHub status rules can also update the task status from a pull request.
-- The Linear migration tool can import a test copy with tasks, projects, milestones, links, comments and attachments. It keeps the original comment authors and identifies comments for which Linear supplied only the latest revision.
+- Open **My tasks** to see assignments from the task bases you select. Create a task from that view and Buba assigns it to you.
+- Choose **Copy link** from a folder menu to copy a direct link that opens the folder in Buba.
+- Insert and edit Mermaid diagrams directly in task content and Buba pages.
 - In a base already open to agents, image sharing has its own setting. Once enabled, agents can attach an image to a file field or a comment. The device verifies the file before confirming the change.
 - In the asset grid, right-click a file and choose “Copy path” to paste its full path into a chat. Select several files and choose “Copy paths” to paste one path per line, in the order shown in the grid. On a phone, the paths start at the vault root.
 - Folder, tag and base disclosure arrows now align vertically with their labels in the default and Buba themes.
