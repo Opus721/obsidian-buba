@@ -1,8 +1,9 @@
 /* Obsidian's embed hover paints an outer and an inner shadow inside a paint-contained widget.
    Keep one real border on the same box in every state so no side can lose part of the outline. */
 .markdown-source-view.mod-cm6 .cm-embed-block.cm-lang-mermaid:has(> .buba-mermaid-actions) {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr auto 1fr;
   box-sizing: border-box;
   gap: var(--size-4-1);
   min-inline-size: 0;
@@ -29,9 +30,15 @@
   max-inline-size: 100%;
 }
 
+/* Pele reserves a strip beside wide SVGs for its inline zoom controls. The Buba viewer owns zoom. */
+.cm-lang-mermaid:has(> .buba-mermaid-actions) .mermaid > .pele-zoom {
+  display: none !important;
+}
+
 .cm-lang-mermaid:has(> .buba-mermaid-actions) .mermaid > svg {
   display: block;
-  max-inline-size: 100%;
+  margin-inline: auto !important;
+  max-inline-size: 100% !important;
   block-size: auto;
 }
 
@@ -43,12 +50,18 @@
 }
 
 .cm-lang-mermaid > .buba-mermaid-actions {
-  align-self: flex-end;
+  grid-row: 1;
+  justify-self: end;
   max-inline-size: 100%;
   padding-inline: var(--size-2-1);
   border-radius: var(--buba-radius-pill);
   background-color: var(--buba-pill);
   box-shadow: inset 0 0 0 var(--buba-hairline-width) var(--buba-hairline);
+}
+
+/* Matching outer rows keep the artwork centered even when the touch toolbar wraps. */
+.cm-lang-mermaid:has(> .buba-mermaid-actions) > :is(.mermaid-wrapper, .mermaid) {
+  grid-row: 2;
 }
 
 .buba-mermaid-actions > button.clickable-icon {
