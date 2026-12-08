@@ -64,7 +64,7 @@ export function currentLanguage(): UiLanguage {
 }
 
 /**
- * Translates `key` of `dictionary` into the current language, falling back to the English text. Plural forms
+ * Translates `key` into the selected language (current by default), falling back to English. Plural forms
  * follow `vars.count` and the rules of the language whose text was used; `{name}` takes the value from `vars`
  * (numbers formatted for the language), an unknown name stays as is.
  */
@@ -72,9 +72,11 @@ export function translate<S extends Source>(
   dictionary: Dictionary<S>,
   key: keyof S & string,
   vars?: Vars,
+  languageOverride?: UiLanguage,
 ): string {
-  const pseudo = current === PSEUDO;
-  const language: Language = pseudo ? 'en' : (current as Language);
+  const selected = languageOverride ?? current;
+  const pseudo = selected === PSEUDO;
+  const language: Language = pseudo ? 'en' : selected;
   const own =
     language === 'en' ? undefined : (dictionary[language as keyof Dictionary<S>] as Partial<Source>)?.[key];
   const from: Language = own === undefined ? 'en' : language;
@@ -83,21 +85,38 @@ export function translate<S extends Source>(
   const text =
     typeof entry === 'string'
       ? entry
-      : (entry[new Intl.PluralRules(from).select(typeof count === 'number' ? count : Number.NaN)] ??
-        entry.other);
+      : (entry[pluralRules(from).select(typeof count === 'number' ? count : Number.NaN)] ?? entry.other);
   const template = pseudo ? pseudoText(text) : text;
   return template.replace(/\{(\w+)\}/g, (whole, name: string) => {
     const value = vars?.[name];
     if (value === undefined) return whole;
-    return typeof value === 'number' ? new Intl.NumberFormat(from).format(value) : value;
+    return typeof value === 'number' ? numberFormat(from).format(value) : value;
   });
 }
 
-/** Translator for a module dictionary: `t('key')`, `t('key', { name })`, `t('pluralKey', { count })`. */
+/* 
+                                                                                                                    
+                                                                                         
+ */
+const plurals = new Map<string, Intl.PluralRules>();
+const numbers = new Map<string, Intl.NumberFormat>();
+function pluralRules(language: string): Intl.PluralRules {
+  let rules = plurals.get(language);
+  if (!rules) plurals.set(language, (rules = new Intl.PluralRules(language)));
+  return rules;
+}
+function numberFormat(language: string): Intl.NumberFormat {
+  let format = numbers.get(language);
+  if (!format) numbers.set(language, (format = new Intl.NumberFormat(language)));
+  return format;
+}
+
+/** Module translator; an explicit language pins a caller's locale without changing global UI state. */
 export function translator<S extends Source>(
   dictionary: Dictionary<S>,
+  language?: UiLanguage,
 ): <K extends keyof S & string>(key: K, ...args: Args<S[K]>) => string {
-  return (key, ...args) => translate(dictionary, key, args[0]);
+  return (key, ...args) => translate(dictionary, key, args[0], language);
 }
 
 const PLAIN = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';

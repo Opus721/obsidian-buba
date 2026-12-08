@@ -6,26 +6,63 @@
 // window: Enter and Space do nothing until the user clicks or tabs to a button.
 import { ButtonComponent, Modal, Notice, type App, type Plugin } from 'obsidian';
 import { t } from '../../core/i18n/dict/settings.ts';
-import { enabling, setupPlan, type SetupItem } from '../../core/settings/setup.ts';
+import {
+  enabling,
+  recommendPlan,
+  setupPlan,
+  type Recommendation,
+  type SetupItem,
+} from '../../core/settings/setup.ts';
 import { JOURNAL_DIR } from '../../core/storage/types.ts';
 import { linksSettingAnswered, saveLinksSettingAnswer } from '../../platform/files/links-setting.ts';
-import { coreFlag, enableCoreFlag, markShown, shownItems } from '../../platform/setup.ts';
+import {
+  applyRecommendation,
+  coreFlag,
+  enableCoreFlag,
+  markShown,
+  recommendedValues,
+  shownItems,
+} from '../../platform/setup.ts';
+import { groupTitle } from '../../platform/ui/section-title.ts';
+import './setup-window.css';
+import { markBubaModal } from '../../platform/ui/buba-modal.ts';
 
-/**
- * Items use Obsidian's own wording; the journal folder is substituted because folder names are not
- * translated.
- */
-const TEXT: Record<SetupItem, () => string> = {
-  alwaysUpdateLinks: () => t('setupLinks'),
-  showUnsupportedFiles: () => t('setupShowAll', { folder: JOURNAL_DIR }),
-  sync: () => t('setupSync', { folder: JOURNAL_DIR }),
+type Copy = { title: string; help: string; path: string };
+
+/** Paths use Obsidian's own setting names; the service folder stays in its original spelling. */
+const TEXT: Record<SetupItem | Recommendation, () => Copy> = {
+  alwaysUpdateLinks: () => ({
+    title: t('setupLinksTitle'),
+    help: t('setupLinksHelp'),
+    path: t('setupLinksPath'),
+  }),
+  showUnsupportedFiles: () => ({
+    title: t('setupFilesTitle'),
+    help: t('setupFilesHelp', { folder: JOURNAL_DIR }),
+    path: t('setupFilesPath'),
+  }),
+  sync: () => ({
+    title: t('setupSyncTitle'),
+    help: t('setupSyncHelp', { folder: JOURNAL_DIR }),
+    path: t('setupSyncPath'),
+  }),
+  attachmentsHere: () => ({
+    title: t('setupAttachmentsTitle'),
+    help: t('setupAttachmentsHelp'),
+    path: t('setupAttachmentsPath'),
+  }),
+  notesHere: () => ({
+    title: t('setupNotesTitle'),
+    help: t('setupNotesHelp'),
+    path: t('setupNotesPath'),
+  }),
 };
 
 const windows = new WeakMap<App, SetupModal>();
 
-function showSetupWindow(app: App, items: SetupItem[]): void {
+function showSetupWindow(app: App, items: SetupItem[], recommended: Recommendation[]): void {
   windows.get(app)?.close();
-  const modal = new SetupModal(app, items, () => windows.delete(app));
+  const modal = new SetupModal(app, items, recommended, () => windows.delete(app));
   windows.set(app, modal);
   modal.open();
 }
@@ -40,6 +77,7 @@ export function openSetupWindow(app: App): void {
       linksAnswered: false,
       unsupported: coreFlag(app, 'showUnsupportedFiles'),
     }),
+    recommendPlan([], recommendedValues(app)),
   );
 }
 
@@ -52,8 +90,9 @@ export function registerSetupWindow(plugin: Plugin): void {
       linksAnswered: linksSettingAnswered(app),
       unsupported: coreFlag(app, 'showUnsupportedFiles'),
     });
-    if (!items.length) return;
-    showSetupWindow(app, items);
+    const recommended = recommendPlan(shownItems(app), recommendedValues(app));
+    if (!items.length && !recommended.length) return;
+    showSetupWindow(app, items, recommended);
   });
   // The plugin was disabled while the window is open: it closes without an answer.
   plugin.register(() => windows.get(app)?.close());
@@ -63,13 +102,25 @@ type Answer = 'enable' | 'decline' | 'seen';
 
 class SetupModal extends Modal {
   readonly #items: SetupItem[];
+  readonly #recommended: Recommendation[];
+  /** Recommendations ticked: all at first, the person unticks what they don't want. */
+  readonly #ticked = new Set<Recommendation>();
   readonly #closed: () => void;
   #answer: Answer | null = null;
   #buttons: HTMLElement | null = null;
+  /*                                                                         */
+  #required: HTMLElement | null = null;
+  #recommendTitle: HTMLElement | null = null;
+  readonly #ticks = new Map<Recommendation, HTMLInputElement>();
+  /*                                                                            */
+  readonly #groupsDone = new Set<'required' | 'recommended'>();
 
-  constructor(app: App, items: SetupItem[], closed: () => void) {
+  constructor(app: App, items: SetupItem[], recommended: Recommendation[], closed: () => void) {
     super(app);
+    markBubaModal(this);
     this.#items = items;
+    this.#recommended = recommended;
+    for (const id of recommended) this.#ticked.add(id);
     this.#closed = closed;
   }
 
@@ -83,15 +134,54 @@ class SetupModal extends Modal {
 
   override onOpen(): void {
     this.containerEl.addClass('mod-confirmation');
+    this.modalEl.addClass('buba-setup');
     this.setTitle(t('groupObsidian'));
-    // Items are paragraphs right in the content, like the text of Obsidian's confirmation dialogs, so the
-    // text margins are the content margins on both sides. A bulleted list shifted the text by its own left
-    // indent.
-    for (const item of this.#items)
-      this.contentEl.createEl('p', { cls: 'buba-setup-item', text: TEXT[item]() });
-    this.contentEl.createEl('p', { text: t('setupLater') });
+    //                                                                                                                     
+    //                                                                                                                
+    if (this.#items.length) {
+      const enable = enabling(this.#items).length
+        ? { text: t('setupEnableAll'), onClick: () => void this.#enableRequired() }
+        : undefined;
+      this.#required = groupTitle(this.contentEl, t('setupRequired'), 'buba-setup-group', {
+        first: true,
+        action: enable,
+      });
+      for (const item of this.#items) {
+        const row = this.contentEl.createDiv({ cls: 'buba-setup-item' });
+        const { title, help, path } = TEXT[item]();
+        row.createDiv({ cls: 'buba-setup-title', text: title });
+        row.createDiv({ cls: 'buba-setup-help', text: help });
+        row.createDiv({ cls: 'buba-setup-path', text: path });
+      }
+    }
+    if (this.#recommended.length) {
+      this.#recommendTitle = groupTitle(this.contentEl, t('setupRecommend'), 'buba-setup-group', {
+        first: !this.#items.length,
+        action: { text: t('setupEnableAll'), onClick: () => void this.#enableRecommended() },
+      });
+      for (const id of this.#recommended) {
+        const { title, help, path } = TEXT[id]();
+        const row = this.contentEl.createDiv({ cls: 'buba-setup-item buba-setup-recommend' });
+        const label = row.createEl('label', { cls: 'buba-setup-choice' });
+        const tick = label.createEl('input', {
+          type: 'checkbox',
+          cls: 'buba-square-check',
+          attr: { 'aria-describedby': 'buba-setup-help-' + id + ' buba-setup-path-' + id },
+        });
+        label.createSpan({ cls: 'buba-setup-title', text: title });
+        row.createDiv({ cls: 'buba-setup-help', text: help, attr: { id: 'buba-setup-help-' + id } });
+        row.createDiv({ cls: 'buba-setup-path', text: path, attr: { id: 'buba-setup-path-' + id } });
+        tick.checked = true;
+        this.#ticks.set(id, tick);
+        tick.addEventListener('change', () => {
+          if (tick.checked) this.#ticked.add(id);
+          else this.#ticked.delete(id);
+        });
+      }
+    }
+    this.contentEl.createEl('p', { cls: 'buba-setup-later', text: t('setupLater') });
     const buttons = (this.#buttons = this.modalEl.createDiv({ cls: 'modal-button-container' }));
-    if (enabling(this.#items).length) {
+    if (enabling(this.#items).length || this.#recommended.length) {
       new ButtonComponent(buttons)
         .setButtonText(t('enable'))
         .setCta()
@@ -115,12 +205,56 @@ class SetupModal extends Modal {
     this.#closed();
   }
 
+  /*                                                                     */
+  #done(title: HTMLElement | null): void {
+    const action = title?.querySelector<HTMLElement>('.buba-group-title-action');
+    if (!action) return;
+    action.setText(t('setupEnabledAll'));
+    action.addClass('is-done');
+    action.removeAttribute('role');
+  }
+
+  /*                                                                                                */
+  async #enableRequired(): Promise<void> {
+    if (this.#answer || this.#groupsDone.has('required')) return;
+    this.#groupsDone.add('required');
+    const { app } = this;
+    const keys = enabling(this.#items);
+    markShown(app, this.#items);
+    if (this.#items.includes('alwaysUpdateLinks')) saveLinksSettingAnswer(app, 'enable');
+    let failed = false;
+    for (const key of keys)
+      if (coreFlag(app, key) !== true && !(await enableCoreFlag(app, key))) failed = true;
+    new Notice(t(failed ? 'setupFailed' : 'setupDone'));
+    this.#done(this.#required);
+  }
+
+  /*                                                                               */
+  async #enableRecommended(): Promise<void> {
+    if (this.#answer || this.#groupsDone.has('recommended')) return;
+    this.#groupsDone.add('recommended');
+    const { app } = this;
+    for (const [id, tick] of this.#ticks) {
+      tick.checked = true;
+      this.#ticked.add(id);
+    }
+    markShown(app, this.#recommended);
+    let failed = false;
+    for (const id of this.#recommended) if (!(await applyRecommendation(app, id))) failed = true;
+    new Notice(t(failed ? 'setupFailed' : 'setupDone'));
+    this.#done(this.#recommendTitle);
+  }
+
   async #choose(answer: Answer): Promise<void> {
     if (this.#answer) return;
     this.#answer = answer;
     const { app } = this;
-    const items = this.#items;
-    markShown(app, items);
+    //                                                                                          
+    const items = this.#groupsDone.has('required') ? [] : this.#items;
+    const ticked = this.#groupsDone.has('recommended')
+      ? []
+      : this.#recommended.filter((id) => this.#ticked.has(id));
+    markShown(app, [...this.#items, ...this.#recommended]);
     if (answer !== 'seen' && items.includes('alwaysUpdateLinks')) saveLinksSettingAnswer(app, answer);
     this.close();
     if (answer !== 'enable') return;
@@ -129,6 +263,7 @@ class SetupModal extends Modal {
     let failed = false;
     for (const key of enabling(items))
       if (coreFlag(app, key) !== true && !(await enableCoreFlag(app, key))) failed = true;
-    new Notice(t(failed ? 'setupFailed' : 'setupDone'));
+    for (const id of ticked) if (!(await applyRecommendation(app, id))) failed = true;
+    if (enabling(items).length || ticked.length) new Notice(t(failed ? 'setupFailed' : 'setupDone'));
   }
 }

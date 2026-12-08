@@ -1,16 +1,16 @@
-/* Folder tile in the grid ("Folder tiles" and "Folder cover" settings, classes on `body` from
-   src/platform/tree-look.ts; parts made by tiles.ts `#fold`). Word of the owner 25.10: the folder of a reference
-   component, lower than its square cell and standing on its bottom: a straight back plate a little narrower
-   than the folder, and a slanted front, wider at the top, raised on the right (the component's path, one to
-   one, mirrored: word of the owner 25.10). By default the cover is on the front and the plate takes the cover's
-   average color, or theme grey (word of the owner 26.10); the other choice lays the cover on the back plate under
-   a front of frosted glass of the theme's tone. With files inside a folder without its own cover always has
-   the glass front (word of the owner 27.10). With files inside (default, word of the owner 26.10) up
-   to three files lie in the folder in their own proportions, a loose stack; on desktop hover the front sinks
-   a little and they come out in a fan, a little uneven; on the phone they stay. The icon sits at the bottom
-   right on a plaque, the name at the bottom left on one line with it; the name under the tile is not shown.
-   Every color comes from the theme (`--text-normal`, `--background-primary`) and the folder color, so the
-   folder fits any theme. The selection tints the tile area, or frames it, or is a line around the front. */
+/*                                                                                            
+                                                                                                                 
+                                                                                                            
+                                                                                                            
+                                                                                                                
+                                                                                                                  
+                                                                                                            
+                                                                                                     
+                                                                                                             
+                                                                                                            
+                                                                                                            
+                                                                                                          
+                                                                                                          */
 
 .buba-fold-front-ring,
 .buba-fold-back,
@@ -29,17 +29,17 @@
   --buba-fold-under: 1px;
   --buba-fold-open: 0.94;
   --buba-fold-front-h: 55.6%;
-  /* A cover on the front lies in the front's perspective, wider at the top as the front is (word of the owner
-     27.10 18:16): the picture is tilted toward the viewer about its bottom edge, and its mask is the front's
-     outline taken back through that tilt, so on screen it fits the front exactly. The edge is sharp and there
-     is no glass under it: the soft edge over glass read as a blur (word of the owner 27.10 18:46). */
+  /*                                                                                                          
+                                                                                                             
+                                                                                                              
+                                                                                                    */
   --buba-cover-tilt: perspective(calc(600 * var(--buba-fold-u))) rotateX(-26deg);
   --buba-fold-cover-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 236.2 122.05' preserveAspectRatio='none'%3E%3Cpath transform='translate(236.2 0) scale(-1 1)' d='M105.931 -0.137L41.393 0.305C41.054 0.308 40.716 0.344 40.397 0.378C40.073 0.412 39.767 0.444 39.466 0.444L39.465 0.444C39.178 0.445 38.891 0.417 38.586 0.388C38.287 0.359 37.969 0.328 37.645 0.330L23.454 0.422L23.439 0.422L23.423 0.424C23.322 0.435 23.221 0.439 23.120 0.439L20.423 0.439C18.998 0.414 17.557 0.654 16.171 1.147L16.170 1.147C15.294 1.461 14.482 1.961 13.790 2.609L13.500 2.895L13.495 2.900C12.624 3.853 11.952 4.970 11.527 6.173C11.524 6.183 11.523 6.193 11.521 6.203C11.096 7.411 10.929 8.678 11.034 9.912L12.930 113.595L12.930 113.608L12.930 113.621C13.116 115.980 14.056 118.122 15.589 119.665C17.126 121.213 19.157 122.057 21.323 122.049L21.323 122.050L215.379 122.050C217.757 122.017 219.986 121.096 221.709 119.439L221.709 119.438C223.314 117.984 224.332 115.889 224.576 113.541L224.577 113.529L229.137 50.042L229.163 49.775L229.164 49.764L229.164 49.755C229.207 48.579 229.010 47.385 228.584 46.252C228.085 44.913 227.334 43.673 226.381 42.612L226.033 42.237C225.203 41.385 224.237 40.694 223.188 40.202C221.990 39.642 220.713 39.356 219.449 39.365L144.854 39.365C142.348 39.358 139.870 38.708 137.640 37.474C135.417 36.243 133.512 34.470 132.094 32.315L113.977 4.145L113.973 4.140L113.969 4.135C113.074 2.862 111.897 1.823 110.531 1.105C109.222 0.349 107.746 -0.072 106.235 -0.124L106.235 -0.125L105.947 -0.137L105.931 -0.137Z'/%3E%3C/svg%3E");
   --buba-fold-side: 6.25%;
-  /* Everything drawn on the folder grows with the tile, from the look at size 240 (word of the owner 27.10):
-     `--buba-fold-u` is a pixel of a 240 wide folder, `100cqi` being the picture's width (its container,
-     below). Rounding, glow, insets and the plaque scale with it; the plaque and the name have floors and
-     ceilings, so they stay readable on a small tile and do not grow huge on a big one. */
+  /*                                                                                                         
+                                                                                                        
+                                                                                                         
+                                                                                        */
   --buba-fold-u: calc(100cqi / 240);
   --buba-fold-round: calc(6 * var(--buba-fold-u));
   --buba-fold-foot: calc(12 * var(--buba-fold-u));
@@ -61,8 +61,8 @@
 .theme-light:is(.buba-folder-tile-peek, .buba-folder-tile-solid) .buba-tile.is-folder {
   --buba-fold-wall: color-mix(in srgb, var(--text-normal) 12%, var(--background-primary));
   --buba-fold-face: color-mix(in srgb, var(--text-normal) 6%, var(--background-primary));
-  /* A touch darker than the background, so the glass does not melt into a white grid (word of the owner
-     28.10 13:18). */
+  /*                                                                                                    
+                   */
   --buba-fold-glass: color-mix(
     in srgb,
     color-mix(in srgb, var(--text-normal) 5%, var(--background-primary)) 58%,
@@ -73,8 +73,8 @@
 }
 
 .is-phone:is(.buba-folder-tile-peek, .buba-folder-tile-solid) .buba-tile.is-folder {
-  /* On a phone tile (about 170 wide) the scaled sizes fall below what reads at hand's length: the plaque,
-     the name and the insets keep at least their sizes before scaling (word of the owner 27.10). */
+  /*                                                                                                      
+                                                                                                 */
   --buba-fold-plaque: round(clamp(26px, calc(26 * var(--buba-fold-u)), 34px), 2px);
   --buba-fold-icon: round(clamp(16px, calc(16 * var(--buba-fold-u)), 20px), 2px);
   --buba-fold-pad: max(7px, calc(7 * var(--buba-fold-u)));
@@ -128,11 +128,11 @@
   pointer-events: none;
 }
 
-/* The selection, "Folder selection" setting (word of the owner 26.10). One choice is a line around the front
-   only, the plate untouched: the front's path stroked in an SVG of the front's size (tiles.ts `#fold`). The
-   stroke does not scale with the box, so it is one width on every edge and curve, half over the front's edge
-   (no seam of the page between them) and half outside. On hover the box gets lower exactly as the front
-   squashes, from the same bottom, so the line follows it without a break and keeps its width. */
+/*                                                                                                           
+                                                                                                            
+                                                                                                             
+                                                                                                        
+                                                                                               */
 :is(body.buba-folder-tile-peek, body.buba-folder-tile-solid):not(
     .buba-folder-select-fill,
     .buba-folder-select-frame
@@ -168,12 +168,12 @@
   transform: translate(236.2px, 0) scale(-1, 1);
 }
 
-/* The other two choices, the tinted area by default: the whole tile, picture and the name row under it, as a
-   rounded rectangle tinted with the accent, or tinted lightly with an accent frame. It starts at the top of
-   the neighbours' pictures and ends at the bottom of their names, so it stays in the grid's rows (word of the
-   owner 26.10); with names hidden the tile is the picture alone and so is the area. To the sides it reaches
-   half the gap, as far from its folder as from the neighbour (word of the owner 26.10). The tile paints it
-   before the picture, so the folder stays on top and untouched. */
+/*                                                                                                           
+                                                                                                            
+                                                                                                              
+                                                                                                            
+                                                                                                           
+                                                                 */
 :is(body.buba-folder-select-fill, body.buba-folder-select-frame):is(
     .buba-folder-tile-peek,
     .buba-folder-tile-solid
@@ -193,10 +193,10 @@ body.buba-folder-select-frame:is(.buba-folder-tile-peek, .buba-folder-tile-solid
   box-shadow: inset 0 0 0 2px var(--interactive-accent);
 }
 
-/* Back plate, and the picture on it. Both end 2 px above the bottom of the front, behind it: the front's
-   bottom is the folder's bottom, and a plate edge level with it showed a light line under the front where
-   the screen rounds the two edges apart (word of the owner 27.10). Their lower corners are rounder, to stay
-   inside the front's round corners. */
+/*                                                                                                       
+                                                                                                          
+                                                                                                            
+                                     */
 :is(body.buba-folder-tile-peek, body.buba-folder-tile-solid) .buba-tile.is-folder .buba-fold-back {
   display: block;
   top: var(--buba-fold-top);
@@ -242,13 +242,13 @@ body.buba-folder-tile-peek .buba-tile.is-folder:not(.has-cover) .buba-tile-image
     transform 0.45s cubic-bezier(0.3, 1.4, 0.5, 1);
 }
 
-/* Cover in front: the picture on the front, cut by its shape, a shade at the bottom for the name; the plate
-   stays grey or takes the cover's average color, lighter at the top. The cover from contents shows here too,
-   with files inside or without (word of the owner 27.10). A front without a picture is the glass front above,
-   whatever the cover place and tile kind (word of the owner 28.10 08:25). */
+/*                                                                                                          
+                                                                                                             
+                                                                                                              
+                                                                           */
 
-/* A bare plate behind the glass (an empty folder, or one picture with none to show): the same glass without
-   its light top, which over the bare plate read as a stripe (word of the owner 27.10 18:16). */
+/*                                                                                                          
+                                                                                              */
 body.buba-folder-tile-peek
   .buba-tile.is-folder:not(.has-cover)
   .buba-fold-peeks:not(.has-cards)
@@ -327,9 +327,9 @@ body.buba-folder-cover-front:is(.buba-folder-tile-peek, .buba-folder-tile-solid)
     var(--buba-cover-url) var(--buba-cover-pos) / var(--buba-cover-front) no-repeat;
 }
 
-/* While the cover is being moved: a hand, the gesture is the tile's own, and behind the glass front the
-   front fades so the whole cover shows. No frame or outline marks it (word of the owner 27.10 17:28): the
-   folder stays as it looks. */
+/*                                                                                                      
+                                                                                                          
+                             */
 :is(body.buba-folder-tile-peek, body.buba-folder-tile-solid) .buba-tile.is-folder.is-framing {
   cursor: grab;
   touch-action: none;
@@ -466,8 +466,8 @@ body.buba-folder-tile-peek .buba-tile.is-folder .buba-fold-peeks {
     rotate 0.5s cubic-bezier(0.3, 1.4, 0.5, 1);
 }
 
-/* One picture, the cover (word of the owner 27.10 18:16): the single card larger, over the lower left part of
-   the front, where more of it shows above the glass; on hover it rises and straightens. */
+/*                                                                                                            
+                                                                                         */
 body.buba-folder-tile-one .buba-tile.is-folder .buba-fold-peek {
   left: 37%;
   bottom: 20%;
@@ -520,12 +520,12 @@ body.buba-folder-tile-one .buba-tile.is-folder .buba-fold-peek {
   white-space: nowrap;
 }
 
-/* The front's soft shadow on the files above it, so a white file does not melt into a light cover (word of the
-   owner 28.10 13:17, variant B of the mockup): with files peeking, whatever the front, glass or cover. The
-   front's own shape, a little higher, blurred and faint, under the front and the cover and over the files.
-   Its box reaches higher than the front so the blur is not cut at its top; at the sides it fades out before
-   the plate's edge, so no edge of it shows beside the folder. Sizes are in folder pixels (`--buba-fold-u`), so
-   the shadow scales with the tile, small on a phone and in small tiles. */
+/*                                                                                                             
+                                                                                                           
+                                                                                                           
+                                                                                                            
+                                                                                                               
+                                                                         */
 body.buba-folder-tile-peek .buba-tile.is-folder .buba-fold-peeks.has-cards ~ .buba-fold-cast {
   display: block;
   left: -1px;
@@ -576,11 +576,11 @@ body.buba-folder-cover-front.buba-folder-tile-peek .buba-tile.is-folder.has-prev
     transform: scaleY(var(--buba-fold-open)) var(--buba-cover-tilt);
   }
 
-  /* The glass front gets lower instead: a scaled box with a backdrop blur is drawn by Chromium a pixel or two
-     above its bottom, and the plate showed under it (word of the owner 27.10: the front's bottom always stays
-     on the plate's). Only its shape gets lower, pinned to the bottom: a box whose height runs is laid out and
-     blurred anew each frame, and its bottom edge jittered a pixel up and down on light folders (word of the
-     owner 28.10 17:08). The selection line gets lower with it. */
+  /*                                                                                                          
+                                                                                                              
+                                                                                                              
+                                                                                                            
+                                                                */
   :is(body.buba-folder-tile-peek, body.buba-folder-tile-solid):not(.is-mobile)
     .buba-tile.is-folder:not(.is-framing):hover
     .buba-fold-front {

@@ -15,7 +15,7 @@ import { crumbs } from './navigation.ts';
 import { standardTileSize } from './place-views.ts';
 import { selectAllTiles } from './selection.ts';
 import { connectStandardSize, SIZE_RESET_ICON, toolbarOf, type ToolbarNow } from './toolbar.ts';
-import { openTypeWindow } from './type-filter.ts';
+import { filterOn, openTypeWindow, resetFilter } from './type-filter.ts';
 import { GridView } from './view.ts';
 import { registerTileWheel } from './wheel.ts';
 
@@ -115,8 +115,8 @@ export function gridCommands(plugin: Plugin, assets: BubaAssets): GridCommand[] 
       id: 'reset-type-filter',
       name: t('commandResetTypeFilter'),
       icon: 'filter-x',
-      can: ({ bar }) => (bar?.ctx.types.selected.size ?? 0) > 0,
-      run: ({ bar }) => bar?.ctx.types.set(new Set()),
+      can: ({ bar }) => !!bar && filterOn(bar.ctx.types),
+      run: ({ bar }) => bar && resetFilter(bar.ctx.types),
     },
     {
       id: 'type-filter',

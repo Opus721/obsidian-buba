@@ -13,10 +13,10 @@ export function opensInObsidian(extension: string): boolean {
   return IN_OBSIDIAN.has(extension.toLowerCase());
 }
 
-/**
- * Whether "Open in new tab" and the middle button open a file with `extension` in a tab of Obsidian's own:
- * its views and video. Not a picture: Obsidian's image view does not zoom, so the middle button opens it in
- * the viewer, as a double click (word of the owner 28.10 18:10).
+/* 
+                                                                                                           
+                                                                                                            
+                                                                 
  */
 export function opensInTab(extension: string): boolean {
   const ext = extension.toLowerCase();

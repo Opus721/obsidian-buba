@@ -2,33 +2,27 @@
 // phone the controls live in ⋮. The view menu is shared by desktop and phone; on desktop only the funnel
 // opens type choice. State changes go through setGridState, the filter through TypeFilter; components and
 // menu labels are public API.
-import {
-  ExtraButtonComponent,
-  Menu,
-  Modal,
-  type MenuItem,
-  SliderComponent,
-  setTooltip,
-  type App,
-  type IconName,
-} from 'obsidian';
-import { iconButton } from '../../platform/icon-button.ts';
-import { ownTitle } from '../../platform/menu-title.ts';
+import { ExtraButtonComponent, SliderComponent, setTooltip, type App, type Menu } from 'obsidian';
+import { iconButton } from '../../platform/ui/icon-button.ts';
+import { asSegments, barTarget } from '../../platform/ui/bar-button.ts';
+import { menuLabel, ownTitle } from '../../platform/menu-title.ts';
 import { t } from '../../core/i18n/dict/grid.ts';
 import { TILE_SIZE_STEP } from '../../core/layout/tile-size.ts';
 import {
   TILE_SIZE_DEFAULT,
   TILE_SIZE_MAX,
   TILE_SIZE_MIN,
-  nextGridState,
   type GridViewState,
 } from '../../core/layout/view-state.ts';
 import type { BubaAssets } from '../api.ts';
+import { pinRootOf } from '../tree/pin-root.ts';
 import { crumbs, type Folder } from './navigation.ts';
 import {
   createTypeNote,
   noticeHidden,
+  filterOn,
   openTypeWindow,
+  resetFilter,
   renderTypeNote,
   type TypeFilter,
   type TypeNote,
@@ -58,15 +52,6 @@ export interface ToolbarContext {
   readonly look?: LookControls;
 }
 
-/** If the state's key is not in the registry, the menu marks date added: the grid sorts by it then. */
-const FALLBACK_SORT = 'created';
-/** "Then by" "None": no second level; a second-level key missing from the registry also shows "None". */
-const THEN_NONE = 'none';
-// View menu section headers, one per section, from the grid dictionary's `menu…` keys. "Sort by" and "Then
-// by" follow Excel's "Sort" dialog. Direction has no header of its own: it sits in its level's section below
-// the keys, as in Windows Explorer and Finder. "In all views" covers file names and tile size for every
-// layout at once: the view's `showNames` and `size` do not depend on `layout`.
-
 /** The desktop "View" menu button above the grid. */
 const VIEW_ICON = 'settings-2';
 /**
@@ -74,31 +59,29 @@ const VIEW_ICON = 'settings-2';
  * Obsidian 1.14 settings.
  */
 export const SIZE_RESET_ICON = 'rotate-ccw';
-/** Sort directions: the label is a grid dictionary key, the icon a Lucide one. */
-const DIRS = {
-  asc: { title: 'ascending', icon: 'arrow-up-narrow-wide' },
-  desc: { title: 'descending', icon: 'arrow-down-wide-narrow' },
-} as const;
-/** Grid layouts in list and menu order: equal squares, rows of one height, columns. */
-const LAYOUTS = {
-  uniform: 'layoutUniform',
-  justified: 'layoutJustified',
-  waterfall: 'layoutWaterfall',
-} as const;
-const FITS = { contain: 'fitContain', cover: 'fitCover' } as const;
-
-/**
- * A menu section header: text in `span.buba-menu-label`, which toolbar.css uses to make the header small and
- * quiet and to align the section's icons with the text edge. The public API gives no class for a menu item,
- * so the header is a fragment, like the "Buba" label (menu-title.ts).
+/* 
+                                                                                                                   
+                                                                                                                     
+                                                                   
  */
-function menuLabel(title: string): DocumentFragment {
-  return createFragment((f) => f.createSpan({ cls: 'buba-menu-label', text: title }));
-}
-
-/** Tile size slider shared by the toolbar and the window: 80–400 px, step 10; tiles resize as it moves. */
 function sizeSlider(el: HTMLElement): SliderComponent {
-  return new SliderComponent(el).setLimits(TILE_SIZE_MIN, TILE_SIZE_MAX, TILE_SIZE_STEP).setInstant(true);
+  const slider = new SliderComponent(el)
+    .setLimits(TILE_SIZE_MIN, TILE_SIZE_MAX, TILE_SIZE_STEP)
+    .setInstant(true);
+  slider.sliderEl.addClass('buba-size-slider');
+  const paint = (): void => {
+    const at = (slider.getValue() - TILE_SIZE_MIN) / (TILE_SIZE_MAX - TILE_SIZE_MIN);
+    slider.sliderEl.setCssProps({ '--buba-slider-at': String(Math.min(1, Math.max(0, at))) });
+  };
+  const setValue = slider.setValue.bind(slider);
+  slider.setValue = (value: number) => {
+    setValue(value);
+    paint();
+    return slider;
+  };
+  slider.sliderEl.addEventListener('input', paint);
+  paint();
+  return slider;
 }
 
 /**
@@ -185,12 +168,19 @@ export function renderToolbar(
   bar.state = state;
   bar.setGridState = setGridState;
   bar.ctx = ctx;
-  renderPath(bar, ctx.sourceTitle(), vaultNames.get(ctx.assets)?.() ?? '/');
+  renderPath(bar, ctx.sourceTitle(), vaultNames.get(ctx.assets)?.() ?? '/', pinRootOf(ctx.assets).root());
   renderTypeNote(bar.typesNote, ctx.types);
-  bar.types.extraSettingsEl.toggleClass('is-active', ctx.types.tally !== null);
-  bar.resetTypes.setDisabled(ctx.types.selected.size === 0);
+  //                                                                                                                 
+  // left, the number and the slider at its right stay where they were.
+  const on = filterOn(ctx.types);
+  bar.resetTypes.setDisabled(!on);
+  bar.resetTypes.extraSettingsEl.toggle(on);
+  asSegments(
+    (on ? [bar.resetTypes, bar.types, bar.view] : [bar.types, bar.view]).map((b) => b.extraSettingsEl),
+  );
+  bar.types.extraSettingsEl.toggleClass('is-on', ctx.types.tally !== null);
   noticeHidden(el, ctx.types.hiddenNew);
-  bar.view.extraSettingsEl.toggleClass('is-active', ctx.look?.own === true);
+  bar.view.extraSettingsEl.toggleClass('is-on', ctx.look?.own === true);
   if (bar.size.getValue() !== state.size) bar.size.setValue(state.size);
   bar.resetSize.setDisabled(state.size === standardSizeOf(ctx.assets));
 }
@@ -208,19 +198,24 @@ function build(
   const current = title.createDiv({ cls: 'buba-grid-path-current' });
   const typesNote = createTypeNote(title, path);
   const controls = el.createDiv({ cls: 'buba-grid-toolbar-controls' });
+  //                                                                                                                 
+  // (src/platform/ui/bar-button.ts), «Reset filter» before them while a filter is set; the tile size — the number,
+  // the slider and its reset, no pill.
+  const look = controls.createDiv({ cls: 'buba-grid-look-group' });
+  const sizing = controls.createDiv({ cls: 'buba-grid-size-group' });
 
-  const resetTypes = new ExtraButtonComponent(controls).setIcon('filter-x').setTooltip(t('resetFilter'));
-  const types = new ExtraButtonComponent(controls).setIcon('filter').setTooltip(t('fileType'));
-  const view = new ExtraButtonComponent(controls).setIcon(VIEW_ICON).setTooltip(t('viewAndSort'));
-  const size = sizeSlider(controls);
+  const resetTypes = new ExtraButtonComponent(look).setIcon('filter-x').setTooltip(t('resetFilter'));
+  const types = new ExtraButtonComponent(look).setIcon('filter').setTooltip(t('filter'));
+  const view = new ExtraButtonComponent(look).setIcon(VIEW_ICON).setTooltip(t('viewAndSort'));
+  for (const control of [resetTypes, types, view])
+    barTarget(control.extraSettingsEl, { nativeKeyboard: true });
+  const size = sizeSlider(sizing);
   setTooltip(size.sliderEl, t('tileSize'));
-  const resetSize = new ExtraButtonComponent(controls)
+  const resetSize = new ExtraButtonComponent(sizing)
     .setIcon(SIZE_RESET_ICON)
     .setTooltip(t('tileSizeDefault'));
-  // Toolbar buttons are small Buba icon buttons (src/platform/icon-button.css).
-  iconButton(resetTypes.extraSettingsEl, 'small');
-  iconButton(types.extraSettingsEl, 'small');
-  iconButton(view.extraSettingsEl, 'small');
+  resetSize.extraSettingsEl.addClass('buba-size-reset');
+  // «Standard tile size» is a small Buba icon button (src/platform/ui/icon-button.css).
   iconButton(resetSize.extraSettingsEl, 'small');
 
   const bar: Toolbar = {
@@ -237,8 +232,9 @@ function build(
     size,
     resetSize,
   };
-  types.onClick(() => openTypeWindow(bar.ctx.app, bar.ctx.types));
-  resetTypes.onClick(() => bar.ctx.types.set(new Set()));
+  //                                                                       
+  types.onClick(() => openTypeWindow(bar.ctx.app, bar.ctx.types, look));
+  resetTypes.onClick(() => resetFilter(bar.ctx.types));
   view.onClick(() => openViewMenu(bar));
   resetSize.onClick(() => {
     const standard = standardSizeOf(bar.ctx.assets);
@@ -251,32 +247,39 @@ function build(
   return bar;
 }
 
-/**
- * The desktop "View" menu: the phone ⋮ items without "File type…" and "Tile size…", which sit next to it. It
- * opens below the button, like Obsidian's "More" icon menus (the view header ⋮ and a plugin's ⋯ in settings,
- * Obsidian 1.14: `setParentElement(button).showAtPosition({ x, y: button bottom, width, overlap, left })`):
- * while the menu is open the button has `has-active-menu`, and clicking it does not open a second menu.
- */
-function openViewMenu(bar: Toolbar): void {
+/** Desktop uses the same settings picker as the grid's entry in the phone More menu. */
+async function openViewMenu(bar: Toolbar): Promise<void> {
   const button = bar.view.extraSettingsEl;
   if (button.hasClass('has-active-menu')) return;
-  const menu = new Menu();
-  paneMenu(menu, bar.ctx.app, bar.state, bar.setGridState, bar.ctx, true);
-  if (bar.ctx.look) lookMenu(menu, bar.ctx.look);
-  const at = button.getBoundingClientRect();
-  menu
-    .setParentElement(button)
-    .showAtPosition({ x: at.x, y: at.bottom, width: at.width, overlap: true, left: true });
+  button.addClass('has-active-menu');
+  try {
+    const { openGridViewMenu } = await import('./view-menu.ts');
+    if (!button.isConnected) {
+      button.removeClass('has-active-menu');
+      return;
+    }
+    const menu = openGridViewMenu({
+      anchor: button,
+      state: bar.state,
+      ctx: bar.ctx,
+      setGridState: (patch) => bar.setGridState(patch),
+    });
+    menu.onClose = () => button.removeClass('has-active-menu');
+  } catch (error) {
+    button.removeClass('has-active-menu');
+    console.error('Buba: grid settings did not open', error);
+  }
 }
 
-/**
- * The folder path from the vault root, or one part for a module source's title. Like Obsidian's view header:
- * ancestors with a separator after each go in `view-header-title-parent`, the last part sits apart and is not
- * clickable: inside `view-header-title-parent` it shrank with the ancestors to its first letters.
+/* 
+                                                                                                                  
+                                                                     
+                                                                                                              
+                                                                                                  
  */
-function renderPath(bar: Toolbar, title: string | null, vaultName: string): void {
+function renderPath(bar: Toolbar, title: string | null, vaultName: string, root: string | null): void {
   const parts: readonly { label: string; folder?: Folder }[] =
-    title === null ? crumbs(bar.state.folder, vaultName) : [{ label: title }];
+    title === null ? crumbs(bar.state.folder, vaultName, root) : [{ label: title }];
   const shown = JSON.stringify(parts);
   if (shown === bar.shown.path) return;
   bar.shown.path = shown;
@@ -289,207 +292,68 @@ function renderPath(bar: Toolbar, title: string | null, vaultName: string): void
   bar.current.setText(parts.at(-1)?.label ?? '');
 }
 
-/**
- * View items: the view header's "More" (⋮) menu on a phone and the "View" button menu above the grid on
- * desktop share one list. The selected item has a check, each group is its own section under its own header.
- * Sort keys come from the registry in registration order, in two levels: "Sort by" and "Then by" with "None"
- * first; a level's direction is in its section below the keys. Section headers are `menuLabel`, without the
- * "Buba" label (menu-title.ts). On a phone "File type…" is in the "Folder" section and "Tile size…" in
- * "Tiles"; tile size is a window with the toolbar slider, only where there is no slider above the grid
- * (`slider`), since Obsidian menu items have neither sliders nor submenus; "File type…" opens the same
- * checkbox window as the funnel. The menu is built on every opening, so checks follow the current state;
- * items change it only through setGridState. `mixed`: a mixed menu that also has Obsidian items (⋮), where
- * our items get the "Buba" label; the "View" menu has none.
- *
- * Obsidian closes a menu after any item: its handler calls the item's callback, then `menu.hide()`, in the
- * same task (app.js 1.14.4, measured on Android 28.10). These items only change how the grid looks, and one
- * often sets several in a row: "Sort by", then "Then by" and its direction (word of the owner 28.10 08:40).
- * So they keep the menu open (`keepOpen`) and move their checks in place (`setChecked` redraws a shown
- * item); a press outside, Back, "File type…", "Tile size…" and the other items close it as before. The rows
- * do not change while the menu is open: the main key under "Then by", the second level's direction without a
- * key and the "Tiles" settings of another layout are greyed out rather than left out.
- */
+/** Add one Buba entry to the mixed host menu. Its other entries and handlers are unchanged. */
 export function paneMenu(
   menu: Menu,
-  app: App,
   state: GridViewState,
   setGridState: SetGridState,
   ctx: ToolbarContext,
-  slider = false,
-  mixed = false,
+  anchor: HTMLElement,
 ): void {
-  const own = (title: string) => (mixed ? ownTitle(title) : title);
-  const stay = keepOpen(menu);
-  // The state as the open menu has set it, for the checks.
-  let now = state;
-  const marks: {
-    item: MenuItem;
-    checked: (at: GridViewState) => boolean;
-    off?: (at: GridViewState) => boolean;
-  }[] = [];
-  const view = (
-    section: string,
-    title: string,
-    checked: (at: GridViewState) => boolean,
-    patch: (at: GridViewState) => Partial<GridViewState>,
-    icon?: IconName,
-    off?: (at: GridViewState) => boolean,
-  ) =>
-    menu.addItem((it) => {
-      it.setSection(`buba-grid-${section}`)
-        .setTitle(own(title))
-        .setChecked(checked(now) && !off?.(now))
-        .setDisabled(off?.(now) ?? false)
-        .onClick(() => {
-          const change = patch(now);
-          // As the grid takes it: a new sort key brings its natural direction.
-          now = nextGridState(now, change);
-          stay();
-          setGridState(change);
-          for (const mark of marks) {
-            const disabled = mark.off?.(now) ?? false;
-            mark.item.setChecked(mark.checked(now) && !disabled);
-            if (mark.off) mark.item.setDisabled(disabled);
-          }
-        });
-      if (icon) it.setIcon(icon);
-      marks.push({ item: it, checked, ...(off && { off }) });
-    });
-  const action = (section: string, title: string, run: () => void) =>
-    menu.addItem((it) =>
-      it.setSection(`buba-grid-${section}`).setTitle(own(title)).setChecked(null).onClick(run),
-    );
-  const label = (section: string, title: string) =>
-    menu.addItem((it) => it.setSection(`buba-grid-${section}`).setTitle(menuLabel(title)).setIsLabel(true));
-  const deep = ctx.sourceTitle() === null && state.folder !== null;
-  if (deep || !slider) label('folder', t('menuFolder'));
-  if (deep)
-    view(
-      'folder',
-      t('includeSubfolders'),
-      (at) => at.deep,
-      (at) => ({ deep: !at.deep }),
-    );
-  if (!slider) action('folder', t('fileTypeItem'), () => openTypeWindow(app, ctx.types));
-  const keys = ctx.assets.sortKeys();
-  const sortOf = (at: GridViewState) => (keys.some((key) => key.id === at.sort) ? at.sort : FALLBACK_SORT);
-  label('sort', t('menuSortBy'));
-  for (const key of keys)
-    view(
-      'sort',
-      key.title,
-      (at) => sortOf(at) === key.id,
-      () => ({ sort: key.id }),
-    );
-  for (const dir of ['asc', 'desc'] as const)
-    view(
-      'sort',
-      t(DIRS[dir].title),
-      (at) => at.dir === dir,
-      () => ({ dir }),
-      DIRS[dir].icon,
-    );
-  const thenOf = (at: GridViewState) =>
-    keys.some((key) => key.id === at.thenSort) ? at.thenSort : THEN_NONE;
-  label('then', t('menuThenBy'));
-  view(
-    'then',
-    t('thenNone'),
-    (at) => thenOf(at) === THEN_NONE,
-    () => ({ thenSort: THEN_NONE }),
+  menu.addItem((item) =>
+    item
+      .setSection('buba-grid-look')
+      .setTitle(ownTitle(t('viewAndSort')))
+      .setIcon(VIEW_ICON)
+      .onClick(() => {
+        // Wait for Obsidian to close the host menu and restore focus before the Buba sheet takes it.
+        anchor.win.setTimeout(() => {
+          void import('./view-menu.ts')
+            .then(({ openGridViewMenu }) => {
+              if (!anchor.isConnected) return;
+              openGridViewMenu({
+                anchor,
+                state,
+                ctx,
+                setGridState,
+                fileType: () => openTypeWindow(ctx.app, ctx.types),
+                sizePanel: (parent, at, apply) => renderSizePanel(parent, at, apply, ctx),
+              });
+            })
+            .catch((error) => console.error('Buba: grid settings did not open', error));
+        }, 0);
+      }),
   );
-  for (const key of keys)
-    view(
-      'then',
-      key.title,
-      (at) => thenOf(at) === key.id,
-      () => ({ thenSort: key.id }),
-      undefined,
-      (at) => sortOf(at) === key.id,
-    );
-  for (const dir of ['asc', 'desc'] as const)
-    view(
-      'then',
-      t(DIRS[dir].title),
-      (at) => at.thenDir === dir,
-      () => ({ thenDir: dir }),
-      DIRS[dir].icon,
-      (at) => thenOf(at) === THEN_NONE,
-    );
-  label('layout', t('menuLayout'));
-  for (const layout of ['uniform', 'justified', 'waterfall'] as const)
-    view(
-      'layout',
-      t(LAYOUTS[layout]),
-      (at) => at.layout === layout,
-      () => ({ layout }),
-    );
-  // Only "Tiles" has a setting of its own, fit.
-  label('fit', t('uniformSettings'));
-  for (const fit of ['contain', 'cover'] as const)
-    view(
-      'fit',
-      t(FITS[fit]),
-      (at) => at.fit === fit,
-      () => ({ fit }),
-      undefined,
-      (at) => at.layout !== 'uniform',
-    );
-  label('names', t('menuAllViews'));
-  view(
-    'names',
-    t('showFileNames'),
-    (at) => at.showNames,
-    (at) => ({ showNames: !at.showNames }),
-  );
-  if (slider) return;
-  action('names', t('tileSizeItem'), () => {
-    // The window row is the slider followed by "Standard tile size", as in the desktop row above the grid.
-    const modal = new Modal(app).setTitle(t('tileSize'));
-    const standard = standardSizeOf(ctx.assets);
-    let size = state.size;
-    const row = modal.contentEl.createDiv({ cls: 'buba-grid-size' });
-    const slider = sizeSlider(row);
-    const reset = new ExtraButtonComponent(row).setIcon(SIZE_RESET_ICON).setTooltip(t('tileSizeDefault'));
-    iconButton(reset.extraSettingsEl);
-    const apply = (value: number): void => {
-      reset.setDisabled(value === standard);
-      if (value !== size) setGridState({ size: (size = value) });
-    };
-    slider.setValue(size).onChange(apply);
-    reset.setDisabled(size === standard).onClick(() => {
-      slider.setValue(standard);
-      apply(standard);
-    });
-    modal.open();
+}
+
+/** The phone's tile-size page has the same slider and reset as the toolbar. */
+function renderSizePanel(
+  parent: HTMLElement,
+  state: GridViewState,
+  setGridState: SetGridState,
+  ctx: ToolbarContext,
+): void {
+  const standard = standardSizeOf(ctx.assets);
+  let size = state.size;
+  const row = parent.createDiv({ cls: 'buba-grid-size' });
+  const slider = sizeSlider(row);
+  setTooltip(slider.sliderEl, t('tileSize'));
+  const reset = new ExtraButtonComponent(row).setIcon(SIZE_RESET_ICON).setTooltip(t('tileSizeDefault'));
+  iconButton(reset.extraSettingsEl);
+  reset.extraSettingsEl.addClass('buba-size-reset');
+  const apply = (value: number): void => {
+    reset.setDisabled(value === standard);
+    if (value !== size) setGridState({ size: (size = value) });
+  };
+  slider.setValue(size).onChange(apply);
+  reset.setDisabled(size === standard).onClick(() => {
+    slider.setValue(standard);
+    apply(standard);
   });
 }
 
 /**
- * Lets `menu` skip the one hide Obsidian calls right after an item's callback (see `paneMenu`): call the
- * returned function inside the callback. The skip ends with the task, so a callback that does not lead to a
- * hide leaves the next press outside closing the menu.
- */
-function keepOpen(menu: Menu): () => void {
-  let keep = false;
-  const hide = menu.hide.bind(menu);
-  menu.hide = () => {
-    if (!keep) return hide();
-    keep = false;
-    return menu;
-  };
-  return () => {
-    keep = true;
-    queueMicrotask(() => (keep = false));
-  };
-}
-
-/**
- * The view header's "More" (⋮) menu on desktop and phone and the "View" menu above the grid: a place with its
- * own view gets a section with "Reset to common view" and "Make this view common"; a place with the common
- * view gets no items. `mixed` as in `paneMenu`. `labelled` adds the "Folder view" header: in the "View" menu
- * and the phone ⋮, where every Buba section has a header; in the desktop ⋮ the section sits among Obsidian's
- * unlabelled sections, so it has none and the icons stay in Obsidian's column.
+ * Desktop "More" already has these actions directly; the configuration picker exposes them on either device.
  */
 export function lookMenu(menu: Menu, look: LookControls, mixed = false, labelled = !mixed): void {
   const own = (title: string) => (mixed ? ownTitle(title) : title);

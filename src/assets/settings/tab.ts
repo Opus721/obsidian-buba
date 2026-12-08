@@ -1,12 +1,12 @@
-// Settings → Buba. Obsidian 1.13+ draws the definitions (`getSettingDefinitions`) with its own search and
-// stores our keys through `PluginSettingTab.setControlValue` → `plugin.settings` → `saveData`. Only
-// Obsidian components. The order follows Obsidian's plugin settings guidelines (Plugins → User interface
-// → Settings): general rows on top without a heading, then "Appearance", "Language and region" and "What
-// Obsidian needs"; each description is one sentence about what changes, only the keys row has a list.
-// "Appearance" is split by small grey subheadings ("Folder and tag trees", "Grid tiles", "Menus"; word of the
-// owner 26.10: one heading for the look, smaller ones inside; Obsidian groups do not nest).
-// "Appearance" applies at once: after the write, classes go on `body` (src/platform/tree-look.ts). Our only
-// own style is the dropdown width (settings.css).
+//                                                                                                        
+//                                                                                              
+//                                                                                                                                                       
+//                                                                                                       
+//                                                                                                    
+//                                                                                                            
+//                                                                                          
+//                                                                                                          
+//                                                
 import {
   Notice,
   Platform,
@@ -16,6 +16,7 @@ import {
   type Plugin,
   type SettingDefinitionItem,
 } from 'obsidian';
+import { basesDefaultsPatch, basesSettingGroup } from '../../core/bases/settings.ts';
 import { t } from '../../core/i18n/dict/settings.ts';
 import type { DateFormat, TimeFormat } from '../../core/inspector/date.ts';
 import {
@@ -30,11 +31,19 @@ import {
   type FolderPlate,
   type FolderSelect,
   type FolderTile,
+  type PersonMarkStyle,
   type TreeLines,
 } from '../../core/settings/settings.ts';
 import { coreSetting, enableCoreSetting, setCoreSetting } from '../../platform/core-settings.ts';
 import type { CoreFlag } from '../../platform/setup.ts';
-import { saveSettings, settingsChanged, settingsOf } from '../../platform/settings.ts';
+import {
+  onSettingItemsChange,
+  saveSettings,
+  settingItems,
+  settingsChanged,
+  settingsOf,
+} from '../../platform/settings.ts';
+import { segmented } from '../../platform/ui/segmented.ts';
 import { applyTreeLook } from '../../platform/tree-look.ts';
 import { confirmReset, type ResetScope } from './reset-confirm.ts';
 import { openSetupWindow } from './setup-window.ts';
@@ -116,10 +125,22 @@ const TREE_ARROWS_ROW = row('treeArrows', 'treeArrowsDesc');
 const TREE_ARROW_ROW = row('treeArrow', 'treeArrowDesc');
 const FOLDER_NAME_ROW = row('folderName', 'folderNameDesc');
 const TAG_NAME_ROW = row('tagName', 'tagNameDesc');
+/* 
+                                                                                                                     
+                 
+ */
+const rowNoHover =
+  (name: Parameters<typeof t>[0], desc: Parameters<typeof t>[0], phone: Parameters<typeof t>[0]) =>
+  (): Row => ({
+    name: t(name),
+    desc: t(Platform.isPhone ? phone : desc),
+  });
 /** Long names on one line with "…"; off means they wrap. */
-const NAME_ONE_LINE_ROW = row('nameOneLine', 'nameOneLineDesc');
+const NAME_ONE_LINE_ROW = rowNoHover('nameOneLine', 'nameOneLineDesc', 'nameOneLineDescPhone');
+/** The parent's path after a pinned folder's name. */
+const PIN_PATH_ROW = row('pinPath', 'pinPathDesc');
 /** Folder tile in the grid: one picture as the cover, a few files inside, or none. */
-const FOLDER_TILE_ROW = row('folderTile', 'folderTileDesc');
+const FOLDER_TILE_ROW = rowNoHover('folderTile', 'folderTileDesc', 'folderTileDescPhone');
 const folderTileOptions = (): Record<FolderTile, string> => ({
   one: t('folderTileOne'),
   peek: t('folderTilePeek'),
@@ -193,13 +214,13 @@ const CORE_ROWS: readonly { key: CoreFlag; text: () => Row }[] = [
 const DELETE_PROMPT_ROW = row('promptDelete', 'promptDeleteDesc');
 const promptDeleteOn = (app: App): boolean => coreSetting(app, 'promptDelete') !== false;
 const SETUP_CHECK_ROW = row('setupCheck', 'setupCheckDesc');
-/**
- * "Buba settings by default": every Buba key back to its default in one press, so the default look can be
- * seen at once (word of the owner 27.10 17:28), and file deletion confirmed again, as the page shows it (word
- * of the owner 27.10 18:46); keys of newer builds and Obsidian's other settings stay.
+/* 
+                                                                                                          
+                                                                                                              
+                                                                                      
  */
 const RESET_ROW = row('resetAll', 'resetAllDesc');
-/** "Appearance by default", the last row of "Appearance": only its keys (`LOOK_KEYS`, word of the owner 27.10 18:46). */
+/*                                                                                                                     */
 const RESET_LOOK_ROW = row('resetLook', 'resetLookDesc');
 
 export class BubaSettingTab extends PluginSettingTab {
@@ -211,6 +232,10 @@ export class BubaSettingTab extends PluginSettingTab {
     this.icon = 'bird';
     // Our own tab class, for the dropdown width (settings.css): Obsidian's own dropdowns are unchanged.
     this.containerEl.addClass('buba-settings');
+    // Rows another module adds after the tab was made (the bases' «People»): Obsidian stores the definitions once.
+    // A test double of the plugin has no `register`: the listener then simply is not kept.
+    const off = onSettingItemsChange(plugin, () => this.update());
+    if (typeof plugin.register === 'function') plugin.register(off);
   }
 
   override getSettingDefinitions(): SettingDefinitionItem[] {
@@ -219,6 +244,8 @@ export class BubaSettingTab extends PluginSettingTab {
         ...gridKeys(),
         desc: gridKeysDesc(),
         control: { type: 'toggle', key: 'gridKeys', defaultValue: true },
+        //                                                                                                           
+        visible: () => !Platform.isPhone,
       },
       { name: t('panelClicks'), desc: panelClicksDesc(), visible: () => !Platform.isMobile },
       {
@@ -284,6 +311,10 @@ export class BubaSettingTab extends PluginSettingTab {
               defaultValue: DEFAULT_SETTINGS.treeNameOneLine,
             },
           },
+          {
+            ...PIN_PATH_ROW(),
+            control: { type: 'toggle', key: 'treePinPath', defaultValue: DEFAULT_SETTINGS.treePinPath },
+          },
           subheading(t('groupTiles')),
           {
             ...FOLDER_TILE_ROW(),
@@ -348,6 +379,8 @@ export class BubaSettingTab extends PluginSettingTab {
             ...MENU_OWN_ROW(),
             control: { type: 'toggle', key: 'menuOwnLabel', defaultValue: DEFAULT_SETTINGS.menuOwnLabel },
           },
+          subheading(t('groupPeople')),
+          { name: t('personMarkStyle'), render: (setting: Setting) => this.#personMarkRow(setting) },
           { ...RESET_LOOK_ROW(), render: (setting: Setting) => this.#resetRow(setting, 'look') },
         ],
       },
@@ -375,6 +408,12 @@ export class BubaSettingTab extends PluginSettingTab {
           },
         ],
       },
+      // Bases (src/bases): the module switch, the file size limit of a "Files" field and the rows the bases module
+      // adds (the vault's people, D-4).
+      ((group) => ({
+        ...group,
+        items: [...group.items, ...settingItems(this.#plugin, 'bases', () => this.#redraw())],
+      }))(basesSettingGroup()),
       {
         type: 'group',
         heading: t('groupObsidian'),
@@ -456,6 +495,23 @@ export class BubaSettingTab extends PluginSettingTab {
     );
   }
 
+  #personMarkRow(setting: Setting): void {
+    const { el } = segmented<PersonMarkStyle>(
+      setting.controlEl,
+      [
+        { value: 'glyph', label: t('personMarkGlyph') },
+        { value: 'letter', label: t('personMarkLetter') },
+      ],
+      this.#look().personMarkStyle,
+      (personMarkStyle) => {
+        void saveSettings(this.#plugin, { personMarkStyle }).catch((error: unknown) => {
+          console.error('Buba: avatar display preference not saved', error);
+        });
+      },
+    );
+    el.setAttr('aria-label', t('personMarkStyle'));
+  }
+
   #resetRow(setting: Setting, scope: ResetScope): void {
     setting.addButton((button) =>
       button
@@ -464,7 +520,10 @@ export class BubaSettingTab extends PluginSettingTab {
         .onClick(async () => {
           if (!(await confirmReset(this.app, scope))) return;
           const { schema: _schema, ...defaults } = DEFAULT_SETTINGS;
-          await saveSettings(this.#plugin, scope === 'look' ? lookDefaults() : defaults);
+          await saveSettings(
+            this.#plugin,
+            scope === 'look' ? lookDefaults() : { ...defaults, ...basesDefaultsPatch() },
+          );
           if (scope === 'all' && !promptDeleteOn(this.app))
             await setCoreSetting(this.app, 'promptDelete', true);
           applyTreeLook(settingsOf(this.#plugin));
@@ -473,12 +532,12 @@ export class BubaSettingTab extends PluginSettingTab {
     );
   }
 
-  /**
-   * The page drawn again with the new values: `update()` rebuilds every control row from `plugin.settings`
-   * at once, except the row holding focus, so focus leaves the page first (Obsidian 1.14.5 app.js, read 27.10).
-   * A toggle's look is its component's state, not its checkbox, which Obsidian never writes: making switches
-   * follow their checkboxes turned "Grid keys" and "Reveal open folder" off on screen after a reset (word of the
-   * owner 27.10 18:46).
+  /* 
+                                                                                                           
+                                                                                                                
+                                                                                                             
+                                                                                                                 
+                        
    */
   #redraw(): void {
     const focused = this.containerEl.ownerDocument?.activeElement as HTMLElement | null | undefined;

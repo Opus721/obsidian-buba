@@ -2,14 +2,15 @@
 // the URL field in the Eagle inspector. Links are http and https only (storage's `normalizeLink`): a journal
 // line from another device is external input, and the button never opens a link with another scheme. Opening
 // uses the element window's `open` with target `_blank`, like an Obsidian property link (Obsidian 1.14), so
-// it goes to the system browser; it is the only way out of `src` (`tools/check-sinks.mjs`). The address is
+//                                                                                                         
 // only ever a field value, never HTML.
 import { ExtraButtonComponent, Notice, TextComponent, type Plugin, type TFile } from 'obsidian';
 import { t } from '../../core/i18n/dict/inspector.ts';
 import { isLinkUrl, linkFault, normalizeLink } from '../../core/storage/link.ts';
 import type { BubaStorage, FileLinks } from '../../core/storage/types.ts';
-import { iconButton } from '../../platform/icon-button.ts';
+import { iconButton } from '../../platform/ui/icon-button.ts';
 import type { InspectorSection } from './sections.ts';
+import { panelTitle } from './panel-title.ts';
 import './link-section.css';
 
 export const LINK_SECTION_ID = 'buba-link';
@@ -51,7 +52,7 @@ export function linkSection(plugin: Plugin): InspectorSection {
       // Typed text waits only for the draw of the same file in this redraw; another file does not get it.
       const typed = handoff.typed;
       handoff.typed = null;
-      el.createDiv({ cls: 'buba-storage-heading', text: t('linkTitle') });
+      panelTitle(el, t('linkTitle'));
       const [path] = paths;
       if (paths.length !== 1 || path === undefined) {
         el.createDiv({ cls: 'buba-storage-note', text: t('linkOneFile') });

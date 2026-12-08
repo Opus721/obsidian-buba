@@ -1,20 +1,20 @@
-/* File without a picture in the grid (PSD and AI without a thumbnail, AEP, ZIP…: `.mod-format` on the tile
-   picture, tiles.ts `stubOf`), "Program file tiles" setting, class on `body` from src/platform/tree-look.ts;
-   parts made by tiles.ts `#fillDoc`. Word of the owner 25.10: programs differ by silhouette, like in a file
-   manager. Three options:
-   - Silhouette (default): a filled document with a folded corner in the family color, the family letters
-     ("Ps", "Ae") or its icon in the middle, the type under them. It fits the tile by height in the uniform grid
-     (the rest of the tile is empty) and fills its own document-shaped tile in rows and columns (tiles.ts
-     `DOC_ASPECT`).
-   - Small silhouette: the same, smaller, in a square tile with empty space around; it stands at the bottom,
-     in the middle or at the top, and its size is a share of the tile (Style Settings, Tiles section).
-   - Square with an icon: the usual tile background, the type at the bottom left, the letters or icon on a
-     plaque in the family color at the bottom right, as on a folder tile.
-   The family color is `--buba-format-color` (a preset or a custom `#rrggbb`), darkened a little so white
-   letters read; a light color takes dark letters (`mod-ink-dark`, src/core/format/family.ts `formatInk`). A
-   family without a color is a neutral document in theme colors. Letters and type are sized from the document
-   (container units), so they keep their place at every tile size. A tile that has a preview is a picture and
-   none of this applies. */
+/*                                                                                                         
+                                                                                                             
+                                                                                                            
+                          
+                                                                                                         
+                                                                                                                
+                                                                                                         
+                   
+                                                                                                            
+                                                                                                      
+                                                                                                          
+                                                                         
+                                                                                                         
+                                                                                                            
+                                                                                                             
+                                                                                                             
+                         */
 
 .buba-tile-doc {
   display: none;

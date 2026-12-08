@@ -22,10 +22,10 @@ import {
 } from '../../core/storage/types.ts';
 import type { FileIndex, FileRecord } from '../../platform/files/file-index.ts';
 import { previewBuilds, previewKind } from '../../platform/previews/plan.ts';
-import { contrastClasses } from '../color/dot.ts';
+import { contrastClasses } from '../../platform/color/dot.ts';
 import type { FolderFace } from './tiles.ts';
 
-const NO_LOOK: FolderLook = { color: null, icon: null, cover: null, frame: null };
+const NO_LOOK: FolderLook = { color: null, icon: null, cover: null, frame: null, pin: null };
 
 /** A cover file: a file directly in the covers folder (`__buba-data/covers`). */
 export const isCoverFile = (file: TAbstractFile): boolean =>

@@ -3,6 +3,7 @@
 import { Modal, type App } from 'obsidian';
 import { t } from '../core/i18n/dict/generation.ts';
 import { copy } from './thumbs.ts';
+import { markBubaModal } from '../platform/ui/buba-modal.ts';
 
 export class PromptModal extends Modal {
   readonly #title: string;
@@ -11,6 +12,7 @@ export class PromptModal extends Modal {
 
   constructor(app: App, title: string, text: string, copied: string) {
     super(app);
+    markBubaModal(this);
     this.#title = title;
     this.#text = text;
     this.#copied = copied;

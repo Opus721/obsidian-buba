@@ -1,0 +1,224 @@
+/* Icons and the icon picker (src/bases/icon.ts). */
+
+/*                                                                                                          
+                                                                                                */
+:is(
+  .buba-base-title-icon,
+  .buba-base-rel-icon,
+  .buba-base-head-icon,
+  .buba-base-peek-icon-box,
+  .buba-base-page-icon-box,
+  .buba-base-page-crumb-icon,
+  .buba-base-page-tab-icon,
+  .buba-base-group-icon,
+  .buba-base-icon-cell,
+  .buba-base-field-icon,
+  .buba-base-base-icon,
+  .buba-base-pop-icon
+).has-color {
+  color: var(--buba-base-icon);
+}
+:is(.buba-base, .buba-base-pop, .buba-base-peek) .is-emoji {
+  line-height: 1;
+  font-size: 15px;
+}
+/* Every icon slot is clipped: whatever a value draws, the title or the tabs beside it never move (review 2B, I-1). */
+:is(
+  .buba-base-title-icon,
+  .buba-base-rel-icon,
+  .buba-base-head-icon,
+  .buba-base-peek-icon-box,
+  .buba-base-page-icon-box,
+  .buba-base-page-crumb-icon,
+  .buba-base-icon-cell,
+  .buba-base-field-icon,
+  .buba-base-base-icon,
+  .buba-base-pop-icon
+) {
+  overflow: hidden;
+}
+/* An emoji takes exactly the slot of the icon it stands for, so titles line up whatever the row's icon is
+   (review 3, P-10): the slot is the icon's size, the emoji drawn a little smaller to fit it. */
+/*                                                                                                                */
+.buba-base-title-icon {
+  --buba-base-icon-size: var(--buba-icon);
+}
+.buba-base-rel-icon {
+  --buba-base-icon-size: var(--buba-icon-small);
+}
+.buba-base-pop-icon,
+.buba-base-base-icon {
+  --buba-base-icon-size: var(--buba-icon);
+}
+:is(
+  .buba-base-title-icon,
+  .buba-base-rel-icon,
+  .buba-base-head-icon,
+  .buba-base-page-crumb-icon,
+  .buba-base-field-icon,
+  .buba-base-pop-icon,
+  .buba-base-base-icon
+).is-emoji {
+  justify-content: center;
+  align-items: center;
+  inline-size: var(--buba-base-icon-size, 14px);
+  block-size: var(--buba-base-icon-size, 14px);
+  font-size: calc(var(--buba-base-icon-size, 14px) * 0.8);
+  white-space: nowrap;
+}
+/* A value that is not an icon: a neutral dashed circle in the faint text color. */
+:is(
+  .buba-base-title-icon,
+  .buba-base-rel-icon,
+  .buba-base-head-icon,
+  .buba-base-peek-icon-box,
+  .buba-base-page-icon-box,
+  .buba-base-page-crumb-icon,
+  .buba-base-icon-cell,
+  .buba-base-field-icon,
+  .buba-base-base-icon,
+  .buba-base-pop-icon
+).is-unknown {
+  color: var(--text-faint);
+}
+.buba-base-title-icon {
+  cursor: pointer;
+}
+.buba-base-title-icon:not(.has-color, .is-emoji):hover {
+  color: var(--text-normal);
+}
+.buba-base-field-icon {
+  cursor: pointer;
+  border-radius: var(--radius-s);
+}
+.buba-base-field-icon:hover {
+  background-color: var(--background-modifier-hover);
+}
+
+.buba-base-icon-pop {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: 420px;
+}
+.buba-base-icon-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 8px 0;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.buba-base-icon-tab {
+  padding: 6px 8px;
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+}
+.buba-base-icon-tab.is-active {
+  color: var(--text-normal);
+  border-bottom-color: var(--text-normal);
+}
+.buba-base-icon-tab:hover {
+  color: var(--text-normal);
+}
+.buba-base-icon-spacer {
+  flex: 1;
+}
+.buba-base-icon-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+}
+.buba-base-icon-search .buba-base-picker-input {
+  flex: 1;
+  margin: 0;
+}
+/* The color dots as in Buba's color window (C10): a grid of equal 16 px cells 8 px apart, so a second row lines up
+   under the first and nothing runs past the edge; the ring of the chosen color is grey with a gap. */
+.buba-base-icon-colors {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 16px);
+  gap: 8px;
+  padding: 4px 11px 10px;
+}
+.buba-base-icon-dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background-color: var(--buba-base-icon, var(--text-muted));
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .buba-base-icon-dot:not(.is-active):not(.mod-none):not(.mod-custom):hover {
+    box-shadow:
+      0 0 0 2px var(--background-primary),
+      0 0 0 3px var(--background-modifier-border-hover);
+  }
+}
+/* "No color" and "Custom color": icons on no fill, as in Buba's color window. */
+.buba-base-icon-dot.mod-none,
+.buba-base-icon-dot.mod-custom {
+  background: none;
+  color: var(--text-muted);
+}
+.buba-base-icon-dot.mod-none:hover,
+.buba-base-icon-dot.mod-custom:hover {
+  color: var(--text-normal);
+}
+.buba-base-icon-dot.mod-none svg,
+.buba-base-icon-dot.mod-custom svg {
+  width: 16px;
+  height: 16px;
+}
+/* A color hard to see on the theme background: Obsidian's thin border, as the swatches of Buba's color window. */
+.theme-light .buba-base-icon-dot.mod-low-contrast-light,
+.theme-dark .buba-base-icon-dot.mod-low-contrast-dark {
+  box-shadow: inset 0 0 0 var(--border-width) var(--background-modifier-border);
+}
+.buba-base-icon-dot.is-active {
+  box-shadow:
+    0 0 0 2px var(--background-primary),
+    0 0 0 4px var(--background-modifier-border-focus);
+}
+.theme-light .buba-base-icon-dot.mod-low-contrast-light.is-active,
+.theme-dark .buba-base-icon-dot.mod-low-contrast-dark.is-active {
+  box-shadow:
+    inset 0 0 0 var(--border-width) var(--background-modifier-border),
+    0 0 0 2px var(--background-primary),
+    0 0 0 4px var(--background-modifier-border-focus);
+}
+/* «No color» chosen: the same grey ring round its icon. */
+.buba-base-icon-dot.mod-none.is-active {
+  box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
+}
+.buba-base-icon-body {
+  overflow-y: auto;
+  padding: 0 8px 8px;
+}
+.buba-base-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 32px);
+  gap: 2px;
+}
+.buba-base-icon-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-s);
+  font-size: 20px;
+  cursor: pointer;
+}
+.buba-base-icon-cell:hover {
+  background-color: var(--background-modifier-hover);
+}
+.buba-base-icon-cell svg {
+  width: 18px;
+  height: 18px;
+}

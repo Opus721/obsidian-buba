@@ -49,6 +49,7 @@ import {
   type TrashUnchecked,
   type Unchecked,
 } from '../../core/actions/undo.ts';
+import { copyContent } from './copy-content.ts';
 import { moveOps, type Failed } from './move.ts';
 import { markOwnDelete, settleOwnDelete } from './own-deletes.ts';
 
@@ -506,23 +507,48 @@ const sameTrashPrint = (a: TrashPrint, b: TrashPrint): boolean =>
  * The tree at a path as it is now, the item first, then everything inside a folder: object and size. `null`
  * if nothing is there.
  */
-function treeAt(app: App, path: string): Made[] | null {
-  const item = app.vault.getAbstractFileByPath(path);
-  if (!item) return null;
+function treeOf(item: TAbstractFile, withTime = false): Made[] {
   const tree: Made[] = [];
   const walk = (each: TAbstractFile): void => {
-    tree.push({ path: each.path, item: each, size: isFile(each) ? each.stat.size : null });
+    tree.push({
+      path: each.path,
+      item: each,
+      size: isFile(each) ? each.stat.size : null,
+      ...(withTime && isFile(each) ? { mtime: each.stat.mtime } : {}),
+    });
     for (const child of childrenOf(each)) walk(child);
   };
   walk(item);
   return tree;
 }
 
+function treeAt(app: App, path: string, withTime = false): Made[] | null {
+  const item = app.vault.getAbstractFileByPath(path);
+  return item ? treeOf(item, withTime) : null;
+}
+
+/** One native copy shared by paste and duplicate. Capture the source before another caller can edit the
+ * new item. Keep the copy if verification is unavailable, and make Undo report that it must stay. */
+export async function copyWithHistory(app: App, source: TAbstractFile, to: string): Promise<CreateOp> {
+  const path = source.path;
+  const before = { path, tree: treeOf(source, true) };
+  const stamp = await copyContent(app, source);
+  if (app.vault.getAbstractFileByPath(path) !== source) throw new Error('Copy source is no longer available');
+  const copy = await app.vault.copy(source, to);
+  const sameSource = checkCreated([before], (p) => treeAt(app, p, true)).ops.length > 0;
+  return { path: to, tree: treeOf(copy, true), content: sameSource ? stamp : null };
+}
+
 /**
  * Records a create step: `paths` are what the action made in folder `place` (its name as shown), each with
  * its tree as it is now. Paths Obsidian does not see are left out; nothing seen, no step.
  */
-export function recordCreated(app: App, what: CreateWhat, place: string, paths: readonly string[]): void {
+export function recordCreated(
+  app: App,
+  what: Exclude<CreateWhat, 'duplicate' | 'copy'>,
+  place: string,
+  paths: readonly string[],
+): void {
   const ops: CreateOp[] = [];
   for (const path of paths) {
     const tree = treeAt(app, path);
@@ -550,13 +576,35 @@ export type UncreateRun = {
  * notice. `option` is that setting, read by the caller.
  */
 export async function uncreateStep(app: App, step: CreateStep, option: unknown): Promise<UncreateRun> {
-  const checked = checkCreated([...step.ops].reverse(), (path) => treeAt(app, path));
+  const copied = step.what === 'copy' || step.what === 'duplicate';
+  const currentTree = (path: string) => treeAt(app, path, copied);
+  const checked = checkCreated([...step.ops].reverse(), currentTree);
   const items = checked.ops
     .map(({ path }) => app.vault.getAbstractFileByPath(path))
     .filter((item): item is TAbstractFile => item !== null);
-  const run = await trashSwept(app, items, option, viaTrashFile(app));
+  const byItem = new Map(checked.ops.map((op) => [op.tree[0]!.item, op]));
+  const byPath = new Map(checked.ops.map((op) => [op.path, op]));
+  const remove = viaTrashFile(app);
+  const run = await trashSwept(app, items, option, async (item) => {
+    const op = byItem.get(item)!;
+    if (copied) {
+      const current = op.content ? await copyContent(app, item) : null;
+      if (current === null || current !== op.content) {
+        checked.skipped.push({ op, why: current === null ? 'unverified' : 'changed' });
+        return false;
+      }
+    }
+    // Trash enumeration, earlier deletions and the content read may all have yielded.
+    const late = checkCreated([op], currentTree);
+    if (late.skipped.length) {
+      checked.skipped.push(...late.skipped);
+      return false;
+    }
+    return remove(item);
+  });
+  const ops = run.ops.map((op) => ({ ...op, content: byPath.get(op.from)?.content }));
   return {
-    step: { kind: 'uncreate', what: step.what, place: step.place, ops: run.ops },
+    step: { kind: 'uncreate', what: step.what, place: step.place, ops },
     done: run.ops.length,
     skipped: checked.skipped,
     failed: run.failed,
@@ -577,10 +625,11 @@ export async function recreateStep(
 ): Promise<RecreateRun> {
   const run = await restoreStep(app, { kind: 'trash', ops: step.ops }, kept);
   const ops: CreateOp[] = [];
+  const contents = new Map(step.ops.map((op) => [op.from, op.content]));
   // The trash step is in deletion order, the reverse of creation.
   for (const { from } of [...run.step.ops].reverse()) {
-    const tree = treeAt(app, from);
-    if (tree) ops.push({ path: from, tree });
+    const tree = treeAt(app, from, step.what === 'copy' || step.what === 'duplicate');
+    if (tree) ops.push({ path: from, tree, content: contents.get(from) });
   }
   return { ...run, step: { kind: 'create', what: step.what, place: step.place, ops } };
 }

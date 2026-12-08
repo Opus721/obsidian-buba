@@ -11,5 +11,10 @@
     "obsidian": "1.12.3",
     "typescript": "5.9.3",
     "typescript-eslint": "8.72.0"
+  },
+  "overrides": {
+    "obsidian": {
+      "moment": "2.31.0"
+    }
   }
 }

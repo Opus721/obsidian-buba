@@ -1,0 +1,79 @@
+/*                                                                                                                    
+                                                                                                                 
+                                                                                                                 */
+/* A panel narrower than the row (200 px at 125 %) wraps it: no circle cut, no sideways scroll (live pass 10.11). */
+.buba-mark-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--buba-gap-pair);
+  padding: var(--size-2-2) var(--size-4-1);
+}
+.buba-mark-dot {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background-color: var(--buba-mark);
+  cursor: pointer;
+  transition: transform var(--buba-pop) ease-out;
+}
+.buba-mark-dot:hover {
+  transform: scale(1.15);
+}
+.buba-mark-dot.is-chosen:not(.mod-none) {
+  box-shadow:
+    0 0 0 2px var(--background-primary),
+    0 0 0 3.5px var(--text-muted);
+}
+.buba-mark-dot.mod-none {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: transparent;
+  color: var(--text-faint);
+}
+.buba-mark-dot.mod-none:hover {
+  color: var(--text-muted);
+}
+.buba-mark-dot.mod-none svg {
+  width: 16px;
+  height: 16px;
+}
+
+/*                                                                                                                   
+                                      */
+.is-phone .buba-mark-row {
+  gap: var(--buba-gap-group);
+}
+.is-phone .buba-mark-dot {
+  position: relative;
+  width: 20px;
+  height: 20px;
+}
+.is-phone .buba-mark-dot::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--size-4-2));
+  border-radius: 50%;
+}
+.is-phone .buba-mark-dot.mod-none svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* In the tile menu the row is an item's title: the circles on the items' line, no padding of its own. */
+.buba-mark-menu .buba-mark-row {
+  padding: var(--size-2-1) 0;
+  gap: var(--size-4-2);
+}
+.is-phone .buba-mark-menu .buba-mark-row {
+  gap: var(--buba-gap-group);
+}
+/* The file's window over its tile (file-window.ts): the marks over the discussions, on the threads' lines. */
+.buba-base-pop.buba-file-window {
+  padding: 0;
+}
+.buba-file-window-marks {
+  padding: var(--size-4-3) var(--size-4-3) 0;
+}

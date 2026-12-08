@@ -1,0 +1,466 @@
+/* The view filter panel (filter-panel.ts), as Notion's: a column for «Where» / «And» / «Or», then the rule's
+   property, operator and value as filled buttons, «…» at the end; a group of rules in a light frame. Buttons have
+   a fill and no border (the owner's rule). Only Obsidian's variables. */
+.buba-filter {
+  padding-block: 6px;
+}
+.buba-base-pop.buba-filter:not(.mod-sheet) {
+  width: 620px;
+}
+.buba-filter-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.buba-filter-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24px;
+  align-items: center;
+  gap: 6px;
+}
+.buba-filter-line.mod-group {
+  align-items: start;
+}
+.buba-filter-line.mod-group > .buba-filter-conj,
+.buba-filter-line.mod-group > .buba-filter-more {
+  margin-top: 6px;
+}
+.buba-filter-conj {
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+  padding-inline-start: 6px;
+}
+.buba-filter-conj.is-faint {
+  color: var(--text-faint);
+}
+.buba-filter-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.buba-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--radius-s);
+  background-color: var(--background-secondary);
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.buba-filter-btn:hover {
+  background-color: var(--background-modifier-hover);
+}
+.buba-filter-btn.mod-conj {
+  margin-inline-start: -6px;
+  background-color: transparent;
+  color: var(--text-muted);
+}
+.buba-filter-btn.mod-conj:hover {
+  background-color: var(--background-modifier-hover);
+}
+.buba-filter-btn.mod-prop {
+  flex: 0 1 150px;
+}
+.buba-filter-btn.mod-op {
+  flex: 0 1 190px;
+}
+.buba-filter-btn.mod-end {
+  flex: none;
+}
+.buba-filter-btn-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.buba-filter-btn.is-empty .buba-filter-btn-text {
+  color: var(--text-faint);
+}
+.buba-filter-caret,
+.buba-filter-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--icon-color);
+}
+.buba-filter-caret svg {
+  width: 12px;
+  height: 12px;
+}
+.buba-filter-icon svg {
+  width: 14px;
+  height: 14px;
+}
+.buba-filter-value {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+.buba-filter-property,
+.buba-filter-condition {
+  display: contents;
+}
+.buba-filter-value.mod-none {
+  height: 28px;
+}
+input.buba-filter-input {
+  height: 28px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--radius-s);
+  background-color: var(--background-secondary);
+  font-size: var(--font-ui-small);
+  box-shadow: none;
+}
+input.buba-filter-input:focus {
+  box-shadow: none;
+}
+.buba-filter-more {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.buba-filter-more svg {
+  width: 14px;
+  height: 14px;
+}
+/* A group of rules: a light frame holding its own lines and its own «Add filter rule». */
+.buba-filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px;
+  border-radius: var(--radius-m);
+  background-color: var(--background-modifier-hover);
+}
+.buba-filter-group .buba-filter-btn:not(.mod-conj),
+.buba-filter-group input.buba-filter-input,
+.buba-filter-group .buba-filter-raw {
+  background-color: var(--background-primary);
+}
+.buba-filter-group .buba-filter-btn:not(.mod-conj):hover {
+  background-color: var(--background-primary-alt);
+}
+/* An expression kept as is. */
+.buba-filter-raw {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  min-height: 28px;
+  padding: 2px 8px;
+  border-radius: var(--radius-s);
+  background-color: var(--background-secondary);
+  color: var(--text-muted);
+}
+.buba-filter-raw-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-faint);
+}
+.buba-filter-raw-icon svg {
+  width: 14px;
+  height: 14px;
+}
+.buba-filter-raw-text {
+  min-width: 0;
+  font-family: var(--font-monospace);
+  font-size: var(--font-smallest);
+  word-break: break-all;
+}
+.buba-filter-warn {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-warning);
+}
+.buba-filter-warn svg {
+  width: 16px;
+  height: 16px;
+}
+.buba-filter-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--radius-s);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  cursor: pointer;
+}
+.buba-filter-add:hover {
+  background-color: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+.buba-filter-add.is-disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.buba-filter-add-icon {
+  display: inline-flex;
+}
+.buba-filter-add-icon svg {
+  width: 14px;
+  height: 14px;
+}
+.buba-filter-foot {
+  display: flex;
+  flex-direction: column;
+  margin-top: 4px;
+}
+.buba-filter:not(.mod-sheet) > .buba-filter-foot > .buba-filter-native {
+  margin-block-start: var(--size-4-2);
+}
+.buba-filter-native {
+  padding: 4px 6px;
+  font-size: var(--font-smallest);
+  color: var(--text-faint);
+  cursor: pointer;
+}
+.buba-filter-native:hover {
+  color: var(--text-muted);
+}
+.buba-filter-hint-row .buba-base-pop-label {
+  white-space: normal;
+}
+.buba-filter-row-hint {
+  font-size: var(--font-smallest);
+  color: var(--text-faint);
+}
+.buba-filter-choices .buba-base-picker-list {
+  max-height: 320px;
+  overflow-y: auto;
+}
+.buba-filter-choices.mod-sheet .buba-base-picker-list {
+  max-height: none;
+  overflow-y: visible;
+}
+/* The date window of a rule. */
+.buba-filter-date {
+  padding: 6px;
+}
+.buba-filter-period,
+.buba-filter-range {
+  display: flex;
+  gap: 6px;
+  padding: 2px 2px 4px;
+}
+.buba-filter-period .buba-base-dropdown {
+  flex: 1;
+  min-width: 0;
+}
+.buba-filter-range-end {
+  flex: 1;
+  height: 30px;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-s);
+  background-color: var(--background-secondary);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  cursor: pointer;
+}
+.buba-filter-range-end.is-active {
+  background-color: var(--background-modifier-active-hover);
+  color: var(--text-normal);
+}
+.buba-filter-date-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px 2px 0;
+  border-top: 1px solid var(--background-modifier-border);
+}
+.buba-filter-word {
+  padding: 2px 8px;
+  border-radius: var(--radius-s);
+  background-color: var(--background-secondary);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.buba-filter-word:hover,
+.buba-filter-word.is-active {
+  background-color: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+/* «Me» in the list of a «People» rule: what it means, faint, after the name. */
+.buba-filter-hint {
+  margin-left: auto;
+  padding-left: var(--size-4-2);
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+
+.buba-filter-scope,
+.buba-filter-raw-text {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.buba-filter-mode {
+  align-self: flex-start;
+}
+.buba-filter-native {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--buba-gap);
+}
+.buba-filter-native svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Use the sheet's compact control height for both typed values and buttons. */
+.buba-filter.mod-sheet {
+  --buba-filter-block-gap: var(--size-4-3);
+
+  & > .buba-segmented {
+    max-inline-size: 100%;
+    margin-block-end: var(--buba-filter-block-gap);
+  }
+
+  & :is(.buba-filter-body, .buba-filter-group) {
+    gap: var(--buba-filter-block-gap);
+  }
+
+  & .buba-filter-line {
+    grid-template-columns: minmax(0, 1fr) var(--buba-touch);
+    align-items: start;
+    gap: var(--buba-gap-pair);
+  }
+
+  & .buba-filter-main {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--buba-gap-pair);
+  }
+
+  & .buba-filter-property,
+  & .buba-filter-condition {
+    display: flex;
+    gap: var(--buba-gap-pair);
+  }
+
+  & .buba-filter-condition {
+    flex-wrap: wrap;
+  }
+
+  & :is(.buba-filter-btn, .buba-filter-input, .buba-filter-mode, .buba-filter-raw, .buba-filter-add) {
+    box-sizing: border-box;
+    height: auto;
+    min-height: var(--buba-choice-height);
+    padding-inline: var(--buba-pad);
+  }
+
+  & :is(.buba-filter-btn, .buba-filter-input, .buba-filter-mode, .buba-filter-raw) {
+    border-radius: var(--buba-radius);
+    background-color: var(--buba-field);
+  }
+
+  & :is(.buba-filter-btn, .buba-filter-mode, .buba-filter-add) {
+    font-size: inherit;
+  }
+
+  & :is(.buba-filter-btn, .buba-filter-mode):is(:hover, :focus-visible) {
+    background-color: var(--buba-hover);
+  }
+
+  & .buba-filter-btn.mod-prop {
+    flex: 1;
+  }
+
+  & .buba-filter-btn.mod-end {
+    flex: 0 1 auto;
+  }
+
+  & .buba-filter-btn.mod-op {
+    flex: 0 1 auto;
+    max-inline-size: 100%;
+  }
+
+  & :is(.buba-filter-btn-text, .buba-filter-mode .buba-base-dropdown-value) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  & .buba-filter-value {
+    flex: 1 1 6em;
+  }
+
+  & .buba-filter-value.mod-none {
+    display: none;
+  }
+
+  & .buba-filter-more {
+    width: var(--buba-touch);
+    height: var(--buba-choice-height);
+    margin-top: 0;
+  }
+
+  /* The group's menu shares the heading row. Its own rules keep the full available width. */
+  & .buba-filter-line.mod-group > .buba-filter-main {
+    grid-area: 1 / 1 / 2 / -1;
+  }
+
+  & .buba-filter-line.mod-group > .buba-filter-more {
+    grid-area: 1 / 2;
+    margin-block-start: var(--buba-pad);
+    margin-inline-end: var(--buba-pad);
+    justify-self: end;
+  }
+
+  & .buba-filter-group {
+    padding: var(--buba-pad);
+    background: transparent;
+    box-shadow: inset 0 0 0 var(--buba-hairline-width) var(--buba-hairline);
+  }
+
+  & .buba-filter-group > .buba-filter-mode {
+    max-inline-size: calc(100% - var(--buba-touch) - var(--buba-gap-pair));
+  }
+
+  /* The raw expression follows the same right edge as the other rows. */
+  & .buba-filter-main:has(> .buba-filter-raw) {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  & .buba-filter-foot {
+    gap: var(--buba-gap-pair);
+    margin-block-start: var(--buba-filter-block-gap);
+  }
+
+  & .buba-filter-foot > .buba-rule {
+    margin-block: 0;
+  }
+
+  & .buba-filter-native {
+    justify-content: center;
+    min-height: var(--buba-touch);
+    height: auto;
+    padding: var(--buba-gap) var(--buba-pad);
+    gap: var(--buba-gap-pair);
+    white-space: normal;
+    text-align: center;
+  }
+
+  & .buba-filter-native > span {
+    display: inline-flex;
+    flex: none;
+  }
+}

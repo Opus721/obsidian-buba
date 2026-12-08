@@ -109,6 +109,9 @@ const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f‪-‮⁦-
 
 const KIND = /^[a-z0-9-]+$/;
 
+/** Text holds control or direction characters (`CONTROL`): refused in any text an agent writes. */
+export const hasControl = (value: string): boolean => CONTROL.test(value);
+
 /** Time exactly in `toISOString()` form, as journal times (journal.ts `isTime`). */
 export function isIsoTime(value: unknown): value is string {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)) return false;

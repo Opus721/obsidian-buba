@@ -9,6 +9,7 @@ import { Keymap, setIcon, TFile, type Plugin, type TAbstractFile } from 'obsidia
 import { t } from '../../core/i18n/dict/inspector.ts';
 import { boardFolder, boardName, boardsWith, CanvasList, isOnBoard } from '../../core/inspector/boards.ts';
 import type { InspectorSection } from './sections.ts';
+import { panelTitle } from './panel-title.ts';
 
 export const BOARDS_SECTION_ID = 'buba-boards';
 
@@ -89,7 +90,7 @@ export function boardsSection(plugin: Plugin): InspectorSection {
       }
       const state = (boards ??= watchBoards(plugin));
       const { vault, metadataCache, workspace } = plugin.app;
-      el.createDiv({ cls: 'buba-storage-heading', text: t('boardsTitle') });
+      panelTitle(el, t('boardsTitle'));
       const body = el.createDiv();
       let shown = new Set<string>();
       const draw = (): void => {

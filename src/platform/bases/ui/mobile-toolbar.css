@@ -1,0 +1,214 @@
+.buba-mobile-toolbar {
+  --buba-mobile-icon: 18px;
+  display: none;
+}
+body.is-phone .bases-toolbar.has-buba-mobile-toolbar {
+  display: flex;
+  flex-wrap: nowrap;
+  min-width: 0;
+  padding-inline: 0;
+}
+body.is-phone
+  .bases-toolbar.has-buba-mobile-toolbar
+  > :not(.buba-mobile-toolbar, .buba-mobile-native-anchor, .has-buba-mobile-native-anchor) {
+  display: none;
+}
+body.is-phone .bases-toolbar.has-buba-mobile-toolbar .buba-mobile-native-anchor,
+.bases-header.buba-base-header[data-buba-fit]
+  .bases-toolbar
+  .buba-mobile-native-anchor:is(.bases-toolbar-item, .buba-base-new-btn) {
+  display: flex;
+  position: fixed;
+  top: var(--buba-native-top);
+  left: var(--buba-native-left);
+  width: var(--buba-native-width, var(--buba-touch));
+  height: var(--buba-native-height, var(--buba-touch));
+  opacity: 0;
+  pointer-events: none;
+}
+body.is-phone .buba-mobile-toolbar {
+  display: flex;
+  align-items: center;
+  flex: 1 1 100%;
+  gap: var(--buba-gap);
+  min-width: 0;
+  min-height: var(--buba-touch);
+}
+.buba-mobile-toolbar button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 var(--buba-touch);
+  gap: var(--buba-gap);
+  min-width: 0;
+  min-height: var(--buba-touch);
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--buba-radius);
+  background: transparent;
+  box-shadow: none;
+  color: var(--buba-text-quiet);
+}
+.buba-mobile-toolbar button:hover {
+  background: transparent;
+  color: var(--buba-text);
+}
+.buba-mobile-toolbar button:focus-visible {
+  outline: var(--buba-hairline-width) solid var(--buba-focus);
+  outline-offset: -1px;
+}
+.buba-mobile-search-row > button.buba-mobile-search-cancel:focus-visible {
+  outline: var(--buba-hairline-width) solid var(--buba-focus);
+  outline-offset: -1px;
+}
+/* The right actions take their tap areas first. Within the remaining space the lock follows the
+   view picker at its natural width, and only the text gives way when the name is too long. */
+.buba-mobile-view-controls {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.buba-mobile-view-controls > .buba-mobile-views {
+  justify-content: flex-start;
+  flex: 0 1 auto;
+  min-width: var(--buba-touch);
+  padding-inline: var(--buba-gap);
+  color: var(--buba-text);
+}
+.buba-mobile-view-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.buba-mobile-toolbar svg {
+  display: block;
+  flex: none;
+  width: var(--buba-phone-toolbar-icon, var(--buba-mobile-icon));
+  height: var(--buba-phone-toolbar-icon, var(--buba-mobile-icon));
+}
+.buba-mobile-toolbar button > :where(span:not(.buba-mobile-view-name, [hidden])) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  flex: none;
+}
+.buba-mobile-toolbar button > [hidden] {
+  display: none;
+}
+.buba-mobile-filter-dot {
+  position: absolute;
+  inset-block-start: var(--buba-pad);
+  inset-inline-end: var(--buba-pad);
+  width: var(--buba-gap);
+  height: var(--buba-gap);
+  border-radius: 50%;
+  background: var(--interactive-accent);
+}
+.buba-mobile-toolbar :is(.buba-mobile-create:disabled, .buba-mobile-lock[aria-disabled='true']) {
+  color: var(--buba-text-faint);
+}
+@container buba-base-host (max-width: 360px) {
+  .buba-mobile-toolbar .buba-mobile-layout {
+    display: none;
+  }
+}
+.buba-mobile-view-sheet .buba-base-picker-label {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* A narrow embed gives the name its own line beside the lock. Obsidian owns the code button alongside the header. */
+body.is-phone .is-buba-mobile-compact .buba-mobile-toolbar {
+  flex-wrap: wrap;
+}
+body.is-phone .is-buba-mobile-compact .buba-mobile-view-controls {
+  flex-basis: 100%;
+}
+body.is-phone .is-buba-mobile-compact .buba-mobile-search {
+  margin-inline-start: auto;
+}
+
+body.is-phone .bases-header.buba-base-header.is-buba-mobile-searching:not(.is-buba-mobile-compact) {
+  position: absolute;
+  width: 100%;
+  min-height: 0;
+  height: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+}
+body.is-phone .bases-header.is-buba-mobile-searching:not(.is-buba-mobile-compact) .buba-mobile-toolbar {
+  display: none;
+}
+body.is-phone .bases-search-row.buba-mobile-search-row:not([style*='display: none']) {
+  display: flex;
+  align-items: center;
+  gap: var(--buba-gap);
+  padding: 0 var(--buba-gap-group);
+  min-height: calc(var(--buba-touch) + var(--buba-gap) * 2 + var(--buba-hairline-width));
+}
+/* In a compact embed search takes the second line, keeping the view and table in place. */
+body.is-phone .bases-header.buba-base-header.is-buba-mobile-compact.is-buba-mobile-searching {
+  min-height: 0;
+  padding-block-end: 0;
+}
+body.is-phone .is-buba-mobile-compact.is-buba-mobile-searching .buba-mobile-toolbar > button {
+  display: none;
+}
+body.is-phone
+  .is-buba-mobile-compact
+  + .bases-search-row.buba-mobile-search-row:not([style*='display: none']) {
+  padding-block: var(--buba-gap);
+  min-height: calc(var(--buba-touch) + var(--buba-gap) * 2);
+}
+.buba-mobile-search-row > .search-input-container {
+  flex: 1 1 0;
+  min-width: 0;
+}
+/* The native count overlays the input on iOS. Give it its own slot so the input scrolls to its caret. */
+.bases-search-row.buba-mobile-search-row .document-search-count {
+  position: static;
+  transform: none;
+  order: 1;
+  flex: 0 0 auto;
+}
+.bases-search-row.buba-mobile-search-row .search-input-clear-button {
+  order: 2;
+}
+.buba-mobile-search-row > .buba-mobile-search-cancel {
+  flex: none;
+  min-height: var(--buba-touch);
+  min-width: var(--buba-touch);
+  background: transparent;
+  box-shadow: none;
+}
+.buba-mobile-selection {
+  display: none;
+  flex: 1 1 100%;
+  align-items: center;
+  gap: var(--buba-gap);
+  min-width: 0;
+}
+.buba-mobile-selection-count {
+  flex: 1 1 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.buba-mobile-toolbar.is-selecting > :is(button, .buba-mobile-view-controls) {
+  display: none;
+}
+.buba-mobile-toolbar.is-selecting .buba-mobile-selection {
+  display: flex;
+}
+.buba-mobile-selection button {
+  min-width: var(--buba-touch);
+  padding-inline: var(--buba-gap);
+}

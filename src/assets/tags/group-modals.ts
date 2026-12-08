@@ -1,8 +1,9 @@
 // Dialogs of the "All tags" menu: confirmation, a name (new group name or new tag name), and picking a group
 // for a tag. Obsidian's `Modal` and `SuggestModal` (https://docs.obsidian.md/Plugins/User+interface/Modals),
-// like the tag rename dialogs (rename.ts): the field is a `Setting` with a `TextComponent`, Enter does what
-// the button does. Group and tag names are rendered as text only.
-import { ButtonComponent, Modal, Setting, SuggestModal, type App, type TextComponent } from 'obsidian';
+//                                                                                                                      
+//                                                                                                                 
+// names are rendered as text only.
+import { ButtonComponent, Modal, SuggestModal, TextComponent, type App } from 'obsidian';
 import { t } from '../../core/i18n/dict/tags.ts';
 import type { ColorValue } from '../../core/color/value.ts';
 import {
@@ -12,8 +13,13 @@ import {
   type MoveChoice,
 } from '../../core/tags/group-plan.ts';
 import { shortName } from '../../core/tags/groups.ts';
-import { tagDot } from '../color/dot.ts';
+import { colorCss } from '../../core/color/value.ts';
+import { renderOptionChip } from '../../platform/ui/chip.ts';
+import { barTarget } from '../../platform/ui/bar-button.ts';
+import { textButton } from '../../platform/ui/text-button.ts';
 import '../inspector/tags-rating.css';
+import './name-modal.css';
+import { markBubaModal } from '../../platform/ui/buba-modal.ts';
 
 /**
  * Confirmation: lines of text, an action button and "Cancel"; closing without a choice does nothing.
@@ -42,6 +48,7 @@ export class ConfirmModal extends Modal {
     warning = false,
   ) {
     super(app);
+    markBubaModal(this);
     this.#title = title;
     this.#lines = lines;
     this.#action = action;
@@ -78,12 +85,12 @@ export class ConfirmModal extends Modal {
   }
 }
 
-/**
- * Moving tags into an exclusive group where files would have several of its tags (`moveChoices`): the lines,
- * then a row per set of such tags, drawn as tags of the file panel (tags-rating.css) with the file count. A
- * file shows one tag of the group: the kept tag is drawn as usual, the others grey and struck out; a press on
- * a tag keeps it, and a press on the kept one of two keeps the other (word of the owner 27.10). The action
- * gets the kept tag of each row; "Cancel" and closing do nothing. Laid out as `ConfirmModal`.
+/* 
+                                                                                                             
+                                                                                                            
+                                                                                                              
+                                                                                                           
+                                                                                              
  */
 export class MoveChoiceModal extends Modal {
   readonly #title: string;
@@ -103,6 +110,7 @@ export class MoveChoiceModal extends Modal {
     run: (kept: readonly string[]) => void,
   ) {
     super(app);
+    markBubaModal(this);
     this.#title = title;
     this.#lines = lines;
     this.#choices = choices;
@@ -121,9 +129,16 @@ export class MoveChoiceModal extends Modal {
       const row = list.createDiv({ cls: 'buba-move-choice' });
       const tags = row.createDiv({ cls: 'buba-tags' });
       const chips = choice.tags.map((tag) => {
-        const chip = tags.createDiv({ cls: 'buba-tag', attr: { role: 'button', 'aria-label': tag } });
-        tagDot(chip, this.#color(tag));
-        chip.createSpan({ cls: 'buba-tag-name buba-text-center', text: shortName(tag) });
+        const color = this.#color(tag);
+        const { chip } = renderOptionChip(tags, {
+          cls: 'buba-tag',
+          label: shortName(tag),
+          labelClass: 'buba-tag-name',
+          color: colorCss(color),
+          colorValue: color,
+          attr: { role: 'button', 'aria-label': tag },
+        });
+        barTarget(chip, { keepLook: true });
         chip.addEventListener('click', () => {
           const kept = this.#kept[at];
           this.#kept[at] =
@@ -172,10 +187,12 @@ export class MoveChoiceModal extends Modal {
 /** Rows of `MoveChoiceModal`; the rest keep the tag written last and are one line. */
 const MOVE_CHOICE_ROWS = 8;
 
-/**
- * A name field and a button; Enter or the button calls `submit` with the text. If `submit` returns `false`
- * the dialog stays open: it has already shown the refusal as a notice, as the tag rename dialog does. `label`
- * is the field label.
+/* 
+                                                                                                                        
+                                                                                                               
+                                                                                                                    
+                                                                                                                  
+                                                                                                           
  */
 export class NameModal extends Modal {
   readonly #title: string;
@@ -194,6 +211,7 @@ export class NameModal extends Modal {
     label = t('newName'),
   ) {
     super(app);
+    markBubaModal(this);
     this.#title = title;
     this.#value = value;
     this.#button = button;
@@ -203,21 +221,19 @@ export class NameModal extends Modal {
 
   override onOpen(): void {
     this.setTitle(this.#title);
-    new Setting(this.contentEl).setName(this.#label).addText((text) => {
-      this.#input = text.setValue(this.#value);
-    });
-    new Setting(this.contentEl).addButton((button) =>
-      button
-        .setButtonText(this.#button)
-        .setCta()
-        .onClick(() => this.#done()),
-    );
+    this.modalEl.addClass('buba-name-modal');
+    this.#input = new TextComponent(this.contentEl).setValue(this.#value);
+    this.#input.inputEl.addClass('buba-name-field');
+    this.#input.inputEl.setAttr('aria-label', this.#label);
+    const foot = this.contentEl.createDiv({ cls: 'buba-name-foot' });
+    textButton(foot, t('cancel'), 'quiet', { foot: true, onClick: () => this.close() });
+    textButton(foot, this.#button, 'main', { foot: true, onClick: () => this.#done() });
     this.scope.register([], 'Enter', (evt) => {
       if (evt.isComposing) return;
       this.#done();
       return false;
     });
-    this.#input?.inputEl.select();
+    this.#input.inputEl.select();
   }
 
   override onClose(): void {
@@ -254,14 +270,19 @@ export class GroupPickModal extends SuggestModal<GroupChoice> {
   }
 
   override renderSuggestion(item: GroupChoice, el: HTMLElement): void {
-    el.addClass('mod-complex');
-    const title = el.createDiv({ cls: 'suggestion-content' }).createDiv({ cls: 'suggestion-title' });
+    el.addClass('mod-complex', 'buba-menu-option-lines');
+    const title = el
+      .createDiv({ cls: 'suggestion-content' })
+      .createDiv({ cls: 'suggestion-title buba-menu-option-title' });
     if (item.isNew) {
       title.setText(t('newGroupChoice', { group: item.name }));
       return;
     }
     title.setText(item.name);
-    el.createDiv({ cls: 'suggestion-aux' }).createSpan({ cls: 'suggestion-flair', text: String(item.tags) });
+    el.createDiv({ cls: 'suggestion-aux buba-menu-option-aux' }).createSpan({
+      cls: 'suggestion-flair',
+      text: String(item.tags),
+    });
   }
 
   override onChooseSuggestion(item: GroupChoice): void {

@@ -1,0 +1,30 @@
+/* Repeat uses the same filled field, group titles and checked rows as the reference labels picker. */
+.buba-base-repeat-pop .buba-base-repeat-more:not(:empty) {
+  margin-top: var(--buba-gap-group);
+  padding: 0;
+  border: none;
+}
+.buba-base-repeat-pop .buba-base-repeat-row {
+  margin: 0;
+  padding: 0 var(--buba-pad);
+}
+.buba-base-repeat-row input.buba-base-repeat-count {
+  flex: 0 0 64px;
+  width: 64px;
+  min-width: 0;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.buba-base-repeat-pop.mod-sheet .buba-base-repeat-row {
+  min-height: 48px;
+}
+.buba-base-repeat-pop.mod-sheet .buba-base-repeat-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  padding: 0 var(--buba-pad);
+}
+.buba-base-repeat-pop.mod-sheet button.buba-base-repeat-day {
+  min-width: 0;
+  min-height: 44px;
+  height: auto;
+}

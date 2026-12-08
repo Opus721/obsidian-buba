@@ -1,0 +1,9 @@
+/* Only a static sortable list needs a local positioning context for its insertion marker. */
+.buba-sort-surface {
+  position: relative;
+}
+
+.buba-base-drop-line.buba-base-sort-line {
+  position: absolute;
+  z-index: 1;
+}

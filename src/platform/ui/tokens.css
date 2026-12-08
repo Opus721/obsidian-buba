@@ -1,0 +1,232 @@
+/*                                                                                                                        
+                                                                                                                     
+                                                                                                               
+                                                                                                            */
+body {
+  /*                                                                                                                  
+                                                                                                                      
+                                                                                                                  
+                                                                                                                
+                                                           */
+  --buba-text: var(--text-normal);
+  --buba-text-quiet: color-mix(in srgb, var(--text-muted) 50%, var(--text-faint));
+  --buba-text-faint: var(--text-faint);
+  /* Page properties stay readable on the page and pinned plate. An editable empty value is quieter than its label. */
+  --buba-text-property-label: var(--text-muted);
+  --buba-text-property-empty: color-mix(in srgb, var(--buba-text-property-label) 85%, var(--buba-text-faint));
+  --buba-focus: var(--background-modifier-border-focus);
+  --buba-sheet-scrim: color-mix(in srgb, var(--background-modifier-cover) 50%, black);
+  /*                                                                                                                */
+  --buba-size: var(--font-ui-small);
+  --buba-size-small: var(--font-ui-smaller);
+  --buba-size-panel: var(--font-ui-medium);
+  /*                                                                                                      */
+  --buba-weight-name: var(--font-medium);
+  --buba-weight-title: var(--font-semibold);
+  /*                                                      */
+  --buba-title-color: var(--buba-text-quiet);
+  --buba-title-size: var(--buba-size-small);
+  /*                                                                                                              
+                                                                                                                    
+                                                                   */
+  --buba-gap: var(--size-4-1);
+  --buba-gap-pair: var(--size-4-2);
+  --buba-gap-group: var(--size-4-4);
+  --buba-gap-section: var(--size-4-6);
+  --buba-gap-block: var(--size-4-8);
+  /*                                                      */
+  --buba-pad: var(--size-4-2);
+  /*                                                                                                */
+  --buba-row: 32px;
+  --buba-title-row: 24px;
+  /* Ordinary row and label icons, plus the smaller glyph inside a collapsed 24px property. */
+  --buba-icon: var(--icon-s);
+  --buba-icon-small: 14px;
+  --buba-compact-field-icon: 10px;
+  --buba-leading-mark-track: 20px;
+  --buba-nest-step: 20px;
+  --buba-nest-toggle: 18px;
+  /*                                                                                                    */
+  --buba-hit: 24px;
+  --buba-hit-bar: 28px;
+  /*                                                                                           */
+  --buba-touch: 44px;
+  /* Compact property rows on the phone. Lists, images and larger text can grow beyond this minimum. */
+  --buba-phone-property-row: 36px;
+  --buba-phone-property-pad: 6px;
+  /*                                                                                                 */
+  --buba-check: 16px;
+  --buba-property-check: 18px;
+  --buba-source-check: 14px;
+  /*                                                                            */
+  --buba-swatch: 16px;
+  --buba-dot-size: 10px;
+  /*                                                       */
+  --buba-person: 20px;
+  --buba-person-talk: 24px;
+  /*                                                                                                                  
+                                                             */
+  --buba-talk-min: 80px;
+  --buba-talk-tight: 40px;
+  --buba-talk-send: 24px;
+  --buba-talk-tool: 24px;
+  /*                                                                                                                 
+                                                     */
+  --buba-person-glyph: 12px;
+  --buba-person-glyph-talk: 14px;
+  --buba-person-ink: color-mix(in srgb, black 80%, transparent);
+  --buba-person-agent: 6px;
+  /*                                                                                                                 
+                                                                                                                      */
+  --buba-fit-name: 240px;
+  --buba-fit-name-min: 120px;
+  --buba-fit-peek: 16px;
+  --buba-fit-ring: 2px;
+  --buba-fit-dot-step: 6px;
+  --buba-fit-person-step: 14px;
+  /*                                                                                                               
+                                                        */
+  --buba-chip: 20px;
+  /* Approved relation chip: one shape and text line on lists, pages, cards and tables. */
+  --buba-option-dot: 7px;
+  --buba-page-file-tile: 72px;
+  --buba-relation-height: 24px;
+  --buba-relation-font: 12px;
+  --buba-relation-line: 16px;
+  --buba-relation-icon: 14px;
+  --buba-relation-pad: 8px;
+  --buba-relation-rest-fill: var(--buba-relation-value-fill);
+  --buba-relation-group-fill: color-mix(in srgb, var(--text-normal) 3%, var(--background-primary));
+  --buba-relation-value-tint: 5%;
+  --buba-relation-value-fill: color-mix(
+    in srgb,
+    var(--text-normal) var(--buba-relation-value-tint),
+    var(--background-primary)
+  );
+  --buba-hover-row: 28px;
+  --buba-hover-width: 160px;
+  /* The ground the ring takes its colour from: the row's or the card's own (a board card redefines it). */
+  --buba-fit-ground: var(--background-primary);
+  /* Task status and priority share the neutral ink and outline weight. */
+  --buba-task-mark-neutral: var(--buba-text-faint);
+  --buba-task-mark-outline: 1.5px;
+  /*                                                               */
+  --buba-status: var(--buba-icon);
+  --buba-priority: calc(var(--buba-status) + var(--size-2-1));
+  /*                                                                                                  */
+  --buba-pin-col-gap: var(--size-4-5);
+  --buba-pin-col-bare: 160px;
+  --buba-pin-label: 120px;
+  --buba-pin-gap: var(--size-4-3);
+  --buba-pin-pad: var(--size-4-3);
+  /*                                                                                                                  
+                                   */
+  --buba-plate: var(--background-secondary);
+  /* The neutral board: a quiet track, a neutral lane tint and a card above the track. */
+  --buba-board-track: color-mix(in srgb, black 2%, var(--background-primary));
+  --buba-board-lane: color-mix(in srgb, var(--text-normal) 4%, var(--background-primary));
+  --buba-board-card: var(--background-primary);
+  /*                                                                                                                
+                                                                                                                 
+                                                                                                                      
+                                                                                                                  
+                                                                                                                  
+                                      */
+  --buba-radius-small: var(--radius-s);
+  --buba-radius: var(--radius-m);
+  --buba-radius-pop: var(--radius-l);
+  --buba-radius-plate: var(--radius-l);
+  --buba-radius-window: var(--radius-l);
+  --buba-radius-pill: 999px;
+  /*                                                                                                                  
+                                                                                                                     
+                                                                                                                    
+                        */
+  --buba-hairline: color-mix(in srgb, var(--text-normal) 10%, transparent);
+  --buba-hairline-width: 1px;
+  /*                                                                                               */
+  --buba-pill: color-mix(in srgb, var(--text-normal) 4%, transparent);
+  --buba-pill-hover: color-mix(in srgb, var(--text-normal) 7%, transparent);
+  --buba-pill-on: color-mix(in srgb, var(--text-normal) 10%, transparent);
+  /*                                                                                                       
+                                                                */
+  --buba-group-seg: 32px;
+  --buba-group-end: 34px;
+  --buba-group-rule: 12px;
+  --buba-new-rule: 20px;
+  --buba-new-plus: 34px;
+  --buba-new-down: 30px;
+  /*                                                                           */
+  --buba-bar: 36px;
+  /*                                                                                         */
+  --buba-title-hover: 24px;
+  /*                                                                                                                
+                                                                                                               */
+  --buba-field: color-mix(in srgb, var(--text-normal) 6%, transparent);
+  /*                                                                                                              
+                                                                                                                  
+                                    */
+  --buba-hover: var(--background-modifier-hover);
+  --buba-select: var(--background-modifier-hover);
+  --buba-segment-on: var(--background-primary);
+  /*                                                                                                               */
+  --buba-accent: var(--interactive-accent);
+  --buba-check-accent: var(--buba-accent);
+  --buba-accent-text: var(--text-on-accent);
+  /* Checked boxes inherit these colours in either theme. Style Settings can switch both to the accent. */
+  --buba-check-outline: var(--text-muted);
+  --buba-check-ink: var(--text-normal);
+  /*                                              */
+  --buba-drop-line: var(--buba-accent);
+  /*                                                  */
+  --buba-popover-gap: var(--size-4-1);
+  /*                                                                                    */
+  --buba-button: 28px;
+  --buba-button-foot: 32px;
+  --buba-button-side: var(--size-4-3);
+  /*                                                                                                         
+                                                                        */
+  --buba-tab: 28px;
+  --buba-tab-icon-side: var(--size-4-2);
+  --buba-tab-text-side: 10px;
+  --buba-tab-gap: 6px;
+  /*                                                          */
+  --buba-segment-pad: var(--size-2-1);
+  --buba-segment: 24px;
+  /*                                                                                                    */
+  --buba-switch-min: 168px;
+  /*                                                                                                                    */
+  --buba-urgent: var(--buba-tone-orange);
+  /*                                                                                                              
+                                                                                                                  
+                                 */
+  --buba-fold-mark: 16px;
+  /*                                                                                            
+                                                                                                */
+  --buba-pop: 120ms;
+  --buba-fold: 180ms;
+  --buba-row-state-duration: 120ms;
+  --buba-ease: cubic-bezier(0.2, 0, 0, 1);
+  /*                                              */
+  --buba-edge: 18px;
+}
+body.is-phone {
+  --buba-status: var(--buba-mobile-status-mark, var(--buba-person));
+  --buba-task-mark-outline: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  body {
+    --buba-row-state-duration: 0ms;
+  }
+}
+body.theme-dark {
+  --buba-segment-on: var(--color-base-35);
+  --buba-hairline: color-mix(in srgb, var(--text-normal) 8%, transparent);
+  --buba-board-track: color-mix(in srgb, black 7%, var(--background-primary));
+  --buba-board-lane: color-mix(in srgb, var(--text-normal) 3%, var(--background-primary));
+  --buba-board-card: color-mix(in srgb, var(--text-normal) 4%, var(--background-primary));
+  /* v5 lifts the field and then the linked page above its actual row. On the Buba dark ground
+     (#121213) these resolve to #161617 and #1a1a1b; Obsidian's default ground is already lighter. */
+  --buba-relation-group-fill: color-mix(in srgb, var(--text-normal) 2%, var(--background-primary));
+  --buba-relation-value-tint: 4%;
+}

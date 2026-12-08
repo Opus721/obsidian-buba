@@ -1,0 +1,89 @@
+/* Row templates (row-templates-ui.ts, D-6): «New» and its arrow as one button, the templates menu with «Default»
+   and the blue repeat mark, the cadence panel, the strip on a template note. */
+/*                                                                                                     */
+.buba-base-template-row .buba-base-pop-label {
+  flex: 1;
+}
+/* «…» shows on the hovered template, as in Notion; hidden, a click on it would fall through to the row. */
+.buba-base-template-row:hover .buba-base-more,
+.buba-base-template-row .buba-base-more:focus-visible {
+  visibility: visible;
+}
+.buba-base-template-row .buba-base-more {
+  margin-left: 0;
+}
+.buba-base-template-badge {
+  padding: 0 6px;
+  border-radius: var(--radius-s);
+  background-color: var(--background-modifier-hover);
+  color: var(--text-muted);
+  font-size: var(--font-smallest);
+}
+.buba-base-template-repeat {
+  color: var(--color-blue);
+}
+.buba-base-cadence .buba-base-repeat-row {
+  gap: 8px;
+}
+.buba-base-cadence .buba-base-repeat-row .buba-base-pop-label {
+  flex: 1;
+}
+.buba-base-cadence-input {
+  flex: 0 0 120px;
+  min-width: 0;
+  text-align: end;
+}
+.buba-base-cadence-date {
+  flex: 0 0 auto;
+  padding: 2px 6px;
+  border-radius: var(--radius-s);
+  color: var(--text-normal);
+  cursor: var(--cursor);
+}
+.buba-base-cadence-date.is-empty {
+  color: var(--text-faint);
+}
+.buba-base-cadence-date:hover {
+  background-color: var(--background-modifier-hover);
+}
+.buba-base-cadence-unit {
+  flex: 0 0 auto;
+}
+.buba-base-template-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background-color: rgba(var(--color-yellow-rgb), 0.15);
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+}
+.buba-base-template-strip-icon,
+.buba-base-template-strip-repeat {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.buba-base-template-strip-repeat {
+  margin-inline-start: auto;
+  padding: 2px 8px;
+  border-radius: var(--radius-s);
+  background-color: var(--background-modifier-hover);
+  color: var(--color-blue);
+  cursor: var(--cursor);
+}
+.buba-base-template-strip svg {
+  width: 14px;
+  height: 14px;
+}
+/* A template note: the name is its «title» property, so the file name (an id) and the module's own keys hide. */
+.buba-base-template-note .inline-title,
+.buba-base-template-note
+  .metadata-property:is(
+    [data-property-key='buba-id'],
+    [data-property-key='buba-created'],
+    [data-property-key='aliases'],
+    [data-property-key^='buba-repeat']
+  ) {
+  display: none;
+}

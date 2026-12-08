@@ -1,7 +1,7 @@
 // "Tags" panel section (`buba-tags`, order 30): the tags of the shown files as chips, like the tags field in
 // Obsidian's "Properties" and the Eagle inspector; for several files a tag also shows "N of M". A click on a
 // tag opens the grid of its files, the cross removes the tag from all shown files, and the round "+" ("Add
-// tag") opens the tags window for them. A chip has the tag's color dot (grey without a color) and the group
+// tag") opens the tags window for them. A chip uses its tag color (neutral without one) and the group
 // as a muted prefix; group and color come from `src/core` and the storage contract. A tag is text only; a
 // color is used only after the pattern check.
 import { ButtonComponent, ExtraButtonComponent, Notice, type Plugin } from 'obsidian';
@@ -10,10 +10,13 @@ import { tagKey, type BubaStorage } from '../../core/storage/types.ts';
 import { shortName, tagGroup } from '../../core/tags/groups.ts';
 import type { TagSource } from '../../core/tags/sources.ts';
 import { summarize } from '../../core/tags/summary.ts';
-import { iconButton } from '../../platform/icon-button.ts';
+import { setCrossIcon } from '../../platform/ui/cross-icon.ts';
+import { iconButton } from '../../platform/ui/icon-button.ts';
 import type { BubaAssets } from '../api.ts';
-import { tagDot } from '../color/dot.ts';
+import { colorCss } from '../../core/color/value.ts';
+import { renderOptionChip } from '../../platform/ui/chip.ts';
 import { openTagPicker } from '../tags/picker.ts';
+import { panelTitle } from './panel-title.ts';
 import type { InspectorSection } from './sections.ts';
 import type { PanelFollow } from './follow.ts';
 import './tags-rating.css';
@@ -42,7 +45,7 @@ export function storageSection(
     id,
     order,
     render(el, paths) {
-      el.createDiv({ cls: 'buba-storage-heading', text: title });
+      panelTitle(el, title);
       const body = el.createDiv();
       const storage = storageOf(plugin);
       if (!storage) {
@@ -84,29 +87,33 @@ export function tagsSection(
       const current = source?.currentTag?.() ?? null;
       for (const { tag, count } of tags) {
         const selected = tagKey(tag) === current;
-        const chip = list.createDiv({ cls: selected ? 'buba-tag is-source' : 'buba-tag' });
-        if (selected) chip.setAttr('aria-current', 'true');
-        const dot = tagDot(chip, storage.tagColor(tag));
-        // Dot, name, count and cross sit a whole number of pixels from the chip top (tags-rating.css).
-        const name = chip.createSpan({ cls: 'buba-tag-name buba-text-center', attr: { 'aria-label': tag } });
         const group = tagGroup(tag);
-        if (group !== null) name.createSpan({ cls: 'buba-tag-chip-group', text: `${group}/` });
-        name.createSpan({ text: shortName(tag) });
+        const color = storage.tagColor(tag);
+        const { chip, label: name } = renderOptionChip(list, {
+          cls: selected ? 'buba-tag is-source' : 'buba-tag',
+          label: shortName(tag),
+          prefix: group === null ? undefined : group + '/',
+          labelClass: 'buba-tag-name',
+          color: colorCss(color),
+          colorValue: color,
+        });
+        if (selected) chip.setAttr('aria-current', 'true');
+        name.setAttr('aria-label', tag);
         const countEl =
           files > 1
             ? chip.createSpan({
-                cls: 'buba-tag-count buba-text-center',
+                cls: 'buba-tag-count',
                 text: t('tagShare', { count, total: files }),
               })
             : null;
-        // On a phone the gap before the cross is its own "open grid" tap target; on desktop there is none.
+        // On touch the gap before the cross is its own "open grid" tap target.
         const gap = chip.createSpan({ cls: 'buba-tag-gap', attr: { 'aria-hidden': 'true' } });
-        // The cross is part of the chip in the tag's color (tags-rating.css), not a Buba icon button.
-        new ExtraButtonComponent(chip)
-          .setIcon('x')
+        // The cross is part of the chip, separate from the target that opens the grid.
+        const remove = new ExtraButtonComponent(chip)
           .setTooltip(t('removeTag', { tag }))
           .onClick(() => void untag(storage, paths, tag));
-        onTagClick(chip, [dot, name, countEl, gap], () => openTag(assets, tag));
+        setCrossIcon(remove.extraSettingsEl);
+        onTagClick(chip, [name, countEl, gap], () => openTag(assets, tag));
       }
       // Round plus button as tall as a tag: icon and tooltip are the standard `setIcon` and `setTooltip` of
       // an Obsidian button, the look is in tags-rating.css.
@@ -123,10 +130,10 @@ export function tagsSection(
 }
 
 /**
- * A click anywhere on the chip except the cross (dot, name, count, padding, gaps) opens the tag, like the tag
+ * A click anywhere on the chip except the cross (name, count, padding, gaps) opens the tag, like the tag
  * pill in Obsidian's "Properties" (Obsidian 1.13 listens on the whole pill); there are no dead zones.
  *
- * The handler is on the chip (its padding and gaps) and on each part (`parts`: dot, name, count, the spacer
+ * The handler is on the chip (its padding and gaps) and on each part (`parts`: name, count, the spacer
  * in the gap before the cross). The parts are tap targets themselves: Chromium's touch adjustment skips a
  * target that contains another target (`touch_adjustment.cc` prefers the inner handler), and with a single
  * handler on the chip a tap on a short name went to the cross and removed the tag; so did a tap in the gap on

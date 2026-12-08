@@ -1,0 +1,44 @@
+.buba-create-line {
+  display: flex;
+  align-items: center;
+  gap: var(--buba-gap);
+  min-width: 0;
+  --buba-create-height: var(--buba-row);
+}
+.buba-create-line input.buba-create-line-input {
+  flex: 1 1 0;
+  min-width: 0;
+  width: 0;
+  height: var(--buba-create-height);
+  margin: 0;
+  padding-inline: var(--buba-pad);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  font-family: inherit;
+  font-size: var(--buba-size);
+}
+.buba-create-line input.buba-create-line-input:focus-visible {
+  outline: var(--buba-hairline-width) solid var(--buba-focus);
+  outline-offset: -1px;
+}
+body .buba-create-line > button.buba-create-line-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 var(--buba-create-height);
+  width: var(--buba-create-height);
+  height: var(--buba-create-height);
+  min-height: var(--buba-create-height);
+  margin: 0;
+  padding: 0;
+  border-radius: var(--buba-radius);
+}
+.buba-create-line-submit svg {
+  display: block;
+  width: var(--buba-icon);
+  height: var(--buba-icon);
+}
+body.is-phone .buba-create-line {
+  --buba-create-height: var(--buba-touch);
+}

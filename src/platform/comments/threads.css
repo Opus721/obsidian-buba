@@ -1,0 +1,998 @@
+/*                                                                                                               
+                                                                                                                   
+                                                                                                       */
+
+.buba-threads {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-3);
+}
+
+.buba-threads-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-3);
+}
+
+.buba-threads-list:empty {
+  display: none;
+}
+
+/*                                                                                                                   
+                                                                                */
+.buba-threads-more {
+  align-self: flex-start;
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+  cursor: var(--cursor);
+  border-radius: var(--buba-radius-small);
+  padding: 0 var(--size-4-1);
+  /* Its words on the block's edge, as the title over them; the fill hangs past it by its padding. */
+  margin-inline-start: calc(-1 * var(--size-4-1));
+}
+.buba-threads-more:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+body.is-phone .buba-threads-more {
+  position: relative;
+}
+body.is-phone .buba-threads-more::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--size-4-3)) calc(-1 * var(--buba-gap-pair));
+}
+
+.buba-thread {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+  border-radius: var(--radius-m);
+}
+
+/*                                                                                                                  */
+.buba-discussions .buba-thread {
+  padding: var(--size-4-3);
+  border-radius: var(--buba-radius-plate);
+  background: var(--buba-plate);
+}
+
+.buba-thread.is-focused {
+  background: var(--background-modifier-hover);
+}
+
+/* A linked reply gets a brief neutral cue, without changing its box or the attachment hit areas. */
+.buba-cmsg.is-linked {
+  border-radius: var(--radius-s);
+  background-color: var(--background-modifier-hover);
+  animation: buba-linked-reply 1200ms ease-out;
+}
+
+.buba-thread.is-resolved .buba-cmsg-text {
+  color: var(--text-muted);
+}
+
+/* The piece of text the thread is about: as Notion, a quiet line under a colored bar. */
+.buba-thread-quote {
+  padding-inline-start: var(--size-4-2);
+  border-inline-start: 3px solid var(--color-yellow);
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.buba-thread-quote.is-expanded {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+}
+
+.buba-thread-messages {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-3);
+  position: relative;
+}
+
+/*                                                                                                               
+                                                                                                                 */
+.buba-thread-messages > :is(.buba-cmsg, .buba-thread-more):has(+ :is(.buba-cmsg, .buba-thread-more))::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 11.5px;
+  top: 28px;
+  bottom: calc(4px - var(--size-4-3));
+  width: 1px;
+  background: var(--background-modifier-border-hover);
+}
+.buba-thread-messages > .buba-thread-more {
+  position: relative;
+}
+.buba-thread-messages > .buba-thread-more:has(+ .buba-cmsg)::before {
+  inset-inline-start: -16.5px;
+  top: -4px;
+}
+
+/*                                                                                                           */
+.buba-thread-more {
+  margin-inline-start: calc(var(--buba-person-talk) + var(--buba-gap-pair) - var(--buba-gap));
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+  cursor: var(--cursor);
+  width: fit-content;
+  border-radius: var(--radius-s);
+  padding: 0 var(--size-4-1);
+}
+
+.buba-thread-more:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.buba-cmsg {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--size-4-2);
+  position: relative;
+}
+
+.buba-cmsg-avatar {
+  flex: none;
+  position: relative;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-on-accent);
+  background: var(--interactive-accent);
+}
+
+/* The letter centred by its capital's height, whatever the system's font metrics (src/bases/people.css). */
+.buba-cmsg-avatar-letter {
+  text-box: trim-both cap alphabetic;
+}
+
+.buba-cmsg-avatar.is-agent {
+  background: var(--color-purple);
+}
+
+/* An agent of the people list is a rounded square, as its avatar in a row (engine.md E15). */
+.buba-cmsg-avatar.is-square {
+  border-radius: var(--buba-person-agent);
+}
+
+/*                                                                                                                  
+                                           */
+.buba-cmsg-avatar.has-person-color:not(.is-me) {
+  background: var(--buba-cmsg-avatar);
+}
+
+.buba-cmsg-main {
+  flex: auto;
+  min-width: 0;
+}
+
+.buba-cmsg-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+  line-height: var(--buba-person-talk);
+  padding-inline-end: 56px;
+}
+
+.buba-cmsg-name {
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+  color: var(--text-normal);
+}
+
+.buba-cmsg-name.is-historical {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
+.buba-cmsg-time {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
+}
+
+.buba-cmsg-text {
+  font-size: var(--font-ui-small);
+  line-height: var(--line-height-normal);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+/* «Resolve» and «…» show on hover of the message, as in Notion; on a phone they stay. */
+.buba-cmsg-actions {
+  position: absolute;
+  top: 0;
+  inset-inline-end: 0;
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.buba-cmsg:hover > .buba-cmsg-actions,
+.buba-cmsg:focus-within > .buba-cmsg-actions,
+.is-mobile .buba-cmsg-actions {
+  opacity: 1;
+}
+
+.buba-cmsg.is-editing > .buba-cmsg-actions {
+  display: none;
+}
+
+.buba-cmsg-btn {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  --icon-size: var(--icon-s);
+  border-radius: var(--radius-s);
+}
+
+/*                                                                                                                  
+                                                                                                                    
+                                                                                     */
+body.is-phone .buba-cmsg-head {
+  padding-inline-end: 72px;
+}
+
+body.is-phone .buba-cmsg-actions {
+  top: -4px;
+  inset-inline-end: -4px;
+  gap: var(--buba-gap-pair);
+}
+
+body.is-phone .buba-cmsg-actions > .buba-cmsg-btn {
+  position: relative;
+  width: 32px;
+  height: 32px;
+}
+
+body.is-phone .buba-cmsg-actions > .buba-cmsg-btn::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+
+.buba-cmsg-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+  margin-top: var(--size-4-2);
+}
+
+.buba-cmsg-file {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  max-width: 240px;
+  padding: var(--size-4-1) var(--size-4-2);
+  border-radius: var(--radius-s);
+  background: var(--background-modifier-hover);
+  cursor: var(--cursor);
+}
+
+.buba-cmsg-file:hover {
+  background: var(--background-modifier-active-hover);
+}
+
+.buba-cmsg-file.is-missing {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.buba-cmsg-file-icon {
+  flex: none;
+  display: flex;
+  color: var(--text-muted);
+  --icon-size: var(--icon-s);
+}
+
+.buba-cmsg-file-label {
+  min-width: 0;
+}
+
+.buba-cmsg-file-name {
+  font-size: var(--font-ui-small);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.buba-cmsg-file-size {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
+}
+
+.buba-cmsg-edit {
+  margin-top: var(--size-4-1);
+}
+
+/* The field: avatar, then a rounded box; the paperclip and the round «↑» sit inside its row at the right (C7). */
+.buba-composer {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--size-4-2);
+}
+
+/*                                                                                                                  
+                                                                                                                  
+                           */
+.buba-threads-head {
+  display: flex;
+  align-items: center;
+  gap: var(--buba-gap-pair);
+  height: var(--buba-row);
+  margin-bottom: calc(var(--buba-gap-pair) - var(--size-4-3));
+}
+.buba-threads-head > .buba-threads-title {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+}
+.buba-threads-acts {
+  display: flex;
+  align-items: center;
+  gap: var(--buba-button-side);
+  color: var(--buba-text-quiet);
+  font-size: var(--buba-size);
+  white-space: nowrap;
+}
+.buba-threads-all {
+  cursor: var(--cursor);
+}
+/* The action moves to the next line when the title and its label no longer fit side by side. */
+body.is-phone .buba-threads-head {
+  flex-wrap: wrap;
+  min-height: var(--buba-row);
+  height: auto;
+  row-gap: var(--buba-gap);
+}
+body.is-phone .buba-threads-head > .buba-threads-title {
+  flex: none;
+  max-width: 100%;
+}
+body.is-phone .buba-threads-acts {
+  flex: none;
+  max-width: 100%;
+  min-height: var(--buba-row);
+  margin-inline-start: auto;
+}
+body.is-phone .buba-threads-all {
+  position: relative;
+  white-space: normal;
+  text-align: end;
+}
+body.is-phone .buba-threads-all::after {
+  content: '';
+  position: absolute;
+  inset-block: min(0px, calc((100% - var(--buba-touch)) / 2));
+  inset-inline: calc(-1 * var(--buba-gap-pair));
+}
+.buba-threads-all:hover {
+  color: var(--buba-text);
+}
+
+/*                                                                                                                      
+                                                                                                                       
+                                                                                                                       
+                                                                                                              */
+.buba-composer.is-plate .buba-composer-box {
+  box-sizing: border-box;
+  min-height: var(--buba-talk-tight);
+  /* The hairline is inside the 40: 1 + 7 + 24 + 7 + 1. */
+  padding: calc(var(--buba-pad) - var(--buba-hairline-width)) var(--buba-pad)
+    calc(var(--buba-pad) - var(--buba-hairline-width)) var(--size-4-3);
+  border: var(--buba-hairline-width) solid var(--buba-hairline);
+  border-radius: var(--buba-radius-plate);
+  background-color: var(--buba-field);
+  gap: 0 var(--buba-gap-pair);
+}
+.buba-composer.is-plate .buba-composer-field {
+  margin-block: var(--size-2-1);
+}
+.buba-composer.is-plate.is-roomy .buba-composer-box {
+  min-height: var(--buba-talk-min);
+  padding: var(--size-4-3);
+  align-content: space-between;
+}
+.buba-composer.is-plate.is-roomy .buba-composer-field {
+  flex-basis: 100%;
+  margin-block: 0;
+}
+.buba-composer.is-plate.is-roomy .buba-composer-files {
+  order: 1;
+}
+.buba-composer.is-plate.is-roomy .buba-composer-tools {
+  order: 2;
+  margin-inline-start: auto;
+}
+.buba-composer.is-plate .buba-composer-box.is-drop {
+  background-color: var(--buba-pill-hover);
+}
+
+/*                                                                                                         */
+.buba-composer-left {
+  flex-basis: 100%;
+  order: 9;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.buba-composer-box {
+  flex: auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0 var(--size-4-1);
+  min-height: 24px;
+  /*                                                                           */
+  padding: 2px 2px 2px 0;
+  border-radius: var(--radius-m);
+  background: transparent;
+  transition: background-color 120ms ease;
+}
+
+/*                                                                                                              
+                                                                                                                */
+.buba-composer-box.is-drop {
+  background: var(--background-modifier-hover);
+}
+
+.buba-composer-box.is-drop {
+  outline: 2px dashed var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+.buba-composer-field {
+  /* Takes what the paperclip and «↑» leave, however narrow the panel: they never drop to a line of their own. */
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 20px;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  resize: none;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  font-size: var(--font-ui-small);
+  line-height: 20px;
+  color: var(--text-normal);
+  overflow: hidden;
+}
+
+/* The hint stays on one line and ends in «…» in a narrow panel (live pass 10.11). */
+.buba-composer-field::placeholder {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.buba-composer-field:focus,
+.buba-composer-field:hover,
+.buba-composer-field:active {
+  border: none;
+  box-shadow: none;
+  background: transparent;
+}
+
+.buba-composer-files {
+  order: 3;
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-1);
+}
+
+.buba-composer-files:empty {
+  display: none;
+}
+
+.buba-composer-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  max-width: min(220px, 100%);
+  padding: 0 var(--size-4-1);
+  margin-bottom: var(--size-4-1);
+  border-radius: var(--radius-s);
+  background: var(--background-modifier-active-hover);
+  font-size: var(--font-ui-smaller);
+}
+
+.buba-composer-chip-name {
+  min-width: 0;
+  cursor: var(--cursor);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.buba-composer-chip.is-expanded .buba-composer-chip-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.buba-composer-chip-icon,
+.buba-composer-chip-x {
+  display: flex;
+  --icon-size: var(--icon-xs);
+}
+
+.buba-composer-chip-x {
+  cursor: var(--cursor);
+  color: var(--text-muted);
+}
+
+.buba-composer-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--buba-gap-pair);
+  height: var(--buba-talk-send);
+}
+
+/*                                                                                                                 
+                                       */
+.buba-composer-tools .buba-cmsg-btn {
+  width: var(--buba-talk-tool);
+  height: var(--buba-talk-tool);
+  --icon-size: var(--buba-icon);
+  color: var(--buba-text-faint);
+}
+.buba-composer.is-active .buba-composer-tools .buba-cmsg-btn {
+  color: var(--buba-text-quiet);
+}
+.buba-composer-tools .buba-cmsg-btn:hover {
+  color: var(--buba-text);
+}
+
+/* The round «↑»: grey until there is something to send, then the accent fill, as Notion's. */
+.buba-composer-send {
+  flex: none;
+  width: var(--buba-talk-send);
+  height: var(--buba-talk-send);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  --icon-size: var(--buba-icon-small);
+  --icon-stroke: 2.5px;
+  color: var(--text-on-accent);
+  background: var(--background-modifier-border);
+  cursor: default;
+  transition: background-color 120ms ease;
+}
+
+.buba-composer-send.is-ready {
+  background: var(--interactive-accent);
+  cursor: var(--cursor);
+}
+
+.buba-composer-send.is-ready:hover {
+  background: var(--interactive-accent-hover);
+}
+
+/* Reached by Tab: a ring in the accent, past a band of the page's color — the theme's focus border was barely seen
+   in the dark Buba theme, and the accent ring needs the band round a filled «Save» (G02 review UI8, R2). */
+.buba-composer-send:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--background-primary),
+    0 0 0 4px var(--interactive-accent);
+}
+
+/* A dark theme: the border's grey is the page's own there, and an idle «↑» was a bright arrow on nothing — as if it
+   could send (audit 31.10). As in a light theme: the page's tone cut out of a grey circle. */
+.theme-dark .buba-composer-send:not(.is-ready) {
+  background: var(--color-base-35);
+  color: var(--background-primary);
+}
+
+/*                                                                                                               
+                                                                                                                    
+                                                                                                               
+                                                                                                           */
+body.is-phone .buba-composer-field {
+  min-height: 32px;
+  padding-block: 6px;
+}
+
+body.is-phone .buba-composer-tools {
+  gap: var(--size-4-4);
+  height: 32px;
+}
+
+body.is-phone .buba-composer-tools .buba-cmsg-btn {
+  position: relative;
+  width: 32px;
+  height: 32px;
+}
+
+body.is-phone .buba-composer-send {
+  position: relative;
+}
+
+body.is-phone .buba-composer-tools .buba-cmsg-btn::after,
+body.is-phone .buba-composer-send::after {
+  content: '';
+  position: absolute;
+  inset: calc((100% - var(--buba-touch)) / 2);
+}
+
+/* «All discussions»: a panel from the right. The page keeps its width and scroll position under it. Row pages
+   share the desktop settings panel's geometry (side-panel.css); other hosts retain this default geometry. */
+.buba-discussions {
+  container: buba-discussions / inline-size;
+  --buba-discussions-width: min(400px, 92%);
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  inset-inline-end: 0;
+  z-index: 20;
+  width: var(--buba-discussions-width);
+  display: flex;
+  flex-direction: column;
+  background: var(--background-primary);
+  border-inline-start: 1px solid var(--background-modifier-border);
+  border-top: 1px solid var(--background-modifier-border);
+  border-start-start-radius: var(--radius-m);
+  box-shadow: var(--shadow-l);
+}
+
+.buba-discussions-head {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-2);
+  padding: var(--size-4-2) var(--size-4-3);
+}
+
+.buba-discussions-btn {
+  padding: var(--size-2-2);
+}
+
+.buba-discussions-title {
+  flex: 1 0 auto;
+  display: flex;
+  /* Share a text baseline across sizes; centering their different line boxes dropped the total. */
+  align-items: baseline;
+  gap: var(--size-4-1);
+  min-width: 0;
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+  white-space: nowrap;
+}
+.buba-discussions-count {
+  flex: none;
+  line-height: 1;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A phone: «All discussions» has its filters on a row starting at the panel's left edge. */
+body.is-phone .buba-discussions {
+  --buba-discussions-width: 100%;
+  border-inline-start: none;
+  border-start-start-radius: 0;
+}
+body.is-phone .buba-discussions:not(.has-title) > .buba-discussions-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+body.is-phone .buba-discussions:is(.is-still, .has-page-back):not(.has-title) .buba-discussions-title,
+body.is-phone .buba-discussions:not(.has-title) .buba-discussions-filter {
+  grid-column: 1 / -1;
+}
+body.is-phone .buba-discussions:not(.has-title) .buba-discussions-filter {
+  justify-self: start;
+  margin-inline-start: 0;
+}
+
+/*                                                                                          */
+
+/* A phone: «Open» and «Resolved» were 22 px high (audit 31.10); a band over and under each takes taps, the
+   switch looks as it was. */
+body.is-phone .buba-discussions-tab {
+  position: relative;
+}
+
+body.is-phone .buba-discussions-tab::after {
+  content: '';
+  position: absolute;
+  inset: -9px 0;
+}
+
+.buba-discussions-body {
+  flex: auto;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-3);
+  padding: 0 var(--size-4-3) var(--size-4-3);
+}
+
+/*                                                                                */
+.buba-discussions-none {
+  padding: var(--size-4-3) 0;
+  text-align: center;
+  font-size: var(--buba-size);
+  color: var(--buba-text-faint);
+}
+
+/*                                                                                                                    
+                                                                                                                     
+                                                */
+.buba-discussions.has-title > .buba-discussions-head {
+  min-height: var(--buba-row);
+  margin-bottom: var(--buba-gap-pair);
+  padding-block: 0;
+}
+.buba-discussions.has-title > .buba-discussions-head > .buba-discussions-heading {
+  flex: 1 0 auto;
+  min-width: 0;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  align-items: center;
+  white-space: nowrap;
+}
+
+/* A piece of text with an open thread on it, in the page text. */
+.buba-comment-mark {
+  background: rgba(var(--color-yellow-rgb), 0.25);
+  border-bottom: 2px solid rgba(var(--color-yellow-rgb), 0.7);
+  cursor: var(--cursor);
+}
+
+.buba-comment-mark:hover {
+  background: rgba(var(--color-yellow-rgb), 0.4);
+}
+
+/*                                                                                                                  
+                                                                                                        */
+.buba-comment-pop {
+  position: fixed;
+  z-index: var(--layer-menu);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--buba-hit-bar);
+  height: var(--buba-hit-bar);
+  padding: 0;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--buba-radius);
+  background: var(--background-primary);
+  box-shadow: var(--shadow-s);
+  color: var(--buba-text-quiet);
+  cursor: var(--cursor);
+  --icon-size: var(--buba-icon);
+}
+
+.buba-comment-pop:hover {
+  background: var(--background-primary);
+  color: var(--buba-text);
+}
+
+/* The bubble with the number of messages at the right edge of a line that has commented pieces: inside the line
+   (the editor clips anything past its edge), the text keeps clear of it. */
+.markdown-source-view.mod-cm6 .cm-line.buba-comment-line {
+  position: relative;
+  padding-inline-end: 44px;
+}
+
+.buba-comment-margin {
+  position: absolute;
+  top: 0;
+  inset-inline-end: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 var(--size-2-2);
+  border-radius: var(--radius-s);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  cursor: var(--cursor);
+  user-select: none;
+  --icon-size: var(--icon-xs);
+}
+
+.buba-comment-margin:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.buba-comment-margin-icon {
+  display: flex;
+}
+
+/* «All discussions» in a window of its own (a row's comment mark in a view, A9): the window is the panel — no
+   slide, no edge, no «»»; the list scrolls and «Add a comment…» stays under it. */
+.buba-discussions.is-still {
+  position: static;
+  width: auto;
+  max-height: min(70vh, 560px);
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+  background: transparent;
+}
+.buba-discussions.is-still .buba-discussions-btn {
+  display: none;
+}
+.buba-discussions.is-still .buba-discussions-head {
+  padding-inline: var(--size-4-3) var(--size-4-2);
+}
+.buba-discussions.is-still.has-title > .buba-discussions-head {
+  padding-inline: var(--size-4-3);
+}
+.buba-discussions-new {
+  flex: none;
+  padding: var(--buba-gap-pair) var(--size-4-3) var(--size-4-3);
+}
+/*                                                                                           */
+.buba-discussions.has-title > .buba-discussions-new {
+  padding-top: 0;
+}
+
+/* The comments area holds the focus once what had it is gone (threads.ts `holdFocus`): no ring of its own. */
+.buba-threads:focus,
+.buba-discussions:focus {
+  outline: none;
+}
+
+/*                                                                                                          
+                                                                                                              */
+.buba-discussions.is-embedded {
+  position: static;
+  width: auto;
+  height: auto;
+  max-height: none;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.buba-discussions.is-embedded :is(.buba-discussions-btn, .buba-discussions-title) {
+  display: none;
+}
+.buba-discussions.is-embedded .buba-discussions-head {
+  padding: 0 0 var(--size-4-2);
+}
+.buba-discussions.is-embedded.has-title > .buba-discussions-head {
+  padding: 0;
+}
+.buba-discussions.is-embedded .buba-discussions-body {
+  overflow: visible;
+  padding: 0 0 var(--size-4-3);
+}
+.buba-discussions.is-embedded .buba-discussions-new {
+  padding: 0;
+}
+/*                                                                                                                  
+                                             */
+.buba-discussions.is-embedded .buba-thread {
+  padding: 0;
+  background: transparent;
+}
+.buba-discussions.is-embedded .buba-thread.is-focused {
+  background: transparent;
+}
+/* In the panel's flow nothing of its own scrolls: no soft edge (soft-edge.css) — the panel's scroll would draw it
+   as a dark band over the first card (live pass 10.11). */
+.buba-discussions.is-embedded .buba-discussions-body::before,
+.buba-discussions.is-embedded .buba-discussions-body::after {
+  display: none;
+}
+
+/*                                                                                                          */
+.buba-threads-fold {
+  /* Under the text of the lines: past the mark of 20 and its gap. */
+  display: flex;
+  gap: var(--size-4-2);
+  font-size: var(--font-ui-small);
+  line-height: 20px;
+  color: var(--text-faint);
+  cursor: var(--cursor);
+}
+.buba-threads-fold::before {
+  content: '';
+  flex: none;
+  width: 20px;
+}
+.buba-threads-fold:hover {
+  color: var(--text-muted);
+}
+
+@keyframes buba-linked-reply {
+  from {
+    background-color: var(--background-modifier-hover);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .buba-cmsg.is-linked {
+    animation: none;
+  }
+}
+.buba-thread-quote.is-navigable {
+  cursor: pointer;
+}
+.buba-thread-quote.is-navigable:hover {
+  color: var(--text-normal);
+}
+.buba-thread-quote.is-navigable:focus-visible {
+  outline: 1px solid var(--background-modifier-border-focus);
+}
+/* Equal ink-to-edge padding; equal column widths gave the shorter word extra side space. */
+.buba-discussions-filter {
+  grid-auto-columns: auto;
+  min-width: 0;
+  margin-inline-start: auto;
+}
+.buba-discussions-tab {
+  gap: var(--buba-gap);
+  text-align: center;
+}
+.buba-discussions-filter-icon {
+  display: none;
+  --icon-size: var(--buba-icon);
+}
+/* Use the digit's cap-height box beside the mark, independent of the font's descent. */
+@supports (text-box: trim-both cap alphabetic) {
+  .buba-discussions-filter-count {
+    text-box: trim-both cap alphabetic;
+  }
+}
+.buba-discussions-filter-icon > svg {
+  display: block;
+}
+.buba-discussions-filter-count {
+  font-weight: var(--buba-weight-name);
+  font-variant-numeric: tabular-nums;
+}
+/* The numbers keep one weight. Reserve the selected width of the desktop label too: switching filters
+   keeps both hit targets stationary even when the system font has wider medium glyphs. */
+.buba-discussions-filter-label::after {
+  content: attr(data-text);
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: var(--buba-weight-name);
+}
+/* Use the panel's own width: the same header lives in a desktop sidebar, a popover and a phone sheet. */
+@container buba-discussions (max-width: 400px) {
+  :is(body:not(.is-phone) .buba-discussions, .buba-discussions.has-title) .buba-discussions-filter-icon {
+    display: inline-flex;
+  }
+  /* Parentheses extend below the numeral. Align the complete count with the ink of the speech bubble. */
+  .buba-discussions-filter-count {
+    translate: 0 -1px;
+  }
+  :is(body:not(.is-phone) .buba-discussions, .buba-discussions.has-title) .buba-discussions-filter-label {
+    display: none;
+  }
+  .buba-discussions-head > .buba-discussions-filter > .buba-discussions-tab {
+    min-width: var(--buba-touch);
+    padding-inline: var(--buba-button-side);
+  }
+}

@@ -20,6 +20,7 @@ import type { TagCount, TagStorage } from '../../core/storage/types.ts';
 import { planRename, renameTag } from '../../core/tags/rename.ts';
 import { suggestTags, type TagSuggestion } from '../../core/tags/suggest.ts';
 import { listedFiles, listedTags } from './listed.ts';
+import { markBubaModal } from '../../platform/ui/buba-modal.ts';
 
 /** Storage is looked up at call time; until it exists the command is not in the palette. */
 export function registerRenameTag(plugin: Plugin, storage: () => TagStorage | undefined): void {
@@ -63,9 +64,15 @@ class PickTagModal extends SuggestModal<TagSuggestion> {
   }
 
   override renderSuggestion(item: TagSuggestion, el: HTMLElement): void {
-    el.addClass('mod-complex');
-    el.createDiv({ cls: 'suggestion-content' }).createDiv({ cls: 'suggestion-title', text: item.tag });
-    el.createDiv({ cls: 'suggestion-aux' }).createSpan({ cls: 'suggestion-flair', text: String(item.count) });
+    el.addClass('mod-complex', 'buba-menu-option-lines');
+    el.createDiv({ cls: 'suggestion-content' }).createDiv({
+      cls: 'suggestion-title buba-menu-option-title',
+      text: item.tag,
+    });
+    el.createDiv({ cls: 'suggestion-aux buba-menu-option-aux' }).createSpan({
+      cls: 'suggestion-flair',
+      text: String(item.count),
+    });
   }
 
   override onChooseSuggestion(item: TagSuggestion): void {
@@ -84,6 +91,7 @@ class RenameTagModal extends Modal {
 
   constructor(app: App, storage: TagStorage, from: string) {
     super(app);
+    markBubaModal(this);
     this.#storage = storage;
     this.#from = from;
   }
@@ -144,6 +152,7 @@ class MergeTagModal extends Modal {
 
   constructor(app: App, storage: TagStorage, from: string, to: string, files: number) {
     super(app);
+    markBubaModal(this);
     this.#storage = storage;
     this.#from = from;
     this.#to = to;

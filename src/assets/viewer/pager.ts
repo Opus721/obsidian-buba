@@ -1,17 +1,17 @@
-// A file the grid opened in Obsidian's own view on a phone (a note, PDF, canvas, base or audio) replaces the grid
-// in its tab, as from Obsidian's file explorer: "back" returns to the grid. Obsidian's view has no way to the
-// folder's next file, and its "Close" (the ⋯ sheet) closes the whole tab, leaving an empty "New tab". So on a
-// phone (word of the owner 27.10 22:12–22:13):
-// - "previous" and "next" round arrows at mid-height, like the viewer's, page through the grid's files in grid
-//   order, in the same tab (each a history step, as a link): every file Obsidian has a view for, images and video
-//   included (Obsidian's own image and video views), so from a PDF one reaches the photos beside it, as the
-//   viewer reaches the PDFs; files without an Obsidian view (PSD, Word) are skipped, as opening them in a tab
-//   would hand them to the share sheet. None at the list edge, none for a file outside the list (reached by a
-//   link). A tap on the file hides them and the next tap shows them, as in
-//   the viewer; a tap on a link, button, field or the editor does not.
-// - closing such a tab, when Obsidian leaves only an empty tab in its place, puts the grid back there with the
-//   folder and view it had when the file was opened.
-// An image or video tapped in the grid still opens Buba's own viewer, which pages and closes by itself.
+//                                                                                                                
+//                                                                                                            
+//                                                                                                            
+//                                             
+//                                                                                                             
+//                                                                                                                
+//                                                                                                          
+//                                                                                                            
+//                                                                                                            
+//                                                                         
+//                                                                     
+//                                                                                                             
+//                                                   
+//                                                                                                      
 import { Platform, setIcon, type FileView, type Plugin, type TFile, type WorkspaceLeaf } from 'obsidian';
 import { t } from '../../core/i18n/dict/viewer.ts';
 import { GRID_VIEW_TYPE } from '../../core/layout/view-state.ts';

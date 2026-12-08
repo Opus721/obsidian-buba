@@ -1,0 +1,26 @@
+/* The file panel's "Comments" section around the one thread view (threads.css): its title and the note for several
+   files; «Undo» in the «Comment deleted» notice. Text lines have whole-pixel heights. */
+/* The panel's section heading (`.buba-storage-heading`, tags-rating.css): the same as its neighbours. */
+.buba-comments-title {
+  margin-bottom: var(--size-4-2);
+}
+
+.buba-comments-note {
+  font-size: var(--font-ui-small);
+  color: var(--text-faint);
+}
+
+/* «Undo» in the «Comment deleted» notice: a link in the accent color, like «Undo» in the notices of bases
+   (src/bases/status.css); on a phone its tap area is a finger wide without moving the text. */
+.buba-comment-notice-undo {
+  color: var(--text-accent);
+  font-weight: var(--font-semibold);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+body.is-phone .buba-comment-notice-undo {
+  display: inline-block;
+  padding: 12px 8px;
+  margin: -12px -8px;
+}

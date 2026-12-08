@@ -1,0 +1,143 @@
+/*                                                                                                               
+                                                                                                                 
+                                                                                                               */
+.buba-bar-button:where(:not(.bases-toolbar-item), .buba-base-header *),
+.buba-bar-seg:where(:not(.bases-toolbar-item), .buba-base-header *) {
+  --icon-size: var(--buba-icon);
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: var(--buba-hit-bar);
+  padding: 0;
+  background-color: var(--buba-pill);
+  color: var(--buba-text-quiet);
+  cursor: var(--cursor);
+}
+.buba-bar-button:where(:not(.bases-toolbar-item), .buba-base-header *) {
+  width: var(--buba-hit-bar);
+  border-radius: var(--buba-radius-pill);
+  box-shadow: inset 0 0 0 var(--buba-hairline-width) var(--buba-hairline);
+}
+.buba-bar-button:where(:not(.bases-toolbar-item), .buba-base-header *) svg,
+.buba-bar-seg:where(:not(.bases-toolbar-item), .buba-base-header *) svg {
+  width: var(--buba-icon);
+  height: var(--buba-icon);
+}
+.buba-bar-target {
+  color: var(--buba-text-quiet);
+}
+.buba-bar-target:focus-visible,
+.buba-bar-key:focus-visible {
+  outline: var(--buba-hairline-width) solid var(--buba-focus, var(--background-modifier-border-focus));
+  outline-offset: calc(-1 * var(--buba-hairline-width));
+}
+@media (hover: hover) {
+  .buba-bar-target:not(.is-on, .is-active, .is-disabled, [aria-disabled='true'], :disabled):hover {
+    color: var(--buba-text);
+  }
+}
+.buba-bar-target:is(.is-on, .is-active),
+.buba-bar-key:is(.is-on, .is-active) {
+  color: var(--buba-accent);
+}
+/* Obsidian's ExtraButtonComponent also paints its own hover background. This class combination is
+   only assigned to Buba's standalone toolbar buttons, not to wrapped native Bases items. */
+.buba-bar-target.clickable-icon:is(.buba-bar-button, .buba-bar-seg) {
+  background-color: var(--buba-pill);
+  padding: 0;
+}
+.buba-bar-target.clickable-icon.buba-bar-button:focus-visible {
+  box-shadow: inset 0 0 0 var(--buba-hairline-width) var(--buba-hairline);
+}
+.buba-bar-target.clickable-icon.buba-bar-seg:focus-visible {
+  box-shadow: none;
+}
+.buba-bar-target.clickable-icon:not(.is-on, .is-active):is(:active, .has-active-menu) {
+  color: var(--buba-text);
+}
+
+/* Create is one continuous pill; its tall rules sit on the seams and never participate in a hover. */
+.buba-bar-split {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: var(--buba-hit-bar);
+  border-radius: var(--buba-radius-pill);
+  background-color: var(--buba-pill);
+  box-shadow: inset 0 0 0 var(--buba-hairline-width) var(--buba-hairline);
+}
+.buba-bar-split > .buba-bar-target {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 0;
+  cursor: var(--cursor);
+}
+.buba-bar-split > .buba-bar-target:first-child {
+  border-start-start-radius: inherit;
+  border-end-start-radius: inherit;
+}
+.buba-bar-split > .buba-bar-target:last-child {
+  border-start-end-radius: inherit;
+  border-end-end-radius: inherit;
+}
+.buba-bar-split > .buba-bar-target + .buba-bar-target::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  margin-inline-start: calc(-1 * var(--buba-hairline-width) / 2);
+  inset-inline-start: 0;
+  inset-block-start: calc((var(--buba-hit-bar) - var(--buba-new-rule)) / 2);
+  width: var(--buba-hairline-width);
+  height: var(--buba-new-rule);
+  background-color: var(--buba-hairline);
+  pointer-events: none;
+}
+/* A segment: 32, the outer ones 34; its part of the pill's outline — top and bottom, and the rounded end on the
+   outer ones — is its `::after`; the short line before it, 1 × 12 in the middle of the height, its `::before`. */
+.buba-bar-seg:where(:not(.bases-toolbar-item), .buba-base-header *) {
+  width: var(--buba-group-seg);
+  border-radius: 0;
+}
+.buba-bar-seg.mod-first:where(:not(.bases-toolbar-item), .buba-base-header *) {
+  width: var(--buba-group-end);
+  border-start-start-radius: var(--buba-radius-pill);
+  border-end-start-radius: var(--buba-radius-pill);
+}
+.buba-bar-seg.mod-last:where(:not(.bases-toolbar-item), .buba-base-header *) {
+  width: var(--buba-group-end);
+  border-start-end-radius: var(--buba-radius-pill);
+  border-end-end-radius: var(--buba-radius-pill);
+}
+.buba-bar-seg:where(:not(.bases-toolbar-item), .buba-base-header *)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-style: solid;
+  border-color: var(--buba-hairline);
+  border-width: var(--buba-hairline-width) 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.buba-bar-seg.mod-first:where(:not(.bases-toolbar-item), .buba-base-header *)::after {
+  border-inline-start-width: var(--buba-hairline-width);
+}
+.buba-bar-seg.mod-last:where(:not(.bases-toolbar-item), .buba-base-header *)::after {
+  border-inline-end-width: var(--buba-hairline-width);
+}
+.buba-bar-seg:not(.mod-first):where(:not(.bases-toolbar-item), .buba-base-header *)::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  top: calc((var(--buba-hit-bar) - var(--buba-group-rule)) / 2);
+  width: var(--buba-hairline-width);
+  height: var(--buba-group-rule);
+  background-color: var(--buba-hairline);
+  pointer-events: none;
+}

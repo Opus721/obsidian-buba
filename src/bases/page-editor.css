@@ -1,0 +1,206 @@
+.buba-base-pop.buba-base-tab-chooser {
+  overflow-y: hidden;
+}
+.buba-base-tab-chooser .buba-base-picker-list {
+  overscroll-behavior: contain;
+}
+.buba-base-pop.buba-base-tab-chooser.mod-sheet > .buba-base-picker-list {
+  min-height: 0;
+}
+.buba-base-tab-chooser > .buba-base-pop-hint[hidden] {
+  display: none;
+}
+
+/* A phone's page settings are a regular sheet. Desktop uses the shared side-panel overlay. */
+.buba-base-pop.mod-sheet.buba-base-page-editor-sheet {
+  position: fixed;
+  top: auto;
+  width: auto;
+  margin: 0;
+  align-self: auto;
+  background-color: var(--buba-base-sheet-ground, var(--background-primary));
+}
+.buba-base-page-editor-sheet .buba-base-page-editor-head {
+  min-height: 44px;
+  height: auto;
+  margin-bottom: var(--buba-gap-pair);
+}
+/* Phone rows leave the same leading slot in every property list, even where there is nothing to drag. */
+.buba-base-pop.buba-base-page-editor-sheet .buba-base-sort-row > .buba-base-drag-handle,
+.buba-base-page-editor-sheet .buba-base-sort-row[data-place-prop]:not(:has(> .buba-base-drag-handle))::before,
+.buba-base-page-editor-sheet .buba-base-page-editor-action::before {
+  flex: 0 0 var(--buba-touch);
+  margin-inline: calc(-1 * var(--buba-pad)) 0;
+}
+.buba-base-pop.buba-base-page-editor-sheet .buba-base-sort-row > .buba-base-drag-handle {
+  box-sizing: border-box;
+  justify-content: center;
+  padding-inline: 0;
+}
+.buba-base-page-editor-sheet
+  .buba-base-sort-row[data-place-prop]:not(:has(> .buba-base-drag-handle))::before {
+  content: '';
+}
+/* Each mark owns its own 44 px slot and stays inside the row it acts on. */
+.buba-base-pop.mod-sheet.buba-base-page-editor-sheet
+  .buba-base-pop-row.buba-base-sort-row
+  > .buba-base-pop-btn,
+.buba-base-pop.mod-sheet.buba-base-page-editor-sheet .buba-base-page-editor-group > .buba-base-pop-btn {
+  width: var(--buba-touch);
+  height: var(--buba-choice-height);
+  margin-inline: 0;
+  border-radius: 0;
+}
+/* Give the tab's remove button room in the sheet gutter. Its icon aligns with choice arrows and its
+   entire hit area stays after the text and inside the row. */
+.buba-base-pop.mod-sheet.buba-base-page-editor-sheet .buba-page-tabs-items {
+  --buba-tab-gutter: calc(var(--buba-touch) - var(--buba-icon) - 2 * var(--buba-gap-pair));
+  margin-inline-end: calc(-1 * var(--buba-tab-gutter));
+  padding-inline-end: var(--buba-tab-gutter);
+}
+.buba-base-pop.mod-sheet.buba-base-page-editor-sheet
+  .buba-page-tabs-items
+  .buba-base-pop-row.buba-base-sort-row:has(> .buba-base-pop-btn) {
+  margin-inline-end: calc(-1 * var(--buba-tab-gutter));
+  padding-inline-end: 0;
+}
+.buba-base-pop.mod-sheet.buba-base-page-editor-sheet
+  .buba-page-tabs-items
+  .buba-base-pop-row.buba-base-sort-row
+  > .buba-base-pop-btn {
+  flex: 0 0 var(--buba-touch);
+  width: var(--buba-touch);
+  height: var(--buba-touch);
+  min-height: var(--buba-touch);
+  box-sizing: border-box;
+  margin-inline-start: calc(-1 * var(--buba-gap-pair));
+  padding-inline-end: var(--buba-tab-gutter);
+}
+/* Touch hit testing snaps a tap in a gap to a nearby control. Give the two buttons one shared edge. */
+.buba-base-pop.mod-sheet.buba-base-page-editor-sheet
+  .buba-base-sort-row
+  > .buba-base-page-editor-more
+  + .buba-base-pop-btn {
+  margin-inline-start: calc(-1 * var(--buba-gap-pair));
+}
+.buba-base-page-editor-sheet .buba-base-sort-row:has(> .buba-base-page-editor-repair) {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.buba-base-page-editor-sheet
+  .buba-base-sort-row:has(> .buba-base-page-editor-repair)
+  > .buba-base-drag-handle {
+  align-self: center;
+  height: var(--buba-choice-height);
+}
+.buba-base-page-editor-sheet .buba-base-page-editor-repair {
+  flex: 1 0 100%;
+  order: 1;
+}
+
+/* Keep neighboring controls a row gap apart. An empty property list already reserves that gap for dropping. */
+body:not(.is-phone)
+  .buba-page-editor-content
+  :is(.buba-base-pop-row, .buba-base-sort-list)
+  + .buba-base-pop-row:not(.buba-base-page-editor-action),
+body:not(.is-phone) .buba-page-editor-content .buba-base-page-editor-group + .buba-base-sort-list:not(:empty),
+body:not(.is-phone) .buba-page-tabs-items > .buba-base-sort-list,
+body:not(.is-phone) .buba-base-sort-list:not(:empty) + .buba-base-page-editor-action {
+  margin-block-start: var(--buba-gap);
+}
+
+.buba-page-tabs-disclosure {
+  display: grid;
+  grid-template-rows: 0fr;
+}
+.buba-page-tabs-disclosure.is-open {
+  grid-template-rows: 1fr;
+}
+.buba-page-tabs-items {
+  min-height: 0;
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .buba-page-tabs-disclosure.has-motion {
+    transition: grid-template-rows 160ms ease;
+  }
+}
+
+.buba-page-prop-section {
+  position: relative;
+}
+.buba-page-prop-section > .buba-base-sort-list {
+  position: relative;
+}
+.buba-page-prop-section > .buba-base-sort-list:empty {
+  min-block-size: var(--buba-gap);
+}
+.buba-page-prop-section .buba-base-sort-row {
+  position: relative;
+}
+/* Leave the grip column empty on both actions. */
+.buba-base-page-editor-action::before {
+  content: '';
+}
+body:not(.is-phone) .buba-base-page-editor-action::before {
+  flex: 0 0 var(--buba-icon);
+}
+.buba-base-page-editor-action:focus-visible:not(.buba-quiet-focus) {
+  outline: var(--buba-hairline-width) solid var(--buba-focus);
+  outline-offset: calc(-1 * var(--buba-hairline-width));
+}
+.buba-page-prop-section .is-group-source {
+  opacity: 0.5;
+}
+.buba-page-prop-section .is-drop-before::before,
+.buba-page-prop-section:is(.is-drop-end, .is-keyboard-drop-end) > .buba-base-sort-list::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  border-block-start: 2px solid var(--interactive-accent);
+  pointer-events: none;
+}
+.buba-page-prop-section .is-drop-before::before {
+  inset-block-start: 0;
+}
+.buba-page-prop-section:is(.is-drop-end, .is-keyboard-drop-end) > .buba-base-sort-list::after {
+  inset-block-end: 0;
+}
+.buba-page-prop-section:is(.is-drop-end, .is-keyboard-drop-end) > .buba-base-sort-list:empty::after {
+  inset-block-end: 50%;
+}
+.buba-base-page-editor button.buba-base-pop-btn {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
+body:not(.is-phone)
+  .buba-base-page-editor
+  .buba-base-pop-row:not(:hover, .is-selected)
+  > .buba-base-page-editor-more {
+  visibility: visible;
+  opacity: 0;
+}
+body:not(.is-phone)
+  .buba-base-page-editor
+  .buba-base-pop-row:not(:hover, .is-selected):focus-within
+  > .buba-base-page-editor-more {
+  opacity: 1;
+}
+
+/* A desktop grip can receive Tab before the pointer has visited its row. */
+body:not(.is-phone)
+  .buba-base-page-editor
+  .buba-page-prop-section
+  .buba-base-sort-row:not(:hover):not(:focus-within)
+  > .buba-base-drag-handle {
+  visibility: visible;
+  opacity: 0;
+}
+body:not(.is-phone)
+  .buba-base-page-editor
+  .buba-page-prop-section
+  .buba-base-sort-row:focus-within
+  > .buba-base-drag-handle {
+  visibility: visible;
+}

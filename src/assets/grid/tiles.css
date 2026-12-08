@@ -47,10 +47,10 @@
   color: var(--text-muted);
 }
 
-/* A folder tile looks like its tree row (tiles.ts `FolderFace`, rules in src/assets/tree/tree.css): the icon
-   in the folder color; a color hard to see on the theme gets the faint outline filled with the color. The
-   name keeps the theme's text color whatever the tree does (word of the owner 26.10): over a cover a colored
-   name cannot be read. */
+/*                                                                                                           
+                                                                                                          
+                                                                                                             
+                        */
 .buba-tile.is-folder.mod-folder-color .buba-tile-thumb {
   color: var(--buba-color);
 }
@@ -252,40 +252,120 @@
   display: none;
 }
 
-/* The comment square sits left of the format in the shared measured group, so the extension width does not
-   set its position. The `sticky-note` icon is on the accent background in Obsidian's text-on-accent color
-   (light on a dark accent, dark on a light one); the icon sits whole pixels from the square edge. */
+/*                                                                                                              
+                                                                                                                 
+                                                                                                                     
+                                                                                                                    
+                                                                             
+                                                                                                                
+                                               */
 .buba-tile-comment {
   order: -1;
   display: flex;
   flex: none;
-  align-items: flex-start;
-  justify-content: flex-start;
-  width: var(--buba-cmt-size);
+  align-items: center;
+  gap: var(--size-2-1);
+  box-sizing: border-box;
+  min-width: var(--buba-cmt-size);
   height: var(--buba-cmt-size);
+  padding: 0 round(down, calc((var(--buba-cmt-size) - var(--icon-size)) / 2), 1px);
   border-radius: var(--radius-s);
-  background-color: var(--interactive-accent);
+  background-color: var(--buba-mark, var(--interactive-accent));
   color: var(--text-on-accent);
   --icon-size: var(--buba-cmt-icon);
   --icon-stroke: var(--icon-xs-stroke-width);
-  pointer-events: none;
+  /* A click on the badge opens the file's window (src/assets/tags/marks.ts). */
+  pointer-events: auto;
+  cursor: var(--cursor);
 }
 
-.buba-tile-comment > svg {
+/*                                                           */
+.buba-tile.has-mark .buba-tile-comment {
+  color: var(--buba-person-ink);
+}
+.buba-tile.buba-mark-grey .buba-tile-comment {
+  color: var(--background-primary);
+}
+
+.buba-tile-comment-icon {
+  display: flex;
   flex: none;
-  margin-top: round(down, calc((var(--buba-cmt-size) - var(--icon-size)) / 2), 1px);
-  margin-left: round(down, calc((var(--buba-cmt-size) - var(--icon-size)) / 2), 1px);
+  width: var(--icon-size);
+  height: var(--icon-size);
 }
 
-/* All comments done: the icon turns neutral, with the format badge background and color; the accent stays
-   while at least one comment is open (`has-open-comment`, src/core/tags/comment-marks.ts). */
-.buba-tile:not(.has-open-comment) .buba-tile-comment {
+/*                                                                         */
+.buba-tile-count {
+  font-size: round(var(--font-smallest), 1px);
+  font-weight: var(--font-semibold);
+  text-box: trim-both cap alphabetic;
+  font-variant-numeric: tabular-nums;
+}
+
+.buba-tile-count:empty {
+  display: none;
+}
+
+/*                                                                                                     */
+.buba-tile-comment.mod-dot {
+  justify-content: center;
+  width: var(--buba-cmt-size);
+  padding: 0;
+  background-color: var(--background-primary);
+}
+
+.buba-tile-comment.mod-dot > .buba-tile-comment-icon {
+  display: none;
+}
+
+.buba-tile-comment.mod-dot::before {
+  content: '';
+  flex: none;
+  width: var(--buba-dot-size);
+  height: var(--buba-dot-size);
+  border-radius: 50%;
+  background-color: var(--buba-mark);
+}
+
+.buba-tile:not(.has-comment, .has-mark) .buba-tile-comment {
+  display: none;
+}
+
+/*                                                                                                                    
+                                                                                                                 
+           */
+.buba-tile-mark-add {
+  display: none;
+  order: -1;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--buba-cmt-size);
+  height: var(--buba-cmt-size);
+  border-radius: var(--radius-s);
   background-color: var(--background-primary);
   color: var(--text-muted);
+  cursor: var(--cursor);
+  pointer-events: auto;
 }
 
-.buba-tile:not(.has-comment) .buba-tile-comment {
-  display: none;
+.buba-tile-mark-add::before {
+  content: '';
+  box-sizing: border-box;
+  width: var(--buba-dot-size);
+  height: var(--buba-dot-size);
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
+
+.buba-tile-mark-add:hover {
+  color: var(--text-normal);
+}
+
+@media (hover: hover) {
+  .buba-tile:not(.is-folder, .has-comment, .has-mark):hover .buba-tile-mark-add {
+    display: flex;
+  }
 }
 
 .buba-tile-name {
@@ -350,4 +430,15 @@
   color: var(--text-normal);
   font-weight: var(--font-semibold);
   mask-image: none;
+}
+
+/*                                                                                                                     
+                                 */
+body.is-phone .buba-tile.is-pressed > .buba-tile-thumb::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-color: var(--buba-hover);
+  pointer-events: none;
 }

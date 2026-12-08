@@ -1,0 +1,108 @@
+.modal.buba-task-sources {
+  --dialog-width: 680px;
+  --buba-focus: var(--text-muted);
+}
+
+.buba-task-sources > .modal-content,
+.buba-task-source-controls,
+.buba-task-source-groups > section {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+}
+
+.buba-task-sources > .modal-content {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.buba-task-sources > .modal-button-container,
+.buba-task-source-search,
+.buba-task-source-error {
+  flex: none;
+}
+
+.buba-task-sources .buba-task-source-search input {
+  width: 100%;
+  border: 0;
+  border-radius: var(--buba-radius);
+  outline: none;
+  background-color: var(--buba-field);
+  box-shadow: none;
+}
+
+.buba-task-sources .buba-task-source-search input:focus-visible {
+  outline: var(--buba-hairline-width) solid var(--buba-focus);
+  outline-offset: calc(-1 * var(--buba-hairline-width));
+}
+
+.buba-task-source-groups {
+  /* Opening size follows the number of sources. Filtering and toggling leave both scroll areas in place. */
+  --buba-task-source-item-height: max(
+    var(--buba-choice-row-min),
+    calc(
+      var(--buba-choice-row-pad) * 2 + var(--buba-menu-option-line) + var(--buba-gap) +
+        var(--line-height-tight) * var(--buba-size-small)
+    )
+  );
+  --buba-task-source-pane-head: calc(var(--buba-title-row) + var(--buba-gap-pair));
+  --buba-task-source-list-pad: 2px;
+  --buba-task-source-min-pane: calc(
+    var(--buba-task-source-pane-head) + var(--buba-task-source-item-height) + 2 *
+      var(--buba-task-source-list-pad) +
+      min(2 * var(--buba-edge), (var(--buba-task-source-rows) - 1) * var(--buba-task-source-item-height))
+  );
+  --buba-task-source-pane: calc(
+    var(--buba-task-source-pane-head) + var(--buba-task-source-rows) * var(--buba-task-source-item-height)
+  );
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  /* In a short window the modal content scrolls when the lists are down to one full item each. */
+  min-block-size: var(--buba-task-source-min-pane);
+  block-size: min(var(--buba-task-source-pane), 48vh, 360px);
+  gap: var(--size-4-6);
+  margin-block-start: var(--size-4-4);
+}
+
+.buba-task-source-heading {
+  flex: none;
+  margin: 0 0 var(--size-4-2);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+}
+
+.buba-task-source-list {
+  --buba-scroll-edge-pad: var(--buba-task-source-list-pad);
+  min-block-size: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  padding: var(--buba-task-source-list-pad);
+  isolation: isolate;
+}
+
+.buba-task-source-empty,
+.buba-task-source-error {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.buba-task-source-empty {
+  padding: var(--size-4-2);
+}
+
+.buba-task-source-error:not(:empty) {
+  padding-block-start: var(--size-4-2);
+  color: var(--text-error);
+}
+
+@media (max-width: 560px) {
+  .buba-task-source-groups {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    min-block-size: calc(2 * var(--buba-task-source-min-pane) + var(--size-4-3));
+    block-size: min(calc(2 * var(--buba-task-source-pane) + var(--size-4-3)), 56vh, 440px);
+    gap: var(--size-4-3);
+  }
+}

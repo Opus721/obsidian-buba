@@ -1,0 +1,88 @@
+/*                                                                                                                   
+                                                                                                                                                                          
+                                                                                                                  */
+button.buba-text-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--buba-gap);
+  height: var(--buba-button);
+  padding: 0 var(--buba-button-side);
+  border: none;
+  border-radius: var(--buba-radius-pill);
+  box-shadow: none;
+  font-size: var(--buba-size);
+  font-weight: var(--buba-weight-name);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: var(--cursor);
+}
+button.buba-text-button.mod-foot {
+  height: var(--buba-button-foot);
+}
+button.buba-text-button.mod-main {
+  background-color: var(--buba-accent);
+  color: var(--buba-accent-text);
+}
+button.buba-text-button.mod-main:hover {
+  background-color: var(--interactive-accent-hover);
+}
+/*                                                                                                               */
+button.buba-text-button.mod-normal {
+  background-color: var(--buba-pill);
+  box-shadow: inset 0 0 0 var(--buba-hairline-width) var(--buba-hairline);
+  color: var(--buba-text);
+}
+button.buba-text-button.mod-normal:hover {
+  background-color: var(--buba-pill-hover);
+}
+button.buba-text-button:has(> .buba-text-button-icon) {
+  padding-inline-start: var(--buba-pad);
+}
+button.buba-text-button.mod-quiet {
+  padding: 0 var(--buba-pad);
+  background-color: transparent;
+  color: var(--buba-text-quiet);
+}
+button.buba-text-button.mod-quiet:hover {
+  color: var(--buba-text);
+}
+.buba-text-button-icon {
+  display: inline-flex;
+  --icon-size: var(--buba-icon);
+}
+
+/*                                                                                                                  
+                                                                                                                  
+                                                                                                                   
+                                     */
+.buba-modal button:not(.buba-text-button, .buba-tab, :has(> svg:only-child)) {
+  height: var(--buba-button);
+  padding: 0 var(--buba-button-side);
+  border: none;
+  border-radius: var(--buba-radius-pill);
+  box-shadow: none;
+  font-size: var(--buba-size);
+  font-weight: var(--buba-weight-name);
+}
+/*                                                                  */
+.buba-modal .modal-button-container button:not(.buba-tab, :has(> svg:only-child)) {
+  height: var(--buba-button-foot);
+}
+.buba-modal
+  button:not(.buba-text-button, .buba-tab, .mod-cta, .mod-warning, .mod-destructive, :has(> svg:only-child)) {
+  background-color: var(--buba-pill);
+  box-shadow: inset 0 0 0 var(--buba-hairline-width) var(--buba-hairline);
+  color: var(--buba-text);
+}
+.buba-modal
+  button:not(
+    .buba-text-button,
+    .buba-tab,
+    .mod-cta,
+    .mod-warning,
+    .mod-destructive,
+    :has(> svg:only-child)
+  ):hover {
+  background-color: var(--buba-pill-hover);
+}

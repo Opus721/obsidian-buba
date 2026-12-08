@@ -1,0 +1,63 @@
+/* Keep the common chip baseline on both platforms, including the phone heading. */
+.buba-base-page-hvalue > .buba-chip.buba-pinned-value {
+  --buba-relation-line: 1.3;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: min(100%, var(--buba-pin-col-bare));
+  cursor: pointer;
+}
+.buba-base-page-hvalue > .buba-pinned-value.has-dots {
+  background-color: var(--buba-relation-rest-fill);
+}
+.buba-pinned-value.has-dots > .buba-chip__icon {
+  width: auto;
+}
+.buba-pinned-dot {
+  width: var(--buba-option-dot);
+  height: var(--buba-option-dot);
+  border-radius: 50%;
+  background-color: var(--buba-base-pill);
+}
+.buba-pinned-dot + .buba-pinned-dot {
+  margin-inline-start: calc(-0.5 * var(--buba-gap));
+}
+.buba-pinned-more {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.buba-pinned-value:focus-visible {
+  outline: var(--buba-hairline-width) solid var(--interactive-accent);
+  outline-offset: calc(-1 * var(--buba-hairline-width));
+}
+.buba-pinned-preview .buba-base-pills:not(.buba-relation-chips) {
+  display: flex;
+  gap: var(--buba-gap);
+  flex-wrap: wrap;
+  padding: var(--buba-gap-pair);
+}
+
+/* With wrapping, each label can wrap alongside other properties. */
+.buba-base-page-heading.is-wrap > .buba-base-page-hprop:has(.buba-pinned-individual),
+.buba-base-page-heading.is-wrap
+  > .buba-base-page-hprop:has(.buba-pinned-individual)
+  :is(.buba-base-pin-chip, .buba-base-page-hvalue) {
+  display: contents;
+}
+.buba-base-page-hvalue > .buba-chip.buba-pinned-individual {
+  align-self: center;
+  flex: none;
+}
+
+/* The heading is the scrollport. Give the entire set room in its own column, under one field name. */
+.buba-base-page-heading.is-row > .buba-base-page-hprop:has(.buba-pinned-individual) {
+  max-width: none;
+}
+.buba-base-page-heading.is-row > .buba-base-page-hprop:has(.buba-pinned-individual) > .buba-base-pin-chip {
+  overflow: visible;
+}
+.buba-base-page-heading.is-row .buba-base-page-hvalue:has(> .buba-pinned-individual) {
+  gap: var(--buba-gap);
+}
+.buba-base-page-heading.is-row .buba-base-page-hvalue > .buba-chip.buba-pinned-individual {
+  max-width: var(--buba-pin-col-bare);
+}

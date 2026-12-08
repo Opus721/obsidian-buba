@@ -33,6 +33,7 @@
 // `file.move`, exactly from path `from`, like Obsidian bookmarks; look subscribers are separate.
 //
 // No `obsidian` import and no timers: I/O, time and fingerprints come in as parameters.
+import { isRank } from '../bases/rank.ts';
 import { isColorValue, type ColorValue } from '../color/value.ts';
 import { isIconId } from '../icon/icon-id.ts';
 import { groupKey } from '../tags/groups.ts';
@@ -43,7 +44,19 @@ import {
   type FingerprintedFile,
   type Move,
 } from './fingerprint.ts';
-import { formatLine, parseLine } from './journal.ts';
+import {
+  COMMENT_FILES_MAX,
+  commentMetaOf,
+  formatLine,
+  isEmoji,
+  isIdem,
+  isPerson,
+  isTime,
+  isVerdict,
+  ownerWordOf,
+  parseLine,
+  QUOTE_MAX,
+} from './journal.ts';
 import { isLinkUrl } from './link.ts';
 import {
   LINE_MAX,
@@ -54,19 +67,27 @@ import {
   type Passport,
 } from './passport.ts';
 import { RecordIndex } from './record-index.ts';
+import { isWorkId, readWorkInput, type WorkNote } from './work.ts';
+import { exactImportedCommentFields, historicalComment, readCommentSource } from './comment-source.ts';
 import {
+  COMMENT_KINDS,
   COVERS_DIR,
+  IDEM_MAX,
+  ROLE_MAX,
   SCHEMA_VERSION,
   isCoverFrame,
   isCoverName,
   isDeviceId,
   isFolderPath,
+  isMark,
   journalPath,
   normalizeTag,
   tagKey,
+  type CommentExtra,
   type FileComment,
   type Fingerprint,
   type JournalAction,
+  type JournalGuard,
   type JournalIO,
   type KnownLine,
   type MetaAction,
@@ -94,6 +115,15 @@ export interface Store extends StorageEngine {
    */
   expire(): Promise<string[]>;
 }
+
+/** Operation IDs are safe in comment links and outside the device ID namespace. */
+function operationCommentId(kind: 'op' | 'edit', oid: string | undefined): string | undefined {
+  if (!oid || !/^[A-Za-z0-9_-]+$/.test(oid) || oid.length + kind.length + 1 > IDEM_MAX) return undefined;
+  return `${kind}-${oid}`;
+}
+
+/** The most renames a pin or a device's choice follows in a row (`folderMovedTo`). */
+const MAX_FOLLOW = 16;
 
 /** Line time limit: one day ahead of the device clock, ms. */
 const HORIZON = 24 * 60 * 60 * 1000;
@@ -146,6 +176,33 @@ function sift(files: readonly { file: string; text: string }[], cut: string) {
     return dropped ? { file, text: rows.join('\n') } : { file, text };
   });
   return { files: sifted, latest: latest ? Date.parse(latest) : 0, deferred };
+}
+
+/** A file of lines a service brought back from a copy (spine §4.7, engine.md E16): `restored-<device>-<YYYY-MM>.jsonl`. */
+export const isRestoredJournal = (file: string): boolean =>
+  /^restored-[^/]*\.jsonl$/.test(file.slice(file.lastIndexOf('/') + 1));
+
+/**
+ * Restored lines are read like any journal, but a line that is already in a journal (or earlier in a restored
+ * file) counts once: the copy repeats the lines the device still has. Lines are compared as written, byte for byte.
+ */
+export function dropRestoredTwins(
+  files: readonly { file: string; text: string }[],
+): { file: string; text: string }[] {
+  if (!files.some(({ file }) => isRestoredJournal(file))) return [...files];
+  const seen = new Set<string>();
+  for (const { file, text } of files)
+    if (!isRestoredJournal(file)) for (const row of text.split('\n')) if (row) seen.add(row);
+  return files.map(({ file, text }) => {
+    if (!isRestoredJournal(file)) return { file, text };
+    const rows = text.split('\n').map((row) => {
+      if (!row) return row;
+      if (seen.has(row)) return '';
+      seen.add(row);
+      return row;
+    });
+    return { file, text: rows.join('\n') };
+  });
 }
 
 /**
@@ -210,6 +267,13 @@ function coverOf(cover: string | null): string | null {
   return cover;
 }
 
+/** Pinned folder's rank: `isRank`, or `null` to unpin; anything else is refused before writing. */
+function pinOf(rank: string | null): string | null {
+  if (rank !== null && !isRank(rank))
+    throw new RangeError(`Pin rank must be 0-9a-z not ending in 0, not ${JSON.stringify(rank)}`);
+  return rank;
+}
+
 /**
  * Paths of folders whose look in index `after` differs from `before`, after reading journals: a look from
  * another device shows even without tagged files.
@@ -219,10 +283,62 @@ function looksChanged(before: RecordIndex, after: RecordIndex): string[] {
   for (const path of new Set([...before.folderPaths(), ...after.folderPaths()])) {
     const a = before.folderLook(path);
     const b = after.folderLook(path);
-    if (a.color !== b.color || a.icon !== b.icon || a.cover !== b.cover || a.frame !== b.frame)
+    if (
+      a.color !== b.color ||
+      a.icon !== b.icon ||
+      a.cover !== b.cover ||
+      a.frame !== b.frame ||
+      a.pin !== b.pin
+    )
       out.push(path);
   }
   return out;
+}
+
+/**
+ * The thread, quote and files of a comment as a line carries them (C6): only those of their shape, so the line
+ * reads back the same (journal.ts `commentExtra` checks them again on reading).
+ */
+function commentExtra(extra: CommentExtra | undefined): CommentExtra {
+  const out: CommentExtra = {};
+  if (!extra) return out;
+  if (extra.source !== undefined) {
+    const source = readCommentSource(extra.source);
+    if (!source || !exactImportedCommentFields(extra, source, QUOTE_MAX, COMMENT_FILES_MAX))
+      throw new RangeError('Invalid historical comment source or fields');
+    out.source = source;
+  }
+  if (extra.thread && extra.thread.length <= 200) out.thread = extra.thread;
+  if (out.source && extra.quote !== undefined) out.quote = extra.quote;
+  else if (extra.quote?.trim()) out.quote = extra.quote.slice(0, QUOTE_MAX);
+  const files = (extra.files ?? []).filter((f) => f && f.length <= 1000).slice(0, COMMENT_FILES_MAX);
+  if (files.length) out.files = files;
+  // The author in the people list and the agent comment's kind (E8): only those the reader keeps.
+  if (isPerson(extra.person)) out.person = extra.person;
+  if (extra.kind && (COMMENT_KINDS as readonly string[]).includes(extra.kind)) out.kind = extra.kind;
+  // Verdict, owner's words, marks and the idempotency key (E8): only those the reader keeps.
+  if (isVerdict(extra.verdict)) out.verdict = extra.verdict;
+  const word = ownerWordOf(extra.ownerWord);
+  if (word) out.ownerWord = word;
+  const meta = commentMetaOf(extra.meta);
+  if (meta) out.meta = meta;
+  if (isIdem(extra.idem)) out.idem = extra.idem;
+  return out;
+}
+
+/* 
+                                                                                                                  
+                                                                                                             
+ */
+export function roleToWrite(role: string | undefined): string | undefined {
+  const text = role?.trim();
+  if (!text) return undefined;
+  let out = '';
+  for (const ch of text) {
+    if (out.length + ch.length > ROLE_MAX) break;
+    out += ch;
+  }
+  return out.trim() || undefined;
 }
 
 function flagOf(value: boolean): boolean {
@@ -342,9 +458,26 @@ export function createStore({ io, device, now, statOf }: StoreOptions): Store {
     actions: (JournalAction | MetaAction)[],
     changed: string[],
     ms = tick(t),
+    guard?: JournalGuard,
   ): Promise<void> | undefined {
     const at = new Date(ms).toISOString();
     const lines = actions.map((action): KnownLine => ({ v: SCHEMA_VERSION, at, dev: device, ...action }));
+    const apply = () => remember(lines, actions, changed);
+    const file = journalPath(device, t);
+    const text = lines.map(formatLine).join('');
+    if (guard)
+      // Keep guarded comments apart from optimistic groups so a rejected write has no in-memory copy.
+      return writes.then(() => io.append(file, text, guard)).then(apply);
+    apply();
+    const written = append(file, text);
+    owed = written.catch(async (error: unknown) => {
+      await serial(read).catch(() => undefined);
+      throw error;
+    });
+    if (behind) return read();
+  }
+
+  function remember(lines: KnownLine[], actions: (JournalAction | MetaAction)[], changed: string[]): void {
     for (const line of lines) index.apply(line);
     // A setting or a declaration of a tag without files changes the tag list, not files: subscribers get an
     // empty path list. Folder looks go to their own subscribers.
@@ -357,12 +490,6 @@ export function createStore({ io, device, now, statOf }: StoreOptions): Store {
     notifyLooks(
       actions.flatMap((action) => (action.op === 'meta.set' && action.kind === 'folder' ? [action.key] : [])),
     );
-    const written = append(journalPath(device, t), lines.map(formatLine).join(''));
-    owed = written.catch(async (error: unknown) => {
-      await serial(read).catch(() => undefined);
-      throw error;
-    });
-    if (behind) return read();
   }
 
   /** `always` notifies even without paths: the tag list or tag settings changed. */
@@ -397,22 +524,61 @@ export function createStore({ io, device, now, statOf }: StoreOptions): Store {
       tags.length > 0 ||
       rating > 0 ||
       comments.length > 0 ||
+      index.mark(path) !== null ||
       index.link(path) !== null ||
       index.passport(path) !== null ||
-      index.referenced(path)
+      index.referenced(path) ||
+      index.work(path).length > 0
     );
   }
 
   /**
-   * The look of folder `from` moves to `to` whole, all fields, so an old look of a long-deleted folder does
-   * not stick to the new path; `from` gets a removal. Exactly the same path, like Obsidian bookmarks:
-   * Obsidian sends its own `rename` for nested folders. No look on `from` means no lines: nested files and a
-   * repeat of the same rename write nothing. The cover and frame lines go only with a cover or frame: a build
-   * before covers reads the move without them.
+   * Where recorded renames took folder `path`: the first folder on the way that `exists` here, `null` when none
+   * is known or the way loops (`RecordIndex.folderMovedTo`, at most `MAX_FOLLOW` steps).
+   */
+  function followedFolder(path: string, exists: (path: string) => boolean): string | null {
+    const seen = new Set([path]);
+    let at = path;
+    for (let i = 0; i < MAX_FOLLOW; i++) {
+      const to = index.folderMovedTo(at);
+      if (to === null || seen.has(to) || !isFolderPath(to)) return null;
+      if (exists(to)) return to;
+      seen.add(to);
+      at = to;
+    }
+    return null;
+  }
+
+  /** Lines that move each pin of a folder missing here to where a recorded rename took it (`followPinMoves`). */
+  function pinMoves(exists: (path: string) => boolean): MetaAction[] {
+    const pins = index.pinnedFolders();
+    const taken = new Set(pins.map((pin) => pin.path));
+    const out: MetaAction[] = [];
+    for (const { path, rank } of pins) {
+      if (exists(path)) continue;
+      const to = followedFolder(path, exists);
+      if (to === null || taken.has(to)) continue;
+      taken.add(to);
+      out.push(
+        { op: 'meta.set', kind: 'folder', key: to, field: 'pin', value: rank },
+        { op: 'meta.set', kind: 'folder', key: path, field: 'pin', value: null },
+      );
+    }
+    return out;
+  }
+
+  /* 
+                                                                                                            
+                                                                                                      
+                                                                                                             
+                                                                                                                
+                                                                                                               
+                                             
    */
   function lookMoves(from: string, to: string): MetaAction[] {
-    const { color, icon, cover, frame } = index.folderLook(from);
-    if ((color === null && icon === null && cover === null && frame === null) || !isFolderPath(to)) return [];
+    const { color, icon, cover, frame, pin } = index.folderLook(from);
+    const none = color === null && icon === null && cover === null && frame === null && pin === null;
+    if (none || !isFolderPath(to)) return [];
     const out: MetaAction[] = [
       { op: 'meta.set', kind: 'folder', key: to, field: 'color', value: color },
       { op: 'meta.set', kind: 'folder', key: to, field: 'icon', value: icon },
@@ -421,10 +587,14 @@ export function createStore({ io, device, now, statOf }: StoreOptions): Store {
       out.push({ op: 'meta.set', kind: 'folder', key: to, field: 'cover', value: cover });
     if (frame !== null || index.folderLook(to).frame !== null)
       out.push({ op: 'meta.set', kind: 'folder', key: to, field: 'frame', value: frame });
+    //                                                                                                           
+    // with a look or without one; only a pinned folder brings its own.
+    if (pin !== null) out.push({ op: 'meta.set', kind: 'folder', key: to, field: 'pin', value: pin });
     if (color !== null) out.push({ op: 'meta.set', kind: 'folder', key: from, field: 'color', value: null });
     if (icon !== null) out.push({ op: 'meta.set', kind: 'folder', key: from, field: 'icon', value: null });
     if (cover !== null) out.push({ op: 'meta.set', kind: 'folder', key: from, field: 'cover', value: null });
     if (frame !== null) out.push({ op: 'meta.set', kind: 'folder', key: from, field: 'frame', value: null });
+    if (pin !== null) out.push({ op: 'meta.set', kind: 'folder', key: from, field: 'pin', value: null });
     return out;
   }
 
@@ -481,10 +651,12 @@ export function createStore({ io, device, now, statOf }: StoreOptions): Store {
     t: number,
     paths: readonly string[],
     actions: (path: string) => JournalAction[],
+    guard?: JournalGuard,
   ): Promise<void> {
     return serial(async () => {
+      if (guard) await guard();
       const { lines, changed } = pathLines(paths, actions);
-      if (lines.length) await commit(t, lines, changed);
+      if (lines.length) await commit(t, lines, changed, undefined, guard);
     });
   }
 
@@ -711,7 +883,7 @@ export function createStore({ io, device, now, statOf }: StoreOptions): Store {
     const old = index;
     const before = index.paths();
     const cut = new Date(now() + HORIZON).toISOString();
-    const journals = sift(await io.readAll(), cut);
+    const journals = sift(dropRestoredTwins(await io.readAll()), cut);
     index = new RecordIndex(journals.files);
     clock = journals.latest;
     deferred = journals.deferred;
@@ -910,6 +1082,19 @@ export function createStore({ io, device, now, statOf }: StoreOptions): Store {
       );
     },
 
+    mark: (path) => index.mark(path),
+
+    //                                                                                    
+    async setMark(paths, mark, guard) {
+      if (mark !== null && !isMark(mark)) throw new RangeError(`Unknown mark ${JSON.stringify(mark)}`);
+      return perPath(
+        now(),
+        paths,
+        (path) => (index.mark(path) === mark ? [] : [{ op: 'mark.set', path, mark }]),
+        guard,
+      );
+    },
+
     link: (path) => index.link(path),
 
     // A link is a path record like the rating: with the own file fingerprint (`withSeen`);
@@ -969,6 +1154,9 @@ export function createStore({ io, device, now, statOf }: StoreOptions): Store {
         .map((item) => item.path);
     },
 
+    // Whatever happened to the results: the path holds a record as long as a passport names it.
+    referenced: (path) => index.referenced(path),
+
     folderLook: (path) => index.folderLook(path),
 
     async setFolderColor(path, color) {
@@ -1013,6 +1201,52 @@ export function createStore({ io, device, now, statOf }: StoreOptions): Store {
 
     coverInUse: (name) => index.folderPaths().some((path) => index.folderLook(path).cover === name),
 
+    pinnedFolders: () => index.pinnedFolders(),
+
+    async setFolderPin(path, rank) {
+      const key = folderOf(path);
+      const value = pinOf(rank);
+      return setting(
+        { op: 'meta.set', kind: 'folder', key, field: 'pin', value },
+        () => index.folderLook(key).pin === value,
+        () => [],
+      );
+    },
+
+    // Rewritten ranks or a move as one write: one line per changed pin, all refused before writing.
+    async setFolderPins(list) {
+      const pins = new Map<string, string | null>();
+      for (const { path, rank } of list) {
+        const key = folderOf(path);
+        if (pins.has(key)) throw new RangeError(`Folder ${JSON.stringify(key)} is given twice`);
+        pins.set(key, pinOf(rank));
+      }
+      const t = now();
+      return serial(async () => {
+        const lines: MetaAction[] = [];
+        for (const [key, value] of pins)
+          if (index.folderLook(key).pin !== value)
+            lines.push({ op: 'meta.set', kind: 'folder', key, field: 'pin', value });
+        if (lines.length) await commit(t, lines, []);
+      });
+    },
+
+    folderMovedTo(path, exists) {
+      return followedFolder(path, exists);
+    },
+
+    // Pins of folders missing here that a recorded rename carried to a folder that is here move there, with
+    // their ranks: a rename by a build before pins (it moves the color and icon, or the records, not the pin)
+    // left the pin on the old path. One write, not a user's action; the same lines from two devices agree.
+    async followPinMoves(exists) {
+      if (!pinMoves(exists).length) return;
+      const t = now();
+      return serial(async () => {
+        const lines = pinMoves(exists);
+        if (lines.length) await commit(t, lines, []);
+      });
+    },
+
     onFolderLook(listener) {
       lookListeners.add(listener);
       return () => {
@@ -1028,37 +1262,268 @@ export function createStore({ io, device, now, statOf }: StoreOptions): Store {
       );
     },
 
-    async addComment(path, text) {
+    async addComment(path, text, by, extra, guard) {
       if (!text.trim()) throw new RangeError('Empty comment');
       const t = now();
       return serial(async () => {
+        const more = commentExtra(extra);
+        // A repeated create with the same key answers the comment it made (E8): nothing is written again.
+        if (more.idem) {
+          const made = index.get(path).comments.find((c) => c.idem === more.idem);
+          if (made) return made;
+        }
         const ms = tick(t);
+        const role = by ? roleToWrite(extra?.role) : undefined;
+        // Agent operation keys are safe in a comment link. The prefix is outside the device id namespace,
+        // so independent copies of an operation share an id and both old and new readers fold them as one.
+        const operationId = operationCommentId('op', more.idem);
+        const when = more.source?.originalAt ?? (isTime(extra?.when) ? extra.when : undefined);
         const comment: FileComment = {
-          id: `${device}-${ms.toString(36)}-${counter++}`,
+          id: operationId ?? `${device}-${ms.toString(36)}-${counter++}`,
           text,
-          at: new Date(ms).toISOString(),
+          at: when ?? new Date(ms).toISOString(),
           device,
+          ...(by ? { by } : {}),
+          ...more,
+          ...(role ? { role } : {}),
         };
-        await commit(t, withSeen(path, [{ op: 'comment.add', path, id: comment.id, text }]), [path], ms);
-        return comment;
+        const add = {
+          op: 'comment.add' as const,
+          path,
+          id: comment.id,
+          text,
+          ...(when ? { when } : {}),
+          ...(by ? { by } : {}),
+          ...more,
+          ...(role ? { role } : {}),
+        };
+        await commit(t, withSeen(path, [add]), [path], ms, guard);
+        return more.source ? index.get(path).comments.find((c) => c.id === comment.id)! : comment;
+      });
+    },
+
+    async restoreComment(path, comment) {
+      if (historicalComment(comment)) throw new RangeError('Historical comment is read-only');
+      if (!comment.text.trim()) throw new RangeError('Empty comment');
+      const t = now();
+      return serial(async () => {
+        const ms = tick(t);
+        const id = `${device}-${ms.toString(36)}-${counter++}`;
+        const role = comment.by ? roleToWrite(comment.role) : undefined;
+        const by = comment.by ? { by: comment.by, ...(role ? { role } : {}) } : {};
+        // Its thread, quote and files come back with it; an answer to a thread stays in that thread. A removed id
+        // stays removed, so it comes back under a new one that `restores` the old: answers to the first message of
+        // a thread stay in that thread (S3-8). An edited comment keeps its «edited» mark.
+        const more = commentExtra(comment);
+        const kept = {
+          ...(comment.replaces ? { replaces: comment.replaces } : {}),
+          restores: comment.id,
+        };
+        const lines: JournalAction[] = [
+          { op: 'comment.add', path, id, text: comment.text, ...by, when: comment.at, ...more, ...kept },
+        ];
+        const doneBy = comment.done && isPerson(comment.doneBy) ? { doneBy: comment.doneBy } : {};
+        if (comment.done) lines.push({ op: 'comment.done', path, id, done: true, ...doneBy });
+        await commit(t, withSeen(path, lines), [path], ms);
+        return {
+          id,
+          text: comment.text,
+          at: comment.at,
+          device,
+          ...(comment.done ? { done: true, ...doneBy } : {}),
+          ...by,
+          ...more,
+          ...kept,
+          first: comment.first ?? comment.id,
+          ...(comment.reactions ? { reactions: comment.reactions } : {}),
+          // As the index reads the line back: an edit's time is the line's.
+          ...(comment.replaces ? { edited: new Date(ms).toISOString() } : {}),
+        };
+      });
+    },
+
+    hasCommentEdit(path, oid) {
+      const edit = operationCommentId('edit', oid);
+      return edit !== undefined && index.hasCommentVersion(path, edit);
+    },
+
+    // The edited text under a new id in the place of the old one (C6); the date, author, thread, quote, files
+    // and done mark stay. The same service operation uses the same version id on every device.
+    async appendCommentFile(path, id, file, operationHash, guard) {
+      if (!/^[a-f0-9]{64}$/.test(operationHash) || !file || file.length > 1000 || /[\r\n]/.test(file))
+        throw new RangeError('Invalid image attachment');
+      const t = now();
+      return serial(async () => {
+        const next = `image-edit-${operationHash}`;
+        const comments = index.get(path).comments;
+        if (index.hasCommentVersion(path, next)) {
+          const made = comments.find((c) => c.id === next);
+          if (made) return made;
+          throw new RangeError('Comment attachment already superseded');
+        }
+        const old = comments.find((c) => c.id === id);
+        if (
+          !old ||
+          historicalComment(old) ||
+          old.files?.includes(file) ||
+          (old.files?.length ?? 0) >= COMMENT_FILES_MAX
+        )
+          throw new RangeError('Comment attachment target changed');
+        const ms = tick(t),
+          more = commentExtra(old);
+        const files = [...(old.files ?? []), file];
+        const by = old.by ? { by: old.by, ...(old.role ? { role: old.role } : {}) } : {};
+        const lines: JournalAction[] = [
+          {
+            op: 'comment.add',
+            path,
+            id: next,
+            text: old.text,
+            ...by,
+            when: old.at,
+            ...more,
+            files,
+            replaces: id,
+          },
+          { op: 'comment.remove', path, id },
+        ];
+        const doneBy = old.done && old.doneBy ? { doneBy: old.doneBy } : {};
+        if (old.done) lines.push({ op: 'comment.done', path, id: next, done: true, ...doneBy });
+        await commit(t, withSeen(path, lines), [path], ms, guard);
+        return index.get(path).comments.find((c) => c.id === next)!;
+      });
+    },
+
+    async editComment(path, id, text, oid, guard) {
+      if (!text.trim()) throw new RangeError('Empty comment');
+      const t = now();
+      return serial(async () => {
+        const comments = index.get(path).comments;
+        const edit = operationCommentId('edit', oid);
+        if (edit && index.hasCommentVersion(path, edit)) {
+          const made = comments.find((c) => c.id === edit);
+          if (made) return made;
+          throw new RangeError('Comment edit already superseded');
+        }
+        const old = comments.find((c) => c.id === id);
+        if (!old) throw new RangeError('No such comment');
+        if (historicalComment(old)) throw new RangeError('Historical comment is read-only');
+        if (old.text === text) return old;
+        const ms = tick(t);
+        const next = edit ?? `${device}-${ms.toString(36)}-${counter++}`;
+        // The agent's role stays with its comment edited (D-4 with C6, 30.10).
+        const by = old.by ? { by: old.by, ...(old.role ? { role: old.role } : {}) } : {};
+        const more = commentExtra(old);
+        const lines: JournalAction[] = [
+          { op: 'comment.add', path, id: next, text, ...by, when: old.at, ...more, replaces: id },
+          { op: 'comment.remove', path, id },
+        ];
+        const doneBy = old.done && old.doneBy ? { doneBy: old.doneBy } : {};
+        if (old.done) lines.push({ op: 'comment.done', path, id: next, done: true, ...doneBy });
+        await commit(t, withSeen(path, lines), [path], ms, guard);
+        return {
+          id: next,
+          text,
+          at: old.at,
+          device,
+          ...(old.done ? { done: true, ...doneBy } : {}),
+          ...by,
+          ...more,
+          replaces: id,
+          first: old.first ?? old.id,
+          ...(old.reactions ? { reactions: old.reactions } : {}),
+          edited: new Date(ms).toISOString(),
+        };
       });
     },
 
     async removeComment(path, id) {
+      return perPath(now(), [path], () => {
+        const comment = index.get(path).comments.find((c) => c.id === id);
+        if (comment && historicalComment(comment)) throw new RangeError('Historical comment is read-only');
+        return comment ? [{ op: 'comment.remove', path, id }] : [];
+      });
+    },
+
+    work: (path) => index.work(path),
+
+    // Agent work notes (work.ts) are path records like comments, with the same ids and the own fingerprint.
+    async addWork(path, raw) {
+      const reading = readWorkInput(raw);
+      if (!reading.ok) throw new RangeError(`Work note refused: ${reading.field} ${reading.reason}`);
+      const t = now();
+      return serial(async () => {
+        const ms = tick(t);
+        const id = `${device}-${ms.toString(36)}-${counter++}`;
+        const note: WorkNote = { id, ...reading.note, at: new Date(ms).toISOString(), device };
+        await commit(t, withSeen(path, [{ op: 'work.add', path, id, ...reading.note }]), [path], ms);
+        return note;
+      });
+    },
+
+    // The id comes from the request, so every device that takes it writes the same note once at most.
+    async addInboxWork(path, raw, id) {
+      const reading = readWorkInput(raw);
+      if (!reading.ok) throw new RangeError(`Work note refused: ${reading.field} ${reading.reason}`);
+      if (!isWorkId(id)) throw new RangeError(`Bad work note id ${JSON.stringify(id)}`);
+      const t = now();
+      return serial(async () => {
+        if (index.workRemoved(id)) return null;
+        const known = index.work(path).find((note) => note.id === id);
+        if (known) return known;
+        const ms = tick(t);
+        const note: WorkNote = { id, ...reading.note, at: new Date(ms).toISOString(), device };
+        await commit(t, withSeen(path, [{ op: 'work.add', path, id, ...reading.note }]), [path], ms);
+        return note;
+      });
+    },
+
+    async removeWork(path, id) {
       return perPath(now(), [path], () =>
-        index.get(path).comments.some((comment) => comment.id === id)
-          ? [{ op: 'comment.remove', path, id }]
+        index.work(path).some((note) => note.id === id) ? [{ op: 'work.remove', path, id }] : [],
+      );
+    },
+
+    // The same flag is not written again: two quick clicks before the panel redraws give one line. Who marked it
+    // done (E8) goes only with `done: true`; the same flag by someone else is a new line.
+    async setCommentDone(path, id, done, doneBy) {
+      if (doneBy !== undefined && !isPerson(doneBy)) throw new RangeError('Not a person id');
+      const by = done && doneBy ? { doneBy } : {};
+      return perPath(now(), [path], () =>
+        index
+          .get(path)
+          .comments.some(
+            (comment) =>
+              comment.id === id &&
+              ((comment.done ?? false) !== done ||
+                (done && doneBy !== undefined && comment.doneBy !== doneBy)),
+          )
+          ? [{ op: 'comment.done', path, id, done, ...by }]
           : [],
       );
     },
 
-    // The same flag is not written again: two quick clicks before the panel redraws give one line.
-    async setCommentDone(path, id, done) {
-      return perPath(now(), [path], () =>
-        index.get(path).comments.some((comment) => comment.id === id && (comment.done ?? false) !== done)
-          ? [{ op: 'comment.done', path, id, done }]
-          : [],
-      );
+    // A reaction by the comment's first-version id (E8), so an edit keeps it; the same state is not written again.
+    async setCommentReaction(path, id, emoji, on, person) {
+      if (!isEmoji(emoji)) throw new RangeError('Not a reaction');
+      if (person !== undefined && !isPerson(person)) throw new RangeError('Not a person id');
+      if (typeof on !== 'boolean') throw new TypeError(`Expected a boolean, not ${typeof on}`);
+      return perPath(now(), [path], () => {
+        const comment = index.get(path).comments.find((c) => c.id === id || c.first === id);
+        if (!comment) return [];
+        const has = (comment.reactions ?? []).some((r) => r.emoji === emoji && r.person === person);
+        if (has === on) return [];
+        return [
+          {
+            op: 'comment.react',
+            path,
+            id: comment.first ?? comment.id,
+            emoji,
+            on,
+            ...(person ? { person } : {}),
+          },
+        ];
+      });
     },
 
     onChange(listener) {

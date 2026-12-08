@@ -1,0 +1,22 @@
+/* Both desktop page panels overlap the unchanged content rail, eight pixels below its toolbar. */
+body:not(.is-phone) .buba-base-page > .buba-page-drawer {
+  position: absolute;
+  top: var(--buba-page-panel-top, 48px);
+  bottom: var(--buba-gap-pair);
+  inset-inline-end: var(--buba-gap-pair);
+  width: min(400px, calc(100% - 2 * var(--buba-gap-pair)));
+  /* Absolute children of a flex page still inherit the editor's flex-start alignment. In Chromium that makes
+     auto height fit its contents and the static position win over top/bottom. Explicit stretch keeps both edges. */
+  align-self: stretch;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+  overflow: auto;
+  margin: 0;
+  z-index: 20;
+  box-sizing: border-box;
+  background: var(--buba-plate);
+  border: var(--buba-hairline-width) solid var(--buba-hairline);
+  border-radius: var(--buba-radius-plate);
+  box-shadow: var(--shadow-l);
+}

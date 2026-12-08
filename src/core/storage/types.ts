@@ -3,6 +3,9 @@
 // from the vault root.
 import type { ColorValue } from '../color/value.ts';
 import type { Passport } from './passport.ts';
+import type { WorkNote } from './work.ts';
+import type { LinearCommentSource } from './comment-source.ts';
+export type { LinearCommentSource, LinearCommentPerson } from './comment-source.ts';
 
 /** Schema version, in every journal line (`v`); a line with an unknown version is never deleted. */
 export const SCHEMA_VERSION = 1;
@@ -88,6 +91,15 @@ export function inDataDir(path: string): boolean {
 /** 0 means no rating. */
 export type Rating = 0 | 1 | 2 | 3 | 4 | 5;
 
+/* 
+                                                                                                                  
+                                                  
+ */
+export const MARKS = ['red', 'orange', 'yellow', 'green', 'blue', 'purple', 'grey'] as const;
+export type Mark = (typeof MARKS)[number];
+export const isMark = (value: unknown): value is Mark =>
+  typeof value === 'string' && (MARKS as readonly string[]).includes(value);
+
 export interface FileComment {
   id: string;
   text: string;
@@ -95,12 +107,159 @@ export interface FileComment {
   at: string;
   /** Id of the device where the comment was added. */
   device: string;
+  /** Historical provenance only. Never confers local owner/role identity or editing rights. */
+  source?: LinearCommentSource;
+  /** Derived from unresolved/cyclic edit or restore ancestry; never grants local editing/deletion rights. */
+  provenanceUnknown?: true;
   /**
    * Marked done (`CommentDone`). An open comment has no field, so its record is the same as before done flags
    * existed, and storage fakes, agent commands and the `buba:info` output do not change.
    */
   done?: true;
+  /* 
+                                                                                                               
+                                                               
+   */
+  by?: CommentAuthor;
+  /* 
+                                                                                                           
+                                                                                                                   
+   */
+  thread?: string;
+  /** A comment on a piece of the text: the piece as it was quoted (C6); older versions skip it. */
+  quote?: string;
+  /** Vault paths of the files attached to the comment (C6); older versions skip them. */
+  files?: string[];
+  /**
+   * The comment this one is the edited text of (C6): an edit writes the new text as a comment of its own, with the
+   * date of the first and `replaces`, and removes the first — older versions read it as the comment with the new
+   * text; this version puts it in the place of the first, answers to the first included.
+   */
+  replaces?: string;
+  /** When the text was edited (the time of the edit's line); the date shown stays `at`. */
+  edited?: string;
+  /* 
+                                                                                                                  
+                                                                                                                  
+                                                                                                             
+               
+   */
+  restores?: string;
+  /* 
+                                                                                                                 
+                                                                                 
+   */
+  role?: string;
+  /* 
+                                                                                                                  
+                                                                                           
+   */
+  person?: string;
+  /** What an agent's comment is (spine §4.7): a checkpoint, a verdict… Older versions read the line without it. */
+  kind?: CommentKind;
+  /* 
+                                                                                                       
+                                                                                                              
+                
+   */
+  verdict?: CommentVerdict;
+  /** The owner's words the comment carries (E8): the quote, when and where he said it. */
+  ownerWord?: OwnerWord;
+  /** Marks of the comment (E8): `secretLike` — the text looked like a key and «Me» let it in on purpose. */
+  meta?: CommentMeta;
+  /**
+   * The key that made the comment (E8): a repeated create with the same key on the same file answers the comment
+   * already there, after a restart too. Older versions read the line without it.
+   */
+  idem?: string;
+  /** Who marked the thread done (`comment.done` `doneBy`); only while it is done. */
+  doneBy?: string;
+  /**
+   * The id of the comment's first version, when this one is an edit (`replaces` chain): the comment's lasting
+   * number — reactions and agent commands go by it (spine §4.7).
+   */
+  first?: string;
+  /** Reactions, in the order they were set (`comment.react`): an emoji and who set it (`person`, absent — «me»). */
+  reactions?: CommentReaction[];
 }
+
+/** A reaction on a comment: the emoji and who set it (a person's id; absent — the device's owner). */
+export interface CommentReaction {
+  emoji: string;
+  person?: string;
+}
+
+/*                                                                                              */
+export const COMMENT_VERDICTS = ['rejected'] as const;
+export type CommentVerdict = (typeof COMMENT_VERDICTS)[number];
+
+/** The owner's words of a comment (E8): the quote, the moment with its zone and a link to where they were said. */
+export interface OwnerWord {
+  quote: string;
+  at: string;
+  source: string;
+}
+
+/** Marks of a comment (E8). */
+export interface CommentMeta {
+  secretLike?: true;
+}
+
+/** The longest owner's quote a comment keeps (the tracker's `save_comment` schema). */
+export const OWNER_QUOTE_MAX = 2000;
+/** The longest link to where the owner said it. */
+export const OWNER_SOURCE_MAX = 2048;
+/** The longest idempotency key of a comment. */
+export const IDEM_MAX = 200;
+
+/** Kinds of agents' comments in the tracker (spine §3a p. 13, §4.7). */
+export const COMMENT_KINDS = [
+  'checkpoint',
+  'verdict',
+  'mergeProtocol',
+  'testResult',
+  'ownerWords',
+  'ownerQuestion',
+  'handoff',
+  'note',
+] as const;
+export type CommentKind = (typeof COMMENT_KINDS)[number];
+
+/** The longest emoji of a reaction, in UTF-16 units: a flag or a family is several code points. */
+export const REACTION_MAX = 32;
+/** The longest person id a comment line keeps. */
+export const PERSON_MAX = 200;
+
+/** The thread, quote and attachments of a new comment (C6). */
+export interface CommentExtra {
+  /** Trusted local import metadata; public command/agent operations do not accept this field. */
+  source?: LinearCommentSource;
+  /** The time of a service operation, shared by devices that received it. */
+  when?: string;
+  thread?: string;
+  quote?: string;
+  files?: string[];
+  /** The agent's role (D-4); kept only with `by`. */
+  role?: string;
+  /** The author in the people list (E8). */
+  person?: string;
+  /** What an agent's comment is (spine §4.7). */
+  kind?: CommentKind;
+  /** A rejection in the owner's words (E8). */
+  verdict?: CommentVerdict;
+  /** The owner's words (E8). */
+  ownerWord?: OwnerWord;
+  /** Marks of the comment (E8). */
+  meta?: CommentMeta;
+  /** The idempotency key of the create (E8). */
+  idem?: string;
+}
+
+/** The longest agent role a comment keeps. */
+export const ROLE_MAX = 64;
+
+/** Who other than the person wrote a comment. */
+export type CommentAuthor = 'agent';
 
 export interface FileRecord {
   tags: string[];
@@ -142,7 +301,14 @@ export interface BubaStorage {
   addTags(paths: string[], tags: string[]): Promise<void>;
   removeTags(paths: string[], tags: string[]): Promise<void>;
   setRating(paths: string[], rating: Rating): Promise<void>;
-  addComment(path: string, text: string): Promise<FileComment>;
+  /** `by` — an agent wrote it; a person's comment has none. `extra` — its thread, quote, attachments and the agent's role. */
+  addComment(
+    path: string,
+    text: string,
+    by?: CommentAuthor,
+    extra?: CommentExtra,
+    guard?: JournalGuard,
+  ): Promise<FileComment>;
   removeComment(path: string, id: string): Promise<void>;
   allTags(): TagCount[];
   filesWithTag(tag: string): string[];
@@ -246,6 +412,17 @@ export interface FileLinks {
   setLink(path: string, url: string | null): Promise<void>;
 }
 
+/* 
+                                                                                                                   
+                                                                            
+ */
+export interface FileMarks {
+  /** `null` if the file has no mark. */
+  mark(path: string): Mark | null;
+  /** `null` takes the mark off; a path that has it already gets no line. */
+  setMark(paths: string[], mark: Mark | null, guard?: JournalGuard): Promise<void>;
+}
+
 /**
  * Folder look: icon color and Lucide icon (`isIconId`) of the Buba tree and the folder tile, and the cover of
  * the folder tile in the grid (`isCoverName`, a file in `COVERS_DIR`); `null` if never set or removed.
@@ -256,6 +433,14 @@ export interface FolderLook {
   cover: string | null;
   /** How the cover sits in the tile (`isCoverFrame`), `null` for centered and filling it. */
   frame: string | null;
+  /*                                                                                                        */
+  pin: string | null;
+}
+
+/** A pinned folder and its rank (`isRank`); the row goes by rank, equal ranks by path. */
+export interface PinnedFolder {
+  path: string;
+  rank: string;
 }
 
 /**
@@ -288,6 +473,30 @@ export interface FolderLooks {
   setFolderFrame(path: string, frame: string | null): Promise<void>;
   /** Whether any folder's look names cover file `name`: an unused one can go to the trash. */
   coverInUse(name: string): boolean;
+  /*                                                                                             */
+  pinnedFolders(): PinnedFolder[];
+  /**
+   * Pins folder `path` at `rank` (`isRank`) or moves it there; `null` unpins. An invalid path or rank is refused
+   * with `RangeError` before writing; the same value is not written again.
+   */
+  setFolderPin(path: string, rank: string | null): Promise<void>;
+  /**
+   * Several pins in one write (ranks rewritten, a move): each as `setFolderPin`; one invalid entry or a path
+   * given twice refuses them all before writing; unchanged ones are not written.
+   */
+  setFolderPins(list: readonly { path: string; rank: string | null }[]): Promise<void>;
+  /* 
+                                                                                                                
+                                                                                                                  
+                                                                                                           
+   */
+  folderMovedTo(path: string, exists: (path: string) => boolean): string | null;
+  /* 
+                                                                                                                  
+                                                                                                            
+                                                                                                 
+   */
+  followPinMoves(exists: (path: string) => boolean): Promise<void>;
   /** The listener receives paths of folders whose look changed; returns an unsubscribe function. */
   onFolderLook(listener: (paths: string[]) => void): () => void;
 }
@@ -309,8 +518,20 @@ export interface StorageEvents {
  * storage fakes alone.
  */
 export interface CommentDone {
-  /** No line is written if the file has no comment `id` or the flag is already the same. */
-  setCommentDone(path: string, id: string, done: boolean): Promise<void>;
+  /**
+   * No line is written if the file has no comment `id` or the flag is already the same. `doneBy` — who marked it
+   * done, a person's id (E8); written only with `done: true`.
+   */
+  setCommentDone(path: string, id: string, done: boolean, doneBy?: string): Promise<void>;
+}
+
+/**
+ * Reactions on a comment (engine.md E8, `comment.react`): by the comment's first-version id, so an edit keeps them;
+ * the last line for one emoji and one person wins. Separate from `BubaStorage`, like `CommentDone`.
+ */
+export interface CommentReact {
+  /** No line is written if the file has no comment `id` or the reaction is already so. */
+  setCommentReaction(path: string, id: string, emoji: string, on: boolean, person?: string): Promise<void>;
 }
 
 /**
@@ -328,14 +549,77 @@ export interface FilePassports {
   setPassport(path: string, passport: unknown): Promise<void>;
   /** Results whose passport names `path` as a reference, existing files only, newest `createdAt` first. */
   usedIn(path: string): string[];
+  /**
+   * Whether some passport names `path` as a reference, the result's own file there or not: the record of a
+   * referenced path is one storage carries along on vault events (`hasRecords`), while `usedIn` answers for
+   * the panel and leaves out results whose file is gone.
+   */
+  referenced(path: string): boolean;
+}
+
+/**
+ * «Undo» of a deleted comment (review RG-1): a removed comment never comes back by its id (tombstone), so
+ * its copy is written under a new id with the same text, date, author and "done" mark. Separate from
+ * `BubaStorage`, like `CommentDone`: the storage fakes stay as they are.
+ */
+export interface CommentRestore {
+  restoreComment(path: string, comment: FileComment): Promise<FileComment>;
+}
+
+/**
+ * Editing a comment's text in place (C6): the new text under a new id that `replaces` the old one, the old one
+ * removed, its done mark carried over — every line one that older versions already read. Separate from
+ * `BubaStorage`, like `CommentDone`.
+ */
+export interface CommentEdit {
+  /** Append one native attachment as a normal edited version; preserves the creation idempotency key. */
+  appendCommentFile(
+    path: string,
+    id: string,
+    file: string,
+    operationHash: string,
+    guard?: JournalGuard,
+  ): Promise<FileComment>;
+  editComment(
+    path: string,
+    id: string,
+    text: string,
+    oid?: string,
+    guard?: JournalGuard,
+  ): Promise<FileComment>;
+  /** Whether this operation left a version, even if it has since been edited or removed. */
+  hasCommentEdit?(path: string, oid: string): boolean;
+}
+
+/**
+ * A file's agent work log (work.ts): notes oldest first, carried with the file like comments. Separate from
+ * `BubaStorage`, like `FilePassports`.
+ */
+export interface FileWork {
+  work(path: string): WorkNote[];
+  /** Checked before writing (`RangeError`, see `readWorkInput`). */
+  addWork(path: string, note: unknown): Promise<WorkNote>;
+  /**
+   * A note from an inbox request with its id (`inboxWorkId`): a note with that id already in the log is not
+   * written again and the existing one is returned; one deleted before is not written again either, and the
+   * answer is `null`.
+   */
+  addInboxWork(path: string, note: unknown, id: string): Promise<WorkNote | null>;
+  /** No line is written if the file has no note `id`. */
+  removeWork(path: string, id: string): Promise<void>;
 }
 
 export type StorageEngine = TagStorage &
   TagQueries &
   FileLinks &
+  FileMarks &
   FolderLooks &
   CommentDone &
+  CommentReact &
+  CommentRestore &
+  CommentEdit &
   FilePassports &
+  FileWork &
   StorageEvents;
 
 /**
@@ -343,29 +627,71 @@ export type StorageEngine = TagStorage &
  * lines of an unknown schema are never lost on any device.
  */
 export interface JournalIO {
-  /** Appends to the end of the journal; creates it if missing. */
-  append(file: string, text: string): Promise<void>;
+  /** Appends to the end of the journal; creates it if missing. A rejecting guard stops the append. */
+  append(file: string, text: string, guard?: JournalGuard): Promise<void>;
   readAll(): Promise<{ file: string; text: string }[]>;
 }
+
+/** Rejects before the append if the target can no longer be written. */
+export type JournalGuard = () => void | Promise<void>;
 
 /** A journal action about a file. The tag is after `normalizeTag`, in its original spelling. */
 export type JournalAction =
   | { op: 'tag.add'; path: string; tag: string }
   | { op: 'tag.remove'; path: string; tag: string }
   | { op: 'rating.set'; path: string; rating: Rating }
-  | { op: 'comment.add'; path: string; id: string; text: string }
+  /*                                                                                                           */
+  | { op: 'mark.set'; path: string; mark: Mark | null }
+  /**
+   * `by` — written by an agent; older versions read the line without it, as a person's comment. `when` — the
+   * comment's own date when it is not the line time: a deleted comment brought back by «Undo» keeps its date
+   * (`CommentRestore`); older versions skip the field and date it by the line.
+   */
+  /**
+   * `thread`, `quote`, `files`, `replaces` (C6): the thread it answers, the quoted piece of text, attachments, the
+   * comment it is the edit of; older versions skip them and read a comment as before.
+   */
+  | {
+      op: 'comment.add';
+      path: string;
+      id: string;
+      text: string;
+      source?: LinearCommentSource;
+      by?: CommentAuthor;
+      role?: string;
+      when?: string;
+      thread?: string;
+      quote?: string;
+      files?: string[];
+      replaces?: string;
+      restores?: string;
+      person?: string;
+      kind?: CommentKind;
+      verdict?: CommentVerdict;
+      ownerWord?: OwnerWord;
+      meta?: CommentMeta;
+      idem?: string;
+    }
   | { op: 'comment.remove'; path: string; id: string }
   /**
    * Comment done flag: lives by `id`, like the `comment.remove` tombstone, so it survives a file move; `path`
    * is the file where it was set. Older versions that do not know the line skip it and never erase it.
    */
-  | { op: 'comment.done'; path: string; id: string; done: boolean }
+  | { op: 'comment.done'; path: string; id: string; done: boolean; doneBy?: string }
+  /**
+   * A reaction set (`on: true`) or taken off: `id` is the comment's first-version id, `person` who (absent — the
+   * device's owner). Older versions skip the line as unknown and never erase it (E8).
+   */
+  | { op: 'comment.react'; path: string; id: string; emoji: string; on: boolean; person?: string }
   | { op: 'file.move'; path: string; to: string }
   | { op: 'file.seen'; path: string; size: number; mtime: number }
   /** A file's link: `isLinkUrl`, or `null` when removed. */
   | { op: 'link.set'; path: string; url: string | null }
   /** A file's generation passport (`readPassportLine`), or `null` when removed. */
-  | { op: 'gen.set'; path: string; gen: Passport | null };
+  | { op: 'gen.set'; path: string; gen: Passport | null }
+  /** An agent work note (work.ts): kept by `id` like a comment; older versions skip both lines. */
+  | { op: 'work.add'; path: string; id: string; text: string; by?: string }
+  | { op: 'work.remove'; path: string; id: string };
 
 /**
  * A group, tag, color dialog or folder look setting: the last line in the common line order wins. The group
@@ -381,7 +707,8 @@ export type MetaAction =
   | { op: 'meta.set'; kind: 'folder'; key: string; field: 'color'; value: ColorValue | null }
   | { op: 'meta.set'; kind: 'folder'; key: string; field: 'icon'; value: string | null }
   | { op: 'meta.set'; kind: 'folder'; key: string; field: 'cover'; value: string | null }
-  | { op: 'meta.set'; kind: 'folder'; key: string; field: 'frame'; value: string | null };
+  | { op: 'meta.set'; kind: 'folder'; key: string; field: 'frame'; value: string | null }
+  | { op: 'meta.set'; kind: 'folder'; key: string; field: 'pin'; value: string | null };
 
 /** Line head: `v` schema version, `at` ISO 8601 UTC, `dev` device id. */
 interface LineHead {

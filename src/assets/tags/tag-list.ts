@@ -2,8 +2,8 @@
 // (src/core/tags/tag-list.ts), like Obsidian's Tags view with nested tags and Eagle's "All Tags". Grouped
 // tags sit under a group row with an arrow; a group shows a Lucide `tags` icon in its color (`tag` while
 // expanded, as "All tags"), the number of files with any of its tags, and the `split` exclusive icon; a tag
-// shows a color circle (grey without color) and its file count; icon and circle sit in their own cell before
-// the name. A group icon whose
+// shows a shared option chip (neutral without color) and its file count; an empty icon cell keeps the
+// name rail aligned with groups. A group icon whose
 // color is hard to see on the theme background gets an outline, like a folder icon. The tag or group row
 // whose list is shown in the main grid is marked `is-active`, like the open folder in the tree. Counts
 // include only files that exist in the vault: as many tiles as a click shows through the "tag" or "group"
@@ -14,8 +14,10 @@
 // change tags, and counts are not recomputed. Typing in the search redraws the list after a pause, like
 // Obsidian's tags pane; a long list is drawn in portions: the first at once, the rest one per frame. Rows use
 // Obsidian's tree classes, names are rendered as text only, colors only after `colorCss`. A tag lives until
-// deleted: a declared tag without files shows with count 0; tags are created from the "New tag" row at the
-// bottom of the list and the "New tag…" item of the "All tags" menu (the tree item's `menu`). On a computer a
+// deleted: a declared tag without files shows with count 0; tags are created from the "+" of the «Tags» header
+// and of the «All tags» row under the pointer (prefilled with the search text), the "+" of a group row ("New tag
+// in group"), the "New tag…" item of the "All tags" menu (the tree item's `menu`) and, while the list is empty,
+//                                                                   
 // tag row can be dragged onto a group row, which moves the tag into that group, or onto "All tags", which
 // takes it out of its group: the same move as "Move to group…" and "Remove from group" in its menu, with
 // the same confirmations. The group row under the drag is highlighted as a folder row under a tile.
@@ -53,14 +55,17 @@ import { endTreeRowDrag, startTreeRowDrag, treeRowDrag } from '../../platform/tr
 import { pathsVersionOf } from '../../platform/files/file-index.ts';
 import { onMiddleClick } from '../../platform/middle-click.ts';
 import { vaultFileIndex } from '../../platform/files/vault-index.ts';
-import type { BubaAssets } from '../api.ts';
-import { contrastClasses, tagDot } from '../color/dot.ts';
+import { TAGS_SECTION, type BubaAssets } from '../api.ts';
+import { contrastClasses } from '../../platform/color/dot.ts';
+import { renderOptionChip } from '../../platform/ui/chip.ts';
 import { dragExpander, type DragExpander } from '../../platform/drag-expand.ts';
-import { collapseMotion, expandMotion } from '../../platform/fold-motion.ts';
+import { collapseMotion, expandMotion } from '../../platform/ui/fold-motion.ts';
 import { RowMenus } from '../../platform/row-menus.ts';
+import { setRowAdd } from '../../platform/row-add.ts';
 import { scrollRowIntoField } from '../../platform/scroll-row.ts';
 import { tagFiles } from './picker.ts';
 import { setListedTags } from './listed.ts';
+import { setTagSearchText } from './search-text.ts';
 import { foldPress, type RowParts } from '../../platform/tree-press.ts';
 import { isTypingTarget } from '../../core/tags/keys.ts';
 import {
@@ -83,6 +88,7 @@ import {
   type Exists,
 } from './tag-menu.ts';
 import './tag-list.css';
+import { drawFoldTriangle } from '../../platform/ui/fold-mark.ts';
 
 /** Expanded groups are device state, not vault data, so they live in local storage, like the device id. */
 const OPEN_KEY = 'buba-tag-groups-open';
@@ -245,8 +251,8 @@ export function registerTagList(
     }),
   );
 
-  // A created tag is shown as the tree shows a new folder: "All tags" expands, the grid opens the tag, so its
-  // row is selected, and the list expands its group and scrolls to it (word of the owner 28.10 08:31).
+  //                                                                                                          
+  //                                                                                                   
   let revealing: string | null = null;
   const revealListeners = new Set<(tag: string) => void>();
   plugin.registerEvent(
@@ -287,16 +293,20 @@ export function registerTagList(
       };
     },
   };
+  setTagSearchText(assets, () => list.query());
   plugin.register(
     assets.registerTreeItem({
       id: ALL_TAGS,
       title: t('allTags'),
+      section: TAGS_SECTION,
       icon: CLOSED_ICON,
       openIcon: OPEN_ICON,
       count: () => tree().tags.length,
       onChange,
       render: (containerEl) => renderTagList(containerEl, context),
       menu: (menu) => addNewTagItem(menu, context),
+      // The "+" under the pointer: the name prefilled with the search text, as the «No tags» row.
+      add: { icon: 'plus', title: t('newTag'), run: () => newTagFromSearch(context) },
       drop: {
         accepts: (dt) => tagInto(dt, null) !== undefined,
         drop: (dt) => dropTag(dt, null, context),
@@ -400,7 +410,7 @@ function renderTagList(containerEl: HTMLElement, context: ListContext): () => vo
   const { win } = containerEl;
   const search = new SearchComponent(containerEl).setPlaceholder(t('findTag')).setValue(list.query());
   const listEl = containerEl.createDiv({ cls: 'buba-tag-tree' });
-  const menus = new RowMenus();
+  const menus = new RowMenus(containerEl.closest<HTMLElement>('.buba-tree'));
   const expander = dragExpander();
   listEl.addEventListener('dragend', () => expander.clear());
   let open = loadOpen(app);
@@ -424,8 +434,8 @@ function renderTagList(containerEl: HTMLElement, context: ListContext): () => vo
   const first = context.takeReveal();
   if (first !== null) reveal(first);
   // What is drawn: the signature of all rows without counts, the rows of the last render, each drawn row's
-  // count cell with its count, and the container for the next row of a group; `tail` means "New tag" is not
-  // drawn yet.
+  // count cell with its count, and the container for the next row of a group; `tail` means the end of the list
+  // («No tags» when there are no rows) is not drawn yet.
   let shown = '';
   let rows: TagTreeRow[] = [];
   let flairs: { el: HTMLElement; count: number }[] = [];
@@ -441,9 +451,9 @@ function renderTagList(containerEl: HTMLElement, context: ListContext): () => vo
     { children: HTMLElement; arrow: HTMLElement | null; icon: HTMLElement }
   >();
   let activeEl: HTMLElement | null = null;
-  // The `.tree-item`s of the shown tag and its group: `mod-active-path`, as the tree marks the path to the open
-  // folder (src/assets/tree/view.ts), so the Buba theme draws the group's line down to the tag in the group's
-  // color (word of the owner 27.10 21:50).
+  //                                                                                                            
+  //                                                                                                          
+  //                                       
   let pathEls: HTMLElement[] = [];
   const markActive = (): void => {
     const shown = context.shownSource();
@@ -545,7 +555,7 @@ function renderTagList(containerEl: HTMLElement, context: ListContext): () => vo
     if (flairs.length < rows.length) resume();
     else if (tail) {
       tail = false;
-      drawNewTag(listEl, context);
+      if (!rows.length) drawNoTags(listEl, context);
     }
   };
   /**
@@ -556,7 +566,7 @@ function renderTagList(containerEl: HTMLElement, context: ListContext): () => vo
   const draw = (keep: number): void => {
     const storage = context.storage();
     const next = storage ? tagTreeRows(context.counts(), list.query(), open, storage) : [];
-    // Without storage the list is empty and has no "New tag" row: the signature differs from an empty list
+    // Without storage the list is empty and has no «No tags» row: the signature differs from an empty list
     // with storage.
     const signature = storage ? JSON.stringify(next.map(withoutCount)) : '';
     rows = next;
@@ -587,7 +597,7 @@ function renderTagList(containerEl: HTMLElement, context: ListContext): () => vo
   const childrenOf = (group: string): HTMLElement | null => groupChildren.get(group)?.children ?? null;
   /**
    * Expand or collapse; `motion` (a click, not a drag): the tags grow after the redraw or shrink first, as
-   * folders in the tree (src/platform/fold-motion.ts).
+   * folders in the tree (src/platform/ui/fold-motion.ts).
    */
   const toggle = (group: string, motion = false): void => {
     if (shrinking.has(group)) return;
@@ -692,8 +702,8 @@ function listenDelete(win: Window, listEl: HTMLElement): () => void {
 /**
  * Start of a row: the icon cell and the name as text. A group's cell holds a Lucide `tags` icon in its color
  * (`tag` while expanded; `--buba-color` only after `colorCss`; grey from the styles without color), a tag's a
- * color circle, a colorless tag's a grey circle. A group color hard to see on the theme background gets the
- * same `mod-low-contrast-<theme>` classes as the dot (src/assets/color/dot.ts): a white icon in the light
+ * shared option chip, neutral without color. The leaf keeps its hidden icon slot for row hit classification. A group color hard to see on the theme background gets the
+ * same `mod-low-contrast-<theme>` classes as the dot (src/platform/color/dot.ts): a white icon in the light
  * theme gets an outline (tag-list.css). Returns the cell and the name.
  */
 function inner(
@@ -708,13 +718,20 @@ function inner(
   item.addClass(...contrastClasses(row.color));
   item.setCssProps({ '--buba-color': css ?? 'initial' });
   const cell = self.createDiv({ cls: 'buba-tag-cell', attr: { 'aria-hidden': 'true' } });
-  if (row.kind === 'tag') tagDot(cell, row.color);
-  else {
+  if (row.kind !== 'tag') {
     cell.addClass('mod-group', ...contrastClasses(row.color));
     setIcon(cell, row.kind === 'group' && row.collapsible && row.expanded ? OPEN_ICON : CLOSED_ICON);
     if (css !== null) cell.setCssProps({ '--buba-color': css });
   }
-  const name = self.createDiv({ cls: 'tree-item-inner', text: row.title });
+  const name = self.createDiv({ cls: 'tree-item-inner' });
+  if (row.kind === 'tag')
+    renderOptionChip(name, {
+      cls: 'buba-tag-tree-chip',
+      label: row.title,
+      color: css,
+      colorValue: row.color,
+    });
+  else name.setText(row.title);
   return { cell, name };
 }
 
@@ -750,7 +767,7 @@ function drawGroup(
     !!evt.target && foldPress(parts, evt.target as Element, evt.clientX);
   if (arrow) {
     self.addClass('mod-collapsible');
-    setIcon(arrow, 'right-triangle');
+    drawFoldTriangle(arrow);
     arrow.toggleClass('is-collapsed', !row.expanded);
     self.addEventListener('dblclick', (evt) => {
       if (!onFold(evt)) toggle(row.key, true);
@@ -761,14 +778,24 @@ function drawGroup(
   parts.icon = icon;
   parts.name = name;
   if (row.exclusive) {
+    const label = t('exclusiveMark');
     const mark = self.createSpan({
       cls: 'buba-tag-group-mark',
-      attr: { 'aria-label': t('exclusiveMark') },
+      attr: { role: 'img', 'aria-label': label, title: label },
     });
     // Prefixed: bare `split` in Obsidian 1.14.4 is the old name of `git-branch-plus` (alias map in app.js).
     setIcon(mark, 'lucide-split');
   }
   const flair = drawCount(self, row.count);
+  // The "+" under the pointer on a computer: a new tag in this group (src/platform/row-add.ts).
+  if (!Platform.isMobile)
+    setRowAdd(self, {
+      title: t('newTagHere'),
+      run: () => {
+        const storage = context.storage();
+        if (storage) openNewTag(context.app, storage, row.title);
+      },
+    });
   self.addEventListener('click', (evt) => {
     if (onFold(evt)) {
       if (arrow) toggle(row.key, true);
@@ -822,7 +849,7 @@ function drawGroup(
 }
 
 /**
- * Tag row: a cell with the color circle, the name (short inside a group), the count; a click opens the tag
+ * Tag row: an empty icon cell, the name chip (short inside a group), the count; a click opens the tag
  * grid, a click with Ctrl or Shift picks it (`pick`), and the menu and a drag of a picked row act on all
  * picked tags. Returns the count cell and the row itself.
  */
@@ -905,20 +932,23 @@ function drawCount(self: HTMLElement, count: number): HTMLElement {
     .createSpan({ cls: 'tree-item-flair', text: String(count) });
 }
 
-/**
- * "+ New tag" row at the bottom of the list, like Obsidian's "New note": a plus in the icon cell and the name
- * in muted text. A click (a tap on phones) opens the name dialog prefilled with the search text: a tag that
- * was not found gets created under that name.
+/* 
+                                                                                                                 
+                                                                                                                
+                                                                                                               
  */
-function drawNewTag(listEl: HTMLElement, context: ListContext): void {
+function drawNoTags(listEl: HTMLElement, context: ListContext): void {
   const self = listEl
     .createDiv({ cls: 'tree-item buba-tag-new' })
     .createDiv({ cls: 'tree-item-self is-clickable', attr: { role: 'button' } });
   const cell = self.createDiv({ cls: 'buba-tag-cell mod-new', attr: { 'aria-hidden': 'true' } });
   setIcon(cell, 'plus');
-  self.createDiv({ cls: 'tree-item-inner', text: t('newTag') });
-  self.addEventListener('click', () => {
-    const storage = context.storage();
-    if (storage) openNewTag(context.app, storage, null, context.list.query().trim());
-  });
+  self.createDiv({ cls: 'tree-item-inner', text: t('noTags') });
+  self.addEventListener('click', () => newTagFromSearch(context));
+}
+
+/** The new tag dialog, the name prefilled with the «All tags» search text. */
+function newTagFromSearch(context: ListContext): void {
+  const storage = context.storage();
+  if (storage) openNewTag(context.app, storage, null, context.list.query().trim());
 }

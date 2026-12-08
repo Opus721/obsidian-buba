@@ -1,0 +1,226 @@
+/* The section "Bases and pages" in the Buba tree (section.ts): rows are the tree's own (`tree-item`, folders'
+   geometry from tree.css); our parts are the row buttons, the drop marks and the empty hint. The buttons show
+   on hover on a computer and always on a touch screen, where there is no hover. */
+
+.buba-section-actions {
+  opacity: 0;
+}
+
+.buba-section-row:hover .buba-section-actions,
+.buba-section-row.has-active-menu .buba-section-actions,
+.buba-section-row:focus-within .buba-section-actions,
+.is-mobile .buba-section-actions {
+  opacity: 1;
+}
+
+/*                                                                                                             
+                                                                                                              
+                                                                                                                
+                                                                                                                
+                                                                                                             
+           */
+.buba-tree .tree-item-self > .buba-section-actions {
+  align-self: flex-start;
+  height: var(--buba-tree-line);
+}
+.buba-tree .buba-section-actions > .clickable-icon {
+  height: 100%;
+  padding-block: 0;
+}
+.is-phone .buba-tree .tree-item-self > .buba-section-actions {
+  align-self: stretch;
+  height: auto;
+  gap: 0;
+  margin-block: calc(-1 * var(--buba-tree-row-pad));
+  margin-inline-end: calc(-1 * var(--size-4-2));
+}
+.is-phone .buba-tree .buba-section-actions > .clickable-icon {
+  box-sizing: border-box;
+  justify-content: center;
+  width: var(--buba-touch);
+  padding-inline: 0;
+}
+.is-phone .buba-tree .buba-section-actions > .clickable-icon:last-child {
+  justify-content: flex-end;
+  padding-inline-end: var(--size-4-2);
+}
+.is-phone .buba-tree .buba-section-actions > .clickable-icon:last-child > svg {
+  translate: calc(var(--icon-size) * var(--buba-tree-ink-end, 0) / 24 - var(--buba-tree-count-inset)) 0;
+}
+.is-phone .buba-tree .buba-section-actions > .clickable-icon > svg.lucide-plus {
+  --buba-tree-ink-end: 4;
+}
+.is-phone .buba-tree .buba-section-actions > .clickable-icon > svg.lucide-more-horizontal {
+  --buba-tree-ink-end: 3;
+}
+
+/*                                                                                                               
+                                                                                            */
+
+.buba-section-icon {
+  flex: none;
+}
+
+/* A page or base icon chosen as an emoji keeps the icon's cell size. */
+.buba-section-icon.is-emoji {
+  font-size: var(--icon-xs);
+  line-height: var(--buba-tree-line, 1);
+}
+
+.buba-section-icon.has-color {
+  color: var(--buba-base-icon);
+}
+
+/* The name being edited takes the row's whole width, also on a phone where the name box hugs its text (N5). */
+.tree-item-inner:has(> .buba-section-rename) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+/* Obsidian's phone inputs are tall boxes: the name being edited keeps the row's line. */
+.is-mobile .tree-item-inner > input.buba-section-rename {
+  height: auto;
+  padding: 0 var(--size-2-1);
+  border-radius: var(--radius-s);
+}
+.buba-section-rename {
+  width: 100%;
+  height: auto;
+  padding: 0 var(--size-2-1);
+  font-size: inherit;
+  border: none;
+  box-shadow: 0 0 0 1px var(--interactive-accent);
+  background: var(--background-primary);
+}
+
+/*                                                                                                                   
+                                                                                                            
+                                                           */
+.buba-section-row.is-drop-before,
+.buba-section-row.is-drop-after {
+  position: relative;
+}
+
+.buba-section-row.is-drop-before::after,
+.buba-section-row.is-drop-after::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background-color: var(--interactive-accent);
+  pointer-events: none;
+}
+
+.buba-section-row.is-drop-before::after {
+  top: -1px;
+}
+
+.buba-section-row.is-drop-after::after {
+  bottom: -1px;
+}
+
+.buba-section-row.is-drop-inside {
+  background-color: var(--interactive-accent-hover);
+  color: var(--text-on-accent);
+}
+
+/* An embed of a base that was deleted: one muted line instead of Obsidian's "not created" box. */
+.buba-base-deleted-embed {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  padding: var(--size-4-2) var(--size-4-3);
+  border-radius: var(--radius-m);
+  background-color: var(--background-secondary);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.buba-base-deleted-embed .svg-icon {
+  color: var(--text-faint);
+}
+
+/* Pages inside a page, listed under its text as Notion shows sub-pages; the text itself is never written. */
+/*                                                                                                            */
+.buba-doc-inside-btn {
+  gap: var(--size-2-2);
+}
+.buba-doc-inside-count {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.buba-doc-inside-count:empty {
+  display: none;
+}
+
+.buba-doc-child {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  padding: var(--size-4-1);
+  border-radius: var(--radius-s);
+  color: var(--text-normal);
+  cursor: var(--cursor);
+}
+
+.buba-doc-child:hover {
+  background: var(--background-modifier-hover);
+}
+
+.buba-doc-child-icon {
+  display: flex;
+  flex: none;
+  color: var(--text-muted);
+}
+
+.buba-doc-child-icon.has-color {
+  color: var(--buba-base-icon);
+}
+
+.buba-doc-child-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.is-phone .buba-doc-child {
+  min-height: 44px;
+}
+
+/* «New base» templates (stage 6): the icon apart from the name, as in Obsidian's own pickers. */
+.buba-template-item .buba-template-icon {
+  display: flex;
+  margin-inline-end: var(--size-4-3);
+  color: var(--text-muted);
+}
+
+body.is-mobile .buba-template-item .buba-template-icon {
+  align-items: flex-start;
+  padding-top: 2px;
+}
+
+/* «…» of a base listed under «Inside the page» (E7): shown on hover, at the row's end. */
+.buba-doc-child-more {
+  margin-left: auto;
+  opacity: 0;
+}
+.buba-doc-child:hover .buba-doc-child-more,
+.is-mobile .buba-doc-child-more {
+  opacity: 1;
+}
+
+/*
+                                                                                                                     
+                                                                                       
+ */
+.markdown-source-view.mod-cm6 .cm-embed-block:has(.buba-base):hover {
+  box-shadow: none;
+  overflow: visible;
+}
+
+/*                                                                                          */
+.buba-section-screens {
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+  border-bottom: var(--buba-hairline-width) solid var(--buba-hairline);
+}

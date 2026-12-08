@@ -12,6 +12,7 @@ import {
   type MoveResult,
   type UnfinishedMoves,
 } from '../../platform/files/move.ts';
+import { markBubaModal } from '../../platform/ui/buba-modal.ts';
 
 type Choice = 'finish' | 'leave';
 type Op = { from: string; to: string };
@@ -99,6 +100,7 @@ class ResumeModal extends Modal {
 
   constructor(app: App, ops: readonly Op[], done: (choice: Choice | null) => void) {
     super(app);
+    markBubaModal(this);
     this.#ops = ops;
     this.#done = done;
   }

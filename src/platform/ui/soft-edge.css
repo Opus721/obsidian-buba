@@ -1,0 +1,103 @@
+/*                                                                                                                 
+                                                                                                            
+                                                                                                                   
+                                                                                                                 
+                                                                                                                 
+                                                                           */
+:where(
+  .buba-base-pop:not(.mod-sheet, .buba-base-new-prop),
+  .buba-discussions-body,
+  .suggestion:has(> .buba-slash-item)
+) {
+  --buba-edge-ground: var(--background-primary);
+  --buba-edge-inset: 0px;
+  --buba-edge-gap: 0px;
+}
+/* A flex column with a gap gives a band the gap too: taken back with the band's margin. */
+.buba-discussions-body {
+  --buba-edge-gap: var(--size-4-3);
+}
+/* A window's padding: the bands reach its very edge, over the padding. */
+.buba-base-pop:not(.mod-sheet, .buba-base-new-prop) {
+  --buba-edge-inset: 6px;
+}
+.suggestion:has(> .buba-slash-item) {
+  --buba-edge-ground: var(--background-secondary);
+}
+:is(
+  .buba-base-pop:not(.mod-sheet, .buba-base-new-prop),
+  .buba-discussions-body,
+  .suggestion:has(> .buba-slash-item)
+)::before,
+:is(
+  .buba-base-pop:not(.mod-sheet, .buba-base-new-prop),
+  .buba-discussions-body,
+  .suggestion:has(> .buba-slash-item)
+)::after {
+  content: '';
+  position: sticky;
+  z-index: 2;
+  display: block;
+  flex: none;
+  height: var(--buba-edge);
+  pointer-events: none;
+  opacity: 0;
+}
+:is(
+  .buba-base-pop:not(.mod-sheet, .buba-base-new-prop),
+  .buba-discussions-body,
+  .suggestion:has(> .buba-slash-item)
+)::before {
+  top: calc(-1 * var(--buba-edge-inset));
+  margin-bottom: calc(-1 * var(--buba-edge) - var(--buba-edge-gap));
+  background: linear-gradient(to bottom, var(--buba-edge-ground), transparent);
+  animation: buba-edge-top linear both;
+  animation-timeline: scroll(nearest block);
+  animation-range: 0 var(--buba-edge);
+}
+:is(
+  .buba-base-pop:not(.mod-sheet, .buba-base-new-prop),
+  .buba-discussions-body,
+  .suggestion:has(> .buba-slash-item)
+)::after {
+  bottom: calc(-1 * var(--buba-edge-inset));
+  margin-top: calc(-1 * var(--buba-edge) - var(--buba-edge-gap));
+  background: linear-gradient(to top, var(--buba-edge-ground), transparent);
+  animation: buba-edge-bottom linear both;
+  animation-timeline: scroll(nearest block);
+  animation-range: calc(100% - var(--buba-edge)) 100%;
+}
+@keyframes buba-edge-top {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes buba-edge-bottom {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/*                                                                                                                     
+                                                                                                                    */
+.buba-grid-scroller::before {
+  content: '';
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: block;
+  height: var(--buba-edge);
+  margin-bottom: calc(-1 * var(--buba-edge));
+  pointer-events: none;
+  background: linear-gradient(to bottom, var(--background-primary), transparent);
+  opacity: 0;
+  animation: buba-edge-top linear both;
+  animation-timeline: scroll(nearest block);
+  animation-range: 0 var(--buba-edge);
+}

@@ -1,0 +1,26 @@
+/* A board card lifted by a long press on a phone (touch-drag.ts, G30a): it rises under the finger, as Notion's;
+   the next move carries it (the ghost, view.css), a release opens its menu. */
+/* Ringed by the theme's focus border, the lightest of its borders: a phone's dark theme draws the page black and a
+   shadow alone is not seen on it, the lifted card was lost against it (G02 review UI10); the plain border of the dark
+   Buba theme is the card's own fill and was not seen either. */
+.buba-base-card.buba-touch-lifted {
+  box-shadow:
+    0 0 0 1px var(--background-modifier-border-focus),
+    var(--shadow-l);
+  transform: scale(1.03);
+  transition:
+    transform 0.15s var(--anim-motion-swing),
+    box-shadow 0.15s var(--anim-motion-swing);
+}
+/* No text selection or callout under a finger that holds a card — iOS WebKit reads the prefixed names. Always on a
+   phone's card, not only while it is pressed: WebKit decides on the callout as the finger comes down. */
+body.is-mobile .buba-base-card {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/*                                                                                                                      */
+body.is-phone .buba-base-card.is-pressed:not(.buba-touch-lifted, .is-selected) {
+  --buba-fit-ground: var(--buba-base-card-hover);
+  background-color: var(--buba-fit-ground);
+}

@@ -1,0 +1,69 @@
+/* Keep the buttons in view when these settings need more vertical space than the native dialog. */
+.modal.buba-setup {
+  overflow: hidden;
+}
+
+.buba-setup > :is(.modal-header, .modal-button-container) {
+  flex: none;
+}
+
+.buba-setup > .modal-content {
+  min-height: 0;
+  overflow: hidden auto;
+}
+
+/* Separate the setting name, its purpose, and the path in Obsidian. Only a recommendation title is a checkbox label. */
+/* The shared action's hover pill extends past its label by one pad. */
+.buba-setup-group {
+  margin-inline-end: var(--buba-pad);
+}
+
+.buba-setup-group .buba-group-title-action.is-done {
+  cursor: default;
+  pointer-events: none;
+}
+
+.buba-setup-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--buba-gap);
+  padding-block: var(--buba-pad);
+  overflow-wrap: anywhere;
+}
+
+.buba-setup-title {
+  color: var(--buba-text);
+  font-size: var(--buba-size);
+  font-weight: var(--buba-weight-name);
+}
+
+.buba-setup-help,
+.buba-setup-path,
+.buba-setup-later {
+  color: var(--buba-text-quiet);
+  font-size: var(--buba-size-small);
+}
+
+.buba-setup-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--buba-gap-pair);
+  font-size: var(--buba-size);
+  cursor: var(--cursor);
+}
+
+.buba-setup-choice > input {
+  flex: none;
+  width: var(--buba-check);
+  height: var(--buba-check);
+  margin: 0;
+  margin-block-start: max(0px, calc((1lh - var(--buba-check)) / 2));
+}
+
+.buba-setup-recommend :is(.buba-setup-help, .buba-setup-path) {
+  margin-inline-start: calc(var(--buba-check) + var(--buba-gap-pair));
+}
+
+.buba-setup-later {
+  margin: var(--buba-gap-section) 0 0;
+}

@@ -1,0 +1,81 @@
+/* A phone's list row carried by a finger (rows-touch.ts, G30b), as a board card (touch-drag.css) but never larger: a
+   row the width of the screen would go past its edges. */
+
+/* Lifted by a long press: it rises under the finger, opaque, ringed by the theme's border color — a phone's dark theme
+   draws the page black, and a shadow alone is not seen on it (review of B3, M3). */
+.buba-base-body > .buba-base-list-row.buba-touch-lifted {
+  background-color: var(--background-secondary);
+  box-shadow:
+    0 0 0 1px var(--background-modifier-border),
+    var(--shadow-l);
+  transition: box-shadow 0.15s var(--anim-motion-swing);
+}
+/* Carried: the row stays pale in its place, its copy follows the finger. */
+.buba-base-body > .buba-base-list-row.is-touch-carried {
+  opacity: 0.35;
+}
+/* The copy: the row's width, up and down only, where the finger holds it — moved off the drop line (view.css) by
+   rows-touch.ts `liftClear`: the line where the row will land stays seen beside it, and draws nothing over its words
+   (the copy over the line hid it in two of three places of the finger, G02 review UI4, R2). */
+.buba-base-body > .buba-base-list-row.buba-base-row-lift {
+  position: fixed;
+  top: 0;
+  left: var(--buba-base-lift-x, 0);
+  width: var(--buba-base-lift-w, 100%);
+  z-index: calc(var(--layer-dragged-item) + 1);
+  transform: translateY(var(--buba-base-lift-y, 0));
+  background-color: var(--background-secondary);
+  box-shadow:
+    0 0 0 1px var(--background-modifier-border),
+    var(--shadow-l);
+  pointer-events: none;
+}
+/* A group's header the row goes to the end of: over the row carried, in the page's color, so its light is seen
+   under the finger and the row slides under it. */
+.buba-base-body > .buba-base-group-head.is-drop {
+  z-index: calc(var(--layer-dragged-item) + 2);
+  background-color: var(--background-primary);
+}
+/* Where the row goes: the accent line between rows, as a mouse's drop shows it. */
+.buba-base-drop-line.mod-touch {
+  top: var(--buba-base-line-y, 0);
+  left: var(--buba-base-line-x, 0);
+  width: var(--buba-base-line-w, 0);
+}
+/* A sorted view's group the row goes to, lit as a whole (view.css): where a finger's drop puts it. */
+.buba-base-drop-group.mod-touch {
+  top: var(--buba-base-area-y, 0);
+  left: var(--buba-base-area-x, 0);
+  width: var(--buba-base-area-w, 0);
+  height: var(--buba-base-area-h, 0);
+}
+/* No text selection or callout under a finger that holds a row — iOS WebKit reads the prefixed names; always on, as
+   WebKit decides on the callout as the finger comes down (touch-drag.css has the same for cards). */
+body.is-phone .buba-base-list-row {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* A value edited in place keeps its own selection. */
+body.is-phone .buba-base-list-row :is(input, textarea, [contenteditable='true']) {
+  -webkit-user-select: text;
+  user-select: text;
+}
+/*                                                                                                                    
+                                                                                   */
+body.is-phone
+  .buba-base-body
+  > :is(.buba-base-row, .buba-base-list-row).is-pressed:not(.buba-touch-lifted, .is-selected) {
+  --buba-row-transitions: none;
+  --buba-base-row-fill: var(--buba-hover);
+  background-color: var(--buba-hover);
+}
+body.is-phone
+  .buba-base-body
+  > :is(.buba-base-row, .buba-base-list-row).has-tint.mod-background.is-pressed:not(
+    .buba-touch-lifted,
+    .is-selected
+  ) {
+  --buba-base-row-fill: color-mix(in srgb, var(--buba-base-tint) 22%, transparent);
+  background-color: color-mix(in srgb, var(--buba-base-tint) 22%, transparent);
+}

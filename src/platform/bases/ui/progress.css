@@ -1,0 +1,20 @@
+/* Progress of a long copy (progress.ts): Obsidian's colours, the track `--background-modifier-border`. */
+.buba-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+  min-width: 240px;
+}
+
+.buba-progress-bar {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--background-modifier-border);
+  overflow: hidden;
+}
+
+.buba-progress-fill {
+  width: var(--buba-progress-done, 0);
+  height: 100%;
+  background: var(--interactive-accent);
+}

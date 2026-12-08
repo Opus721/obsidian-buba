@@ -1,0 +1,131 @@
+/* The desktop ellipsis is a bare light icon, including native button hover and active states. */
+body button.buba-base-metadata-overflow,
+body button.buba-base-metadata-overflow:is(:hover, :active, :focus) {
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-normal);
+}
+.buba-base-metadata-panel {
+  max-width: calc(100vw - var(--size-4-4));
+}
+.buba-base-metadata-props {
+  /* Every row shares the same label, value and action columns, even a row without an edit action. */
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 24px;
+  column-gap: var(--size-4-2);
+  padding: var(--size-4-1);
+}
+.buba-base-metadata-prop {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: start;
+  gap: var(--size-4-2);
+  min-width: 0;
+  padding: var(--size-4-1);
+  font-size: var(--font-ui-small);
+  line-height: 20px;
+}
+.buba-base-metadata-label {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  min-width: 0;
+  min-height: 24px;
+  padding-block: var(--size-2-1);
+  color: var(--text-muted);
+}
+.buba-base-metadata-label > :last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.buba-base-metadata-value {
+  min-width: 0;
+  min-height: 24px;
+  padding: var(--size-2-1);
+  border-radius: var(--buba-radius-small);
+  overflow-wrap: anywhere;
+}
+.buba-base-metadata-value .buba-base-pills,
+.buba-base-metadata-value .buba-base-people {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+.buba-base-metadata-value .buba-base-empty {
+  color: var(--text-muted);
+}
+.buba-base-metadata-value.is-editable {
+  cursor: pointer;
+}
+body:not(.is-phone)
+  .buba-base-metadata-value.is-editable:is(:hover, :focus-visible):not(:has(> .mod-wrap-input)) {
+  background: var(--buba-field);
+}
+body.is-phone .buba-base-metadata-props {
+  grid-template-columns: minmax(0, clamp(122px, 42%, 168px)) minmax(0, 1fr);
+}
+body.is-phone .buba-base-metadata-prop {
+  align-items: stretch;
+  min-height: var(--buba-phone-property-row);
+  padding-block: 0;
+  font-size: var(--font-ui-medium);
+  line-height: 1.3;
+}
+body.is-phone .buba-base-metadata-label {
+  gap: var(--buba-gap);
+  font-size: var(--font-ui-small);
+  min-height: min-content;
+  max-height: calc(var(--buba-relation-height) + 2 * var(--buba-phone-property-pad));
+  padding-block: var(--buba-phone-property-pad);
+}
+body.is-phone
+  .buba-base-metadata-label:has(+ .buba-base-metadata-value > :is(.buba-base-text, .buba-base-url)) {
+  max-height: var(--buba-phone-property-row);
+}
+body.is-phone .buba-base-metadata-label > :last-child {
+  min-width: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+body.is-phone .buba-base-metadata-value :is(.buba-base-status-label, .buba-base-person-name) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+body.is-phone .buba-base-metadata-value {
+  display: flex;
+  align-items: center;
+  padding: var(--buba-phone-property-pad) 0;
+}
+body.is-phone .buba-base-metadata-value:has(> .buba-base-thumbs) {
+  padding-block: var(--size-4-3);
+}
+body.is-phone .buba-base-metadata-value > * {
+  min-width: 0;
+  max-width: 100%;
+}
+body.is-phone .buba-base-metadata-prop > [role='button']:focus-visible:not(.buba-quiet-focus) {
+  outline: var(--buba-hairline-width) solid var(--buba-focus);
+}
+.buba-base-metadata-value.is-readonly {
+  cursor: default;
+}
+.buba-base-metadata-value .buba-base-input {
+  width: 100%;
+  min-width: 0;
+}
+.buba-base-metadata-edit {
+  align-self: start;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  margin: 0;
+  color: var(--text-muted);
+}
+.buba-base-metadata-edit svg {
+  width: var(--buba-icon-small);
+  height: var(--buba-icon-small);
+}

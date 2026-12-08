@@ -1,11 +1,11 @@
-// Created and modified times of folders for the tree's date orders. Obsidian's `TFolder` has no `stat`, so the
-// times come from the adapter (`DataAdapter.stat` answers for folders too), on demand: a folder the tree asks
-// about and does not know yet is read in the next round, and listeners hear once a round is in. Creating,
-// deleting or renaming something in a folder changes its modified time on disk, as the system file manager
-// shows it, so these vault events forget the folder's time and the next ask reads it again; a renamed folder
-// is read under its new path. Until the new time is in, the old one is given: without it the folder would
-// sort after dated ones for a moment and jump back once read (word of the owner 27.10: a folder hopped down
-// and up on paste, undo and redo). A folder whose read fails stays without a time and sorts after dated ones.
+//                                                                                                             
+//                                                                                                            
+//                                                                                                        
+//                                                                                                         
+//                                                                                                           
+//                                                                                                        
+//                                                                                                          
+//                                                                                                            
 import type { Plugin } from 'obsidian';
 import { folderOf } from './file-index.ts';
 
@@ -70,6 +70,18 @@ export class FolderTimes {
     if (this.#inRound.has(path)) this.#stale.add(path);
   }
 
+  /* 
+                                                                                                                    
+                                                                                                                
+                                                         
+   */
+  seed(path: string, time: FolderTime): void {
+    if (this.#times.get(path)) return;
+    this.#times.set(path, time);
+    this.#old.add(path);
+    if (this.#inRound.has(path)) this.#stale.add(path);
+  }
+
   /** The listener is called after each round of reads; returns the unsubscribe call. */
   onChange(listener: () => void): () => void {
     this.#listeners.add(listener);
@@ -119,7 +131,13 @@ export function folderTimes(plugin: Plugin): FolderTimes {
       times.forget(folderOf(path));
       times.forget(path);
     };
-    plugin.registerEvent(vault.on('create', (file) => changed(file.path)));
+    plugin.registerEvent(
+      vault.on('create', (file) => {
+        changed(file.path);
+        // A folder has no `stat` in Obsidian (`TFolder` has `children`): it was made now.
+        if ('children' in file) times.seed(file.path, { ctime: Date.now(), mtime: Date.now() });
+      }),
+    );
     plugin.registerEvent(vault.on('delete', (file) => changed(file.path)));
     plugin.registerEvent(
       vault.on('rename', (file, oldPath) => {

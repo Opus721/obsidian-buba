@@ -39,15 +39,18 @@ import { ownTitle } from '../../platform/menu-title.ts';
 import { coreSetting } from '../../platform/core-settings.ts';
 import {
   deleteRecorded,
-  recordCreated,
+  copyWithHistory,
+  undoHistory,
   renameRecorded,
   viaPrompt,
   viaTrashFile,
 } from '../../platform/files/undo.ts';
+import type { CreateOp } from '../../core/actions/undo.ts';
 import { inBatch } from '../../platform/files/batch.ts';
 import { passportStorage } from '../../platform/passports.ts';
 import type { BubaAssets } from '../api.ts';
 import { MENU_SOURCE, TILE_MENU } from './file-menu.ts';
+import { markBubaModal } from '../../platform/ui/buba-modal.ts';
 
 export function registerMenuItems(plugin: Plugin, assets: BubaAssets): void {
   const { app } = plugin;
@@ -211,10 +214,10 @@ function takenIn(file: TFile): (path: string) => boolean {
 }
 
 /** A copy next to the file under a free name "name 1.png", as Obsidian does; the original is untouched. */
-async function copyNext(app: App, file: TFile): Promise<string | null> {
+async function copyNext(app: App, file: TFile): Promise<CreateOp | null> {
   const to = availablePath(file.parent?.path ?? '/', file.name, takenIn(file));
   try {
-    return (await app.vault.copy(file, to)).path;
+    return await copyWithHistory(app, file, to);
   } catch (error) {
     console.error('Buba: copy not created', error);
     new Notice(t('copyFailed', { name: file.name }));
@@ -232,14 +235,14 @@ export async function copyFile(app: App, file: TFile): Promise<void> {
  * one undo step.
  */
 export async function copyFiles(app: App, files: readonly TFile[]): Promise<void> {
-  const made: string[] = [];
+  const made: CreateOp[] = [];
   await inBatch(files.length, async () => {
     for (const file of files) {
-      const path = await copyNext(app, file);
-      if (path) made.push(path);
+      const op = await copyNext(app, file);
+      if (op) made.push(op);
     }
   });
-  recordCreated(app, 'duplicate', '', made);
+  undoHistory(app).push({ kind: 'create', what: 'duplicate', place: '', ops: made });
 }
 
 /** A field with the name without extension; Enter or "Rename" checks it in core; a refusal shows a notice. */
@@ -250,6 +253,7 @@ export class RenameFileModal extends Modal {
 
   constructor(app: App, file: TFile, full = false) {
     super(app);
+    markBubaModal(this);
     this.#file = file;
     this.#full = full;
   }
@@ -398,6 +402,7 @@ class DeleteFilesModal extends Modal {
     heading: DeleteHeading | null = null,
   ) {
     super(app);
+    markBubaModal(this);
     this.#files = files;
     this.#done = done;
     this.#heading = heading;
@@ -468,6 +473,7 @@ class ReferenceDeleteModal extends Modal {
     heading: DeleteHeading | null = null,
   ) {
     super(app);
+    markBubaModal(this);
     this.#files = files;
     this.#uses = uses;
     this.#passports = passports;

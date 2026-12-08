@@ -3,7 +3,7 @@
 // writes nothing outside the vault and starts no program; the system installs what is dropped, many fonts at
 // once. Electron's `shell` comes from `@electron/remote`, as for dragging out (src/platform/drag-out.ts), through
 // `window.require` behind a platform check: the plugin also loads on phones. Both opens take constant addresses
-// only; they are the two lines tools/check-sinks.mjs allows here. What a font file is and the hint:
+//                                                                                                  
 // src/core/actions/font-install.ts.
 import { Platform } from 'obsidian';
 import type { FontSystem } from '../core/actions/font-install.ts';

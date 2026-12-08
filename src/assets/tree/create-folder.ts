@@ -3,10 +3,9 @@
 // create, Esc does nothing. The name rule is in src/core/actions/new-folder.ts; a refusal shows a notice and
 // the dialog stays. Creation uses the public `vault.createFolder`: Obsidian's ready-made "create Untitled
 // folder" and free-name lookup are internal. Its failure ("Folder already exists.", e.g. "Lamp" and "lamp"
-// are one name on Windows) becomes a clear notice and no folder. A new folder is an undo step. The "+ New folder" row at the bottom of the
-// tree matches "+ New tag" under the tags (tag-list.ts): a plus in the icon cell and the name in muted text
-// via Obsidian's `u-muted` class, no CSS of our own.
-import { Notice, setIcon, type App, type Menu } from 'obsidian';
+// are one name on Windows) becomes a clear notice and no folder. A new folder is an undo step. The tree's
+//                                                                                                                  
+import { Notice, type App, type Menu } from 'obsidian';
 import { newFolderTarget, ROOT, untitledFolderName } from '../../core/actions/new-folder.ts';
 import { t } from '../../core/i18n/dict/tree.ts';
 import { recordCreated } from '../../platform/files/undo.ts';
@@ -57,15 +56,4 @@ async function create(app: App, path: string, name: string, created: (path: stri
 /** "New folder…" item of the "All files" and empty-space tree menus; the ellipsis says it opens a dialog. */
 export function addNewFolderItem(menu: Menu, open: () => void): void {
   menu.addItem((item) => item.setTitle(t('newFolderItem')).setIcon('folder-plus').onClick(open));
-}
-
-/** The "+ New folder" row, last in `container`; a click (a tap on a phone) calls `open`. */
-export function drawNewFolderRow(container: HTMLElement, open: () => void): HTMLElement {
-  const self = container
-    .createDiv({ cls: 'tree-item' })
-    .createDiv({ cls: 'tree-item-self is-clickable buba-tree-new', attr: { role: 'button' } });
-  setIcon(self.createDiv({ cls: 'buba-tree-icon', attr: { 'aria-hidden': 'true' } }), 'plus');
-  self.createDiv({ cls: 'tree-item-inner u-muted', text: t('newFolder') });
-  self.addEventListener('click', () => open());
-  return self;
 }

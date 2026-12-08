@@ -1,0 +1,211 @@
+/* Row density also sizes the separate Tasks screen in screens.css. */
+.buba-base-list {
+  --buba-base-row-h: 32px;
+}
+body:not(.is-phone) .buba-base-list[data-density='compact'] {
+  --buba-base-row-h: 28px;
+}
+body:not(.is-phone) .buba-base-list[data-density='spacious'] {
+  --buba-base-row-h: 40px;
+}
+body.is-phone .buba-base-list {
+  --buba-base-row-h: 44px;
+}
+
+/* Each virtual list row paints only the part of the indentation guides it owns. The title can
+   clip, shrink or enter editing without changing the guides. Follow Obsidian's indentation color. */
+.buba-base-list-guides {
+  display: none;
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: var(--buba-guide-axis);
+  inset-inline-start: round(down, var(--buba-guide-axis), 1px);
+  block-size: min(100%, var(--buba-guide-slot));
+  inline-size: calc(var(--buba-guide-depth) * var(--buba-nest-step));
+  --buba-guide-stripes: repeating-linear-gradient(
+    var(--buba-guide-direction, to right),
+    var(--nav-indentation-guide-color) 0 1px,
+    transparent 1px var(--buba-nest-step)
+  );
+  background-image: var(--buba-guide-stripes);
+  pointer-events: none;
+}
+body:is(.buba-tree-lines-grey, .buba-tree-lines-color) .buba-base-list-guides {
+  display: block;
+}
+.buba-base-list:dir(rtl) {
+  --buba-guide-direction: to left;
+}
+/* Bridge a gap in the virtual slot only for levels that continue on the next row. */
+.buba-base-list-guides::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-start: 0;
+  block-size: calc(var(--buba-guide-slot) - 100%);
+  inline-size: calc(var(--buba-guide-continuing) * var(--buba-nest-step));
+  background-image: var(--buba-guide-stripes);
+}
+
+body:not(.is-phone) .buba-base-list {
+  --buba-guide-axis: calc(var(--buba-base-tree-start, 12px) + var(--buba-nest-toggle) / 2);
+}
+/* Leading fields on rows in an unaligned tree share their widths so that their arrows share an axis.
+   All other rows and fields keep the view's own column layout. */
+body:not(.is-phone) .buba-base-list-row.has-tree-track:not(.is-aligned) > .mod-left {
+  flex-wrap: nowrap;
+}
+body:not(.is-phone) .buba-base-list-row.has-tree-track:not(.is-aligned) > .mod-left > .buba-base-list-prop {
+  flex: 0 0 var(--buba-base-list-w, 20px);
+  min-width: 0;
+  width: var(--buba-base-list-w, 20px);
+  max-width: var(--buba-base-list-w, 20px);
+  overflow: hidden;
+}
+
+/* A phone tree reserves a disclosure track before all properties, even on leaves. */
+body.is-phone .buba-base-list-scroll.has-nesting > .buba-base-list {
+  --buba-phone-leading-offset: var(--buba-phone-control-track);
+  --buba-guide-axis: calc(var(--buba-phone-row-inset) + var(--buba-phone-leading-offset) / 2);
+}
+body.is-phone .buba-base-list-row.mod-phone > .buba-base-nest {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: calc(var(--buba-phone-row-inset) + var(--buba-phone-indent, 0px));
+  height: var(--buba-phone-first, 44px);
+  padding-inline-start: 0;
+}
+body.is-phone .buba-base-list-row:is(.is-phone-nested, .buba-base-add-sub) {
+  --buba-phone-indent: calc(var(--buba-base-depth) * var(--buba-nest-step));
+  padding-inline-start: calc(
+    var(--buba-phone-row-inset) + var(--buba-phone-indent) + var(--buba-phone-leading-offset, 0px)
+  );
+}
+body.is-phone .buba-base-list-row.buba-base-add.buba-base-add-sub {
+  padding-inline-start: calc(var(--buba-phone-row-inset) + var(--buba-phone-indent));
+}
+body.is-phone .buba-base-list-row.buba-base-add-sub > .buba-base-add-icon {
+  width: var(--buba-phone-control-track);
+  justify-content: center;
+}
+
+/* Keep the title and its controls centered in the row. */
+body:is(.buba-tree-lines-grey, .buba-tree-lines-color)
+  .buba-base-list-row:not(.is-two-lines)
+  > .buba-base-list-title {
+  align-self: stretch;
+  align-items: center;
+}
+/* Leave the table title aligned with the other cells when the tree setting is active. */
+body:is(.buba-tree-lines-grey, .buba-tree-lines-color)
+  .buba-base-cell[data-type='title']:has(.buba-base-nest) {
+  padding-block: 0;
+}
+body:is(.buba-tree-lines-grey, .buba-tree-lines-color)
+  .buba-base-cell[data-type='title']
+  > .buba-base-title:has(.buba-base-nest) {
+  align-self: stretch;
+}
+
+/* A row shown only to put the rows the filter takes in their place — a parent the filter does not take, a sub-item
+   of a parent shown with all its sub-items — is grey, as in Notion (E4). */
+.buba-base-row.is-context,
+.buba-base-list-row.is-context:not(.has-nest-guides),
+.buba-base-list-row.is-context.has-nest-guides > :not(.buba-base-list-guides) {
+  opacity: 0.5;
+}
+
+/* «New sub-item» under the last sub-item (E3): the plus where the sub-items' arrows stand (measured; before that, a
+   level's indent). */
+.buba-base-row.buba-base-add.buba-base-add-sub {
+  padding-left: var(--buba-base-add-indent, calc(10px + var(--buba-base-depth, 1) * var(--buba-nest-step)));
+}
+body:not(.is-phone) .buba-base-list-row.buba-base-create-row.mod-child {
+  padding-inline-start: var(--buba-base-tree-start, 12px);
+}
+/* This is the same list-wide axis as the ordinary disclosure, even with no parent mounted. */
+body:not(.is-phone) .buba-base-list-row.buba-base-add.buba-base-add-sub {
+  gap: 8px;
+  padding-inline-start: calc(
+    var(--buba-base-tree-start, 12px) + var(--buba-base-depth, 1) * var(--buba-nest-step)
+  );
+}
+body:not(.is-phone) .buba-base-list-row.buba-base-add-sub > .buba-base-add-icon {
+  width: var(--buba-nest-toggle);
+  justify-content: center;
+}
+/* A leaf uses the empty disclosure slot for its first child. Tab reaches the button even before hover. */
+body:not(.is-phone) .buba-base-nest > button.buba-base-nest-arrow {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.buba-base-list-row .buba-base-nest > button.buba-base-add-first-subitem {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--buba-nest-toggle);
+  height: var(--buba-nest-toggle);
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  color: var(--text-muted);
+  background: transparent;
+  opacity: 0;
+  cursor: pointer;
+}
+.buba-base-list-row:hover .buba-base-nest > button.buba-base-add-first-subitem,
+.buba-base-list-row:focus-within .buba-base-nest > button.buba-base-add-first-subitem {
+  opacity: 1;
+}
+.buba-base-add-first-subitem svg {
+  width: var(--buba-icon-small);
+  height: var(--buba-icon-small);
+}
+/*                                                                                                            */
+.buba-base-row.buba-base-add.buba-base-add-sub {
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+/* A flat list: a parent's number of sub-items after its title, as Notion's «↳ 12». */
+.buba-base-subcount {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  margin-left: var(--buba-gap-pair);
+  color: var(--buba-text-quiet);
+  font-size: var(--font-ui-smaller);
+}
+.buba-base-subcount svg {
+  width: var(--buba-icon-small);
+  height: var(--buba-icon-small);
+}
+
+/* A compact text control in an ordered property cell or the overflow panel. */
+.buba-base button.buba-base-subitems-button,
+.buba-base-metadata-panel button.buba-base-subitems-button {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  height: var(--buba-hit);
+  padding: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  font: inherit;
+  color: var(--text-muted);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  cursor: pointer;
+}
+.buba-base-subitems-icon {
+  display: inline-flex;
+  flex: none;
+  margin-inline-end: var(--buba-gap);
+  --icon-size: var(--buba-icon-small);
+}
+.buba-base-subitems-button:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}

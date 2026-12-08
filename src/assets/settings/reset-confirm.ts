@@ -2,6 +2,7 @@
 // like Obsidian's own confirmation: buttons in a row in `modalEl`, the red one first, Cancel `mod-cancel`.
 import { ButtonComponent, Modal, type App } from 'obsidian';
 import { t } from '../../core/i18n/dict/settings.ts';
+import { markBubaModal } from '../../platform/ui/buba-modal.ts';
 
 /** What is reset: the whole page or only "Appearance"; the title and text follow. */
 export type ResetScope = 'all' | 'look';
@@ -24,6 +25,7 @@ class ConfirmResetModal extends Modal {
 
   constructor(app: App, scope: ResetScope, done: (reset: boolean) => void) {
     super(app);
+    markBubaModal(this);
     this.#scope = scope;
     this.#done = done;
   }

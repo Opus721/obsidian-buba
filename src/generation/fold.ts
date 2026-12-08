@@ -1,6 +1,7 @@
 // Collapsible heading of a generation section, like Obsidian's collapsed groups: a chevron and the title; a
 // click folds the whole section. The state is one per device (`saveLocalStorage`), unfolded by default.
-import { setIcon, type App } from 'obsidian';
+import type { App } from 'obsidian';
+import { foldMark } from '../platform/ui/fold-mark.ts';
 
 export function isFolded(app: App, key: string): boolean {
   return app.loadLocalStorage(key) === true;
@@ -26,7 +27,7 @@ export function foldHeading(
     cls: 'buba-gen-fold',
     attr: { type: 'button', 'aria-expanded': String(!folded) },
   });
-  setIcon(button.createSpan({ cls: 'buba-gen-fold-icon' }), folded ? 'chevron-right' : 'chevron-down');
+  foldMark(button, !folded, 'buba-gen-fold-icon');
   button.createSpan({ cls: 'buba-gen-fold-title', text: title });
   if (folded && aside) button.createSpan({ cls: 'buba-gen-fold-aside', text: `· ${aside}` });
   button.addEventListener('click', () => {

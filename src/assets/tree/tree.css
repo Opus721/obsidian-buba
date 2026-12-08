@@ -1,23 +1,24 @@
-/* Buba tree: rows use Obsidian's tree classes (tree-item, collapse-icon,
-   tree-item-children, tree-item-flair). The folder or item icon and the click cursor
-   are ours; values are Obsidian variables. One geometry for the folder and tag trees;
-   all borders and text baselines sit on whole CSS px. In every theme the row has no
-   arrow column on the left: the icon opens and closes the row (src/platform/tree-press.ts),
-   a nesting line hangs under the parent's icon, and the arrow follows the name, only
-   showing the state, like the team name in Linear's sidebar (word of the owner 27.10).
+/*                                                                       
+                                                                                     
+                                                                                      
+                                                                                    
+                                                                                            
+                                                                                     
+                                                                                       
 
-   Numbers are variables set in one rule, and the geometry rules below read only them (the tree settings
-   override these values). Phones get the same variables with their own numbers (`.is-phone`, not
-   `.is-mobile`: an iPad gets the desktop numbers).
-   - `--buba-tree-row-pad`: row padding top and bottom (Obsidian derives it from `--nav-item-padding`);
-   - `--buba-tree-indent`: nesting step, `--buba-tree-guide-at`: the level line, `--buba-tree-guide-color`:
-     its color (lines are off by default: transparent, so rows do not shift);
-   - `--buba-tree-icon-shift`: row start → icon;
-   - `--buba-tree-gap`: icon (a dot for tags) → name, shared by both trees;
-   - `--buba-tree-arrow-svg`: arrow icon size, `--buba-tree-arrow-gap`: name → arrow;
-   - `-arrow-x`, `-arrow-y`, `-folder-y`, `-plus-y`: icon offsets;
-   - `--buba-tree-text-y`: folder name and count, `--buba-tag-text-y`: tags, `--buba-tree-new-text-y`: "New
-     folder" and "New tag". */
+                                                                                                        
+                                                                                                 
+                                                   
+                                                                                                       
+                                                                                                           
+                                                                             
+                                                
+                                                                           
+                                                                                     
+                                                                  
+                                                                                                          
+                               
+                                                                                                  */
 .buba-tree {
   --buba-tree-row-pad: var(--buba-style-tree-row-pad, 3px);
   --buba-tree-indent: var(--buba-style-tree-indent, 16px);
@@ -37,6 +38,15 @@
   --buba-tree-text-y: -1px;
   --buba-tag-text-y: -1px;
   --buba-tree-new-text-y: -1px;
+  /*                                                                                         */
+  --buba-tree-count-inset: 0.8px;
+  /* How far a count's first digit's ink starts after its box: the "+" stands 4 px from the ink. */
+  --buba-tree-count-start: 0.5px;
+  /* The scroll bar's gutter the tree keeps (below, «Folders» tab), out of the view's end padding. */
+  --buba-tree-gutter: 0px;
+  /*                                                                                                        */
+  --buba-tree-row-h: calc(var(--buba-tree-line) + 2 * var(--buba-tree-row-pad));
+  --buba-tree-action-box: min(20px, var(--buba-tree-row-h) - 4px);
   /* Text line height: Obsidian's 13 px × 1.3 = 16.9 px made every next row land on a fraction of a pixel. An
      engine without `round()` keeps the fraction; the rounded value goes into `@supports` because a second
      custom property declaration would not act as a fallback: the later one always wins. */
@@ -49,11 +59,15 @@
   }
 }
 
+/*                                                                                                                
+                                                                                                                 
+                */
 .is-phone .buba-tree {
-  --buba-tree-row-pad: var(--buba-style-tree-row-pad-phone, 6px);
+  --buba-tree-row-pad: var(--buba-style-tree-row-pad-phone, 10px);
   --buba-tree-indent: var(--buba-style-tree-indent-phone, 20px);
   --buba-tree-icon-shift: var(--buba-style-tree-icon-shift-phone, 4px);
   --buba-tag-text-y: -2px;
+  --buba-tree-count-inset: 1.25px;
 }
 
 .buba-tree .tree-item-self {
@@ -73,13 +87,13 @@
   border-inline-start-color: var(--buba-tree-guide-color);
 }
 
-/* The arrow follows the name, in flow, in a cell one text line high and as wide as the arrow; Obsidian puts it
-   out of flow in the row indent (`.tree-item-self .tree-item-icon`, app.css 1.14.4). It only shows the state:
-   a press on it goes to the row and opens the folder, as on the name. It stands 4 px from the name, as it did
-   before 27.10 17:41: as far as the icon, 8 px, it looked detached (word of the owner 27.10 18:46). Its
-   middle is on the middle of the lowercase letters, a pixel below the line's middle: on the line's middle,
-   with the name's lift, it looked raised (word of the owner 27.10 17:28).
-   "Arrows after the name" off (Settings → Buba) hides it. */
+/*                                                                                                             
+                                                                                                              
+                                                                                                              
+                                                                                                        
+                                                                                                           
+                                                                          
+                                                           */
 .buba-tree .tree-item-self > .collapse-icon {
   position: static;
   order: 1;
@@ -109,6 +123,35 @@ body.buba-tree-arrows-off .buba-tree .tree-item-self > .collapse-icon {
   margin-top: round(down, calc((var(--buba-tree-line) - var(--buba-tree-arrow-svg)) / 2), 1px);
 }
 
+/*                                                                                                                 
+                                                                                                        */
+.buba-tree .tree-item-self > .collapse-icon > svg.buba-fold-triangle,
+.buba-tree-section-fold > svg.buba-fold-triangle {
+  width: var(--buba-fold-mark);
+  height: var(--buba-fold-mark);
+  stroke-width: 1.5;
+  margin-inline: calc((var(--buba-tree-arrow-svg) - var(--buba-fold-mark)) / 2);
+}
+/* Inline middle uses the actual font's baseline and x-height, rather than the middle of its line box. The
+   existing theme may give the arrow a whole-row box; use that line height there, keeping its width and margins.
+   Scope to native tree rows with our triangle: section headings and all other fold marks retain their layout. */
+body:not(.buba-tree-arrows-off) .buba-tree .tree-item-self > .collapse-icon:has(> svg.buba-fold-triangle) {
+  display: block;
+  text-align: center;
+  line-height: var(--buba-theme-row, var(--buba-tree-line));
+  translate: var(--buba-tree-arrow-x) var(--buba-tree-text-y);
+}
+body .buba-tree .tree-item-self > .collapse-icon > svg.buba-fold-triangle {
+  vertical-align: middle;
+  margin-top: 0;
+  translate: none;
+}
+
+/* The owner's 1 px lift belongs to Default only; the Buba theme keeps its approved geometry. */
+body .buba-tree.mod-default-theme .tree-item-self > .collapse-icon > svg.buba-fold-triangle {
+  translate: 0 -1px;
+}
+
 /* The icon sits in a cell as high as the name's first line, like the "All tags" icon
    cell (tag-list.css): Obsidian's tree row aligns to the baseline, and centering on the
    whole row would pull a long name's icon away from its first line. Size is `--icon-xs`
@@ -122,7 +165,8 @@ body.buba-tree-arrows-off .buba-tree .tree-item-self > .collapse-icon {
   width: round(var(--icon-xs), 1px);
   height: var(--buba-tree-line);
   margin-inline-end: var(--buba-tree-gap);
-  color: var(--icon-color);
+  /*                                                                       */
+  color: var(--buba-text-quiet);
   --icon-size: round(var(--icon-xs), 1px);
 }
 
@@ -162,6 +206,12 @@ body.buba-tree-arrows-off .buba-tree .tree-item-self > .collapse-icon {
   min-width: 0;
 }
 
+/*                                                                                                                 
+                                                                             */
+.buba-tree .tree-item-self:not(.buba-tree-empty) > .tree-item-inner {
+  color: var(--buba-text);
+}
+
 .buba-tree .tree-item-self > :is(.tree-item-flair-outer, .buba-tag-group-mark, .buba-tree-item-actions) {
   order: 2;
   margin-inline-start: auto;
@@ -185,16 +235,246 @@ body.buba-tree-arrows-off .buba-tree .tree-item-self > .collapse-icon {
   padding: var(--size-2-1);
 }
 
-/* Header buttons of other modules ("New tag", view.ts): a row of its own inside Obsidian's header row with the
-   same gap, so they sit like its own buttons (measured 28.10: the same places as before). Not `display:
-   contents`, which Obsidian's plugin review flags. Without buttons the box takes no gap either. */
-.buba-tree-header-own {
+/*                                                                                                        
+                                                                                                           
+                                                                                                             
+                                                                                                              
+                                                                                                              
+                                                                                                               
+                                          */
+.buba-tree-sections {
   display: flex;
-  gap: inherit;
+  flex-direction: column;
+  gap: var(--size-4-3);
 }
 
-.buba-tree-header-own:empty {
+.buba-tree-sections:not(:empty) + .buba-tree-section {
+  margin-block-start: var(--size-4-3);
+}
+
+.buba-tree-section.is-off {
   display: none;
+}
+
+/* An item's children a tab only hides (view.ts `#showItem`): kept built, not shown. */
+.buba-tree .tree-item-children.is-parked {
+  display: none;
+}
+
+.buba-tree-section-header {
+  display: flex;
+  align-items: center;
+  gap: var(--size-2-2);
+  min-height: calc(var(--buba-tree-line) + 2 * var(--buba-tree-row-pad));
+  padding-block: var(--size-2-1);
+  /* The Buba theme puts an arrow column before the rows' icons (`--buba-theme-start` instead of `--size-4-2`, its
+     theme.css): the header starts where the rows' icons start in that theme too. */
+  padding-inline: calc(var(--buba-theme-start, var(--size-4-2)) + var(--buba-tree-icon-shift)) var(--size-2-2);
+  border-radius: var(--buba-radius-small);
+  /*                                                                                                                  
+                                                                                                */
+  color: var(--buba-title-color);
+  font-size: var(--buba-title-size);
+  font-weight: var(--buba-weight-name);
+  line-height: var(--line-height-tight);
+  cursor: var(--cursor);
+}
+
+/*                                                                                                                 */
+body:not(.is-grabbing) .buba-tree-section-header:hover,
+body:not(.is-grabbing) .buba-tree-section-header:hover .buba-tree-section-fold,
+body:not(.is-grabbing) .buba-tree-section-header:hover .buba-fold-triangle {
+  color: var(--buba-text);
+}
+
+.buba-tree-section-title {
+  font-weight: var(--buba-weight-name);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Obsidian's tree arrow at the size of the rows' arrows; it points right while the section is folded. */
+.buba-tree-section-fold {
+  display: flex;
+  flex: none;
+  opacity: 0;
+}
+
+.buba-tree-section-fold > svg {
+  width: var(--buba-tree-arrow-svg);
+  height: var(--buba-tree-arrow-svg);
+  stroke-width: 4.5px;
+  transition: rotate 120ms ease-out;
+}
+
+.buba-tree-section-header.is-collapsed > .buba-tree-section-fold > svg {
+  rotate: -90deg;
+}
+
+/*                                                                                                           
+                                                                                                          
+                                                                                                               
+                                                                                                              
+                                                                                                              
+                     */
+.buba-tree-section-header {
+  padding-inline-end: max(
+    0px,
+    calc(var(--size-4-2) - (var(--buba-tree-action-box) - round(var(--icon-xs), 1px)) / 2)
+  );
+}
+
+.buba-tree-section-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  align-self: stretch;
+  gap: var(--size-2-1);
+  margin-inline-start: auto;
+  opacity: 0;
+  --icon-color: var(--text-faint);
+  --icon-color-hover: var(--text-normal);
+  --icon-opacity: 1;
+  --icon-opacity-hover: 1;
+}
+
+.buba-tree-section-actions > .clickable-icon,
+.buba-tree-row-add > .clickable-icon {
+  box-sizing: border-box;
+  justify-content: center;
+  align-items: center;
+  width: var(--buba-tree-action-box);
+  height: var(--buba-tree-action-box);
+  padding: 0;
+  --icon-size: round(var(--icon-xs), 1px);
+}
+
+/*                                                                                                              
+                                                                                                              
+                                                                                                               
+                                                                                                                
+                                                                                                              
+                                                                                                              
+                                                                                    
+                                                                                                              
+                                                                                                               
+                                                                                                             
+                                                                                                  
+                                                                                                                    
+               */
+.buba-tree-section-actions > .clickable-icon {
+  display: block;
+  padding-block: calc((var(--buba-tree-action-box) - 1lh) / 2);
+  line-height: inherit;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.buba-tree-section-actions > .clickable-icon > svg {
+  position: relative;
+  top: 0;
+  margin-block: -0.5em;
+  vertical-align: middle;
+}
+
+@media (resolution: 1dppx) {
+  .buba-tree-section-actions > .clickable-icon > svg {
+    top: 0.5px;
+  }
+}
+
+.is-phone .buba-tree-section-actions > .clickable-icon > svg {
+  top: 0;
+}
+
+/*                                                                                                          
+                                                                                                               
+                                           */
+.buba-tree-section-actions > .clickable-icon:last-child > svg {
+  translate: calc(var(--icon-size) * var(--buba-tree-ink-end, 0) / 24 - var(--buba-tree-count-inset)) 0;
+}
+
+.buba-tree-section-actions > .clickable-icon > svg.lucide-more-horizontal {
+  --buba-tree-ink-end: 3;
+}
+
+.buba-tree-section-actions > .clickable-icon > svg.lucide-plus {
+  --buba-tree-ink-end: 4;
+}
+
+.buba-tree-section-actions > .clickable-icon,
+.buba-tree-section-actions > .clickable-icon:is(:hover, :active, .has-active-menu),
+.buba-tree-row-add > .clickable-icon,
+.buba-tree-row-add > .clickable-icon:is(:hover, :active) {
+  background-color: transparent;
+  box-shadow: none;
+}
+
+.buba-tree-section-header:hover > :is(.buba-tree-section-fold, .buba-tree-section-actions),
+.buba-tree-section-header.has-active-menu > :is(.buba-tree-section-fold, .buba-tree-section-actions),
+.buba-tree-section-header:has(.has-active-menu) > :is(.buba-tree-section-fold, .buba-tree-section-actions),
+.is-mobile .buba-tree-section-header > :is(.buba-tree-section-fold, .buba-tree-section-actions) {
+  opacity: 1;
+}
+
+/*                                                                                                            */
+.buba-tree-section-path {
+  margin-inline-start: var(--size-2-3);
+  color: var(--text-faint);
+  /* 11 px beside the 12 px title, as in the preview. */
+  font-size: calc(1em - 1px);
+  font-weight: var(--font-normal);
+}
+
+.buba-tree-section.is-collapsed > .buba-tree-section-body {
+  display: none;
+}
+
+.is-phone .buba-tree-section-header {
+  padding-block: 0;
+}
+
+/*                                                                                                               
+                                                                                                                  
+                                                                                                            */
+.is-phone .buba-tree-section-header {
+  padding-inline-end: 0;
+}
+
+.is-phone .buba-tree-section-actions {
+  gap: 0;
+}
+
+.is-phone .buba-tree-section-actions > .clickable-icon {
+  width: var(--buba-touch);
+  height: var(--buba-tree-row-h);
+  padding-block: calc((var(--buba-tree-row-h) - 1lh) / 2);
+  padding-inline: 0;
+}
+
+/* The signs draw closer inside their own 44 px lanes; the targets and their centers do not move. */
+.is-phone .buba-tree .buba-tree-item-actions {
+  gap: 0;
+}
+.is-phone .buba-tree .buba-tree-item-actions > .clickable-icon {
+  width: var(--buba-touch);
+  min-width: var(--buba-touch);
+  height: var(--buba-tree-row-h);
+  padding: 0;
+}
+
+.is-phone .buba-tree-section-actions > .clickable-icon:has(+ .clickable-icon):first-child {
+  text-align: end;
+}
+.is-phone .buba-tree .buba-tree-item-actions > .clickable-icon:has(+ .clickable-icon):first-child {
+  justify-content: flex-end;
+}
+
+.is-phone .buba-tree-section-actions > .clickable-icon:last-child {
+  padding-inline-end: var(--size-4-2);
+  text-align: end;
 }
 
 .buba-tree .tree-item-inner,
@@ -202,16 +482,264 @@ body.buba-tree-arrows-off .buba-tree .tree-item-self > .collapse-icon {
   translate: 0 var(--buba-tree-text-y);
 }
 
-.buba-tree .tree-item-self.buba-tree-new > .tree-item-inner {
+/* «No subfolders» (view.ts): a faint row whose press makes a folder in the view's root. */
+.buba-tree .tree-item-self.buba-tree-empty,
+.buba-tree .tree-item-self.buba-tree-empty > .buba-tree-icon {
+  color: var(--text-faint);
+}
+
+.buba-tree .tree-item-self.buba-tree-empty > .tree-item-inner {
   translate: 0 var(--buba-tree-new-text-y);
 }
 
-/* Count: Obsidian's `line-height: 1` at 12 px and a digit-based width give fractions; line height and width
-   are rounded to whole px (`calc-size`; iPhone Safari lacks it, so the text width stays fractional there). */
+/*                                                                                                                   
+                                                                                                               
+                                                                                                                     
+                                                                                                                     */
+.buba-tree .tree-item-self > .buba-tree-row-add {
+  order: 1;
+  position: relative;
+  flex: none;
+  align-self: stretch;
+  width: 0;
+  --icon-color: var(--text-faint);
+  --icon-color-hover: var(--text-normal);
+  --icon-opacity: 1;
+  --icon-opacity-hover: 1;
+}
+
+.buba-tree .tree-item-self > .buba-tree-row-add.mod-no-arrow {
+  width: calc(var(--buba-tree-arrow-gap) + var(--buba-tree-arrow-svg));
+}
+
+/* «All folders» has no fold arrow. Reserve a separate 24px target 8px after its label, without changing
+   the row's height or its normal click target. */
+.buba-tree .tree-item-self > .buba-tree-row-add.mod-after-name {
+  align-self: flex-start;
+  width: var(--buba-hit);
+  height: var(--buba-tree-line);
+  margin-inline-start: var(--buba-pad);
+}
+
+/*                                                                                                                  
+                                                                                                                     
+                                                                                                                    
+                                       */
+.buba-tree-row-add > .clickable-icon {
+  position: absolute;
+  inset-inline-start: calc(
+    var(--buba-tree-arrow-gap) + var(--buba-tree-arrow-svg) / 2 - var(--buba-fold-mark) / 2
+  );
+  top: round(down, calc((var(--buba-tree-line) - var(--buba-fold-mark)) / 2), 1px);
+  width: var(--buba-fold-mark);
+  height: var(--buba-fold-mark);
+  translate: 0 calc(var(--buba-tree-arrow-y) - 0.5px);
+  --icon-size: var(--buba-icon-small);
+}
+
+.buba-tree-row-add.mod-after-name > .clickable-icon {
+  inset-inline-start: 0;
+  top: 50%;
+  width: var(--buba-hit);
+  height: var(--buba-hit);
+  translate: 0 -50%;
+}
+
+.buba-tree .tree-item-self > .collapse-icon.mod-under-add {
+  visibility: hidden;
+}
+
+/*                                                                                                             
+                                                                                                            
+                                                                                                               
+                                                                                                            
+                                                                                                           
+                                                                                                             
+                                                                                                           
+                      */
+.buba-tree.mod-tab-folders {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+@property --buba-tree-fade-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes buba-tree-fade-end {
+  from {
+    --buba-tree-fade-end: 18px;
+  }
+
+  to {
+    --buba-tree-fade-end: 0px;
+  }
+}
+
+.buba-tree.mod-tab-folders > .buba-tree-sections {
+  --buba-tree-fade-start: 0px;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--buba-tree-fade-start),
+    #000 calc(100% - var(--buba-tree-fade-end)),
+    transparent 100%
+  );
+  animation: buba-tree-fade-end auto linear both;
+  animation-timeline: scroll(self);
+  animation-range: calc(100% - 18px) 100%;
+}
+
+.buba-tree.mod-tab-folders > .buba-tree-sections.is-scrolled {
+  --buba-tree-fade-start: 18px;
+}
+
+.buba-tree.mod-tab-folders > .buba-tree-section[data-section='folders'] {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: calc(4 * var(--buba-tree-row-h));
+}
+
+.buba-tree.mod-tab-folders > .buba-tree-section[data-section='folders'] > .buba-tree-section-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.is-phone .buba-tree.mod-tab-folders > .buba-tree-section[data-section='folders'] {
+  min-height: calc(4 * var(--buba-tree-row-h) + var(--buba-tree-bottom, 0px));
+  margin-block-end: calc(-1 * var(--buba-tree-bottom, 0px));
+}
+
+.is-phone .buba-tree.mod-tab-folders > .buba-tree-section[data-section='folders'] > .buba-tree-section-body {
+  padding-block-end: var(--buba-tree-bottom, 0px);
+}
+
+.buba-tree.mod-tab-folders
+  > .buba-tree-section[data-section='folders']
+  > .buba-tree-section-body.is-scrolled {
+  mask-image: linear-gradient(to bottom, transparent 0, #000 18px);
+}
+
+/* A panel too short for the folders' minimum and a row of the block (a phone on its side, view.ts `#placeColumn`):
+   nothing may become unreachable, so the block and the folders scroll as one column in the field — the block
+   whole, the folders' body as tall as its rows; the minimum and the phone's bottom space stay as they are, so the
+   measure that chose the mode does not change with it. Scrolled down, the field fades at its top edge, 18 px. */
+.buba-tree.mod-tab-folders.mod-one-column {
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.buba-tree.mod-tab-folders.mod-one-column > .buba-tree-sections {
+  flex: none;
+  overflow: visible;
+  mask-image: none;
+  animation: none;
+  scrollbar-gutter: auto;
+}
+
+.buba-tree.mod-tab-folders.mod-one-column > .buba-tree-section[data-section='folders'] {
+  flex: none;
+}
+
+.buba-tree.mod-tab-folders.mod-one-column
+  > .buba-tree-section[data-section='folders']
+  > .buba-tree-section-body {
+  flex: none;
+  overflow: visible;
+  mask-image: none;
+  scrollbar-gutter: auto;
+}
+
+.buba-tree.mod-tab-folders.mod-one-column
+  > .buba-tree-section[data-section='folders']
+  > .buba-tree-section-header {
+  scrollbar-gutter: auto;
+}
+
+.buba-tree.mod-tab-folders.mod-one-column.is-scrolled {
+  mask-image: linear-gradient(to bottom, transparent 0, #000 18px);
+}
+
+/* «All», «Tags» and a module's tab scroll the whole field under the tabs: scrolled down, it fades at its top
+   edge as the folders' body does under «Pinned», the same 18 px (`is-scrolled` on the field, view.ts), so no row
+   is cut short under the tabs. In «Folders» the field itself never scrolls. */
+.buba-tree:not(.mod-tab-folders).is-scrolled {
+  mask-image: linear-gradient(to bottom, transparent 0, #000 18px);
+}
+
+/*                                                                                                                
+                                                                                                             
+                                                                                                          
+                                                                                                             
+                                                                                                               
+                                                                                                                                                   
+                                                                                                  */
+.buba-tree {
+  scrollbar-gutter: stable;
+}
+
+body.styled-scrollbars:not(.is-mobile) .buba-tree {
+  --buba-tree-gutter: var(--scrollbar-width, 0px);
+  padding-inline-end: max(0px, calc(var(--size-4-3) - var(--buba-tree-gutter)));
+}
+
+.buba-tree.mod-tab-folders {
+  scrollbar-gutter: auto;
+}
+
+.buba-tree.mod-tab-folders > .buba-tree-sections,
+.buba-tree.mod-tab-folders > .buba-tree-section[data-section='folders'] > .buba-tree-section-body {
+  scrollbar-gutter: stable;
+}
+
+.buba-tree.mod-tab-folders > .buba-tree-section[data-section='folders'] > .buba-tree-section-header {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+
+body:not(.is-grabbing)
+  .buba-tree.mod-tab-folders
+  > .buba-tree-section[data-section='folders']
+  > .buba-tree-section-header:hover {
+  background-color: transparent;
+}
+
+.buba-tree.mod-tab-folders > .buba-tree-section[data-section='folders'] > .buba-tree-section-header::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+body:not(.is-grabbing)
+  .buba-tree.mod-tab-folders
+  > .buba-tree-section[data-section='folders']
+  > .buba-tree-section-header:hover::before {
+  background-color: transparent;
+}
+
+/*                                                                                                          
+                                                                                                               
+                                                                                                      */
 .buba-tree .tree-item-flair {
+  /*                                                              */
+  font-variant-numeric: tabular-nums;
   line-height: round(1em, 1px);
   height: round(1em, 1px);
   width: calc-size(max-content, round(up, size, 1px));
+  text-align: end;
 }
 
 /* The open folder uses Obsidian's hover background (`--background-modifier-hover`: `--mono-100` at 6.7 %)
@@ -228,10 +756,17 @@ body:not(.is-grabbing) .buba-tree .tree-item-self.is-active:hover {
   color: var(--nav-item-color-active);
 }
 
-/* A row a folder or a tag would drop into (`is-being-dragged-over`: folders, groups, "All files", "All tags")
-   is marked by the background around it, the open folder's one, and not by Obsidian's text color: on a
-   colored folder or tag the text already has its own color, and Obsidian's 10 % accent background is lost
-   under a theme (word of the owner 25.10). The name keeps its color, as under the pointer. */
+/*                                                                                                                  
+                                                                                          */
+body.is-phone .buba-tree .tree-item-self.is-pressed:not(.is-active) {
+  background-color: var(--buba-hover);
+  transition: none;
+}
+
+/*                                                                                                            
+                                                                                                       
+                                                                                                          
+                                                                                            */
 .buba-tree .tree-item-self.is-being-dragged-over {
   background-color: color-mix(
     in oklch,
@@ -253,6 +788,26 @@ body:not(.is-grabbing) .buba-tree .tree-item-self.is-active:hover {
    disables text selection (`user-select: none` on body). */
 .is-mobile .buba-tree .tree-item-self {
   -webkit-touch-callout: none;
+}
+
+/*                                                                                                              
+                                                                                           */
+.buba-tree-folders {
+  overflow-anchor: none;
+}
+
+.buba-tree-spacer {
+  height: var(--buba-tree-spacer, 0px);
+}
+
+.buba-tree-kept {
+  display: none;
+}
+
+.buba-tree-gesture-report {
+  display: block;
+  width: 100%;
+  margin-block-start: var(--size-4-2);
 }
 
 /* "Tree" settings (Settings → Buba): src/platform/tree-look.ts sets classes on `body`, as Obsidian

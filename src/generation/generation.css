@@ -1,9 +1,10 @@
-/* Generation sections of the file panel ("Generation", "Used in generations"), the prompt window. Only
-   Obsidian variables; label-value rows reuse the panel's `.buba-inspector-rows`. Reference tags in a prompt
-   take the media color of Obsidian's theme presets: image blue, video orange, sound purple. Buttons of the
-   sections are prefixed with the panel and section classes (0,3,0): Obsidian paints every `<button>` with
-   `button:not(.clickable-icon)` (0,1,1), on tablets and phones up to (0,2,1); the keyboard focus ring stays
-   Obsidian's. */
+/*                                                                                                                
+                                                                                                                    
+                                                                                                               
+                                             
+                                                                                                          
+                                                                                                            
+               */
 
 .buba-gen-head {
   display: flex;
@@ -27,8 +28,11 @@
   padding: var(--size-4-1);
   border: 0;
   background: none;
-  font-size: var(--font-ui-small);
-  color: var(--text-muted);
+  /*                                                                                                                 
+                                                   */
+  font-size: var(--buba-title-size);
+  font-weight: var(--buba-weight-name);
+  color: var(--buba-title-color);
   cursor: var(--cursor);
 }
 
@@ -36,9 +40,11 @@
   box-shadow: none;
 }
 
-.buba-inspector .buba-inspector-section .buba-gen-fold:hover {
-  background: var(--background-modifier-hover);
-  color: var(--text-normal);
+.buba-inspector .buba-inspector-section .buba-gen-fold:hover,
+.buba-inspector .buba-inspector-section .buba-gen-fold:hover .buba-fold-mark {
+  /*                                                          */
+  background: none;
+  color: var(--buba-text);
 }
 
 /* A long model name in the folded heading is cut, not the title, and the heading buttons stay in the panel. */
@@ -48,8 +54,7 @@
 }
 
 .buba-inspector .buba-inspector-section .buba-gen-fold-icon {
-  display: flex;
-  --icon-size: var(--icon-xs);
+  display: inline-grid;
 }
 
 .buba-inspector .buba-inspector-section .buba-gen-fold-aside {
@@ -66,8 +71,8 @@
   gap: var(--size-2-1);
   min-height: var(--buba-icon-button-medium-box, 24px);
   margin: var(--size-4-2) 0 var(--size-4-1);
-  font-size: var(--font-ui-smaller);
-  color: var(--text-muted);
+  font-size: var(--buba-size-small);
+  color: var(--buba-text-quiet);
 }
 
 .buba-gen-label-text {
@@ -75,16 +80,17 @@
   min-width: 0;
 }
 
-/* The prompt: line breaks kept, text selectable, clamped to six lines until "Show all". */
+/*                                                                                                                      
+                                                                                                                     
+                                    */
 .buba-gen-text {
-  padding: var(--size-4-2) var(--size-4-3);
-  border: var(--border-width) solid var(--background-modifier-border);
-  border-radius: var(--radius-s);
+  padding: var(--size-4-3);
+  border-radius: var(--buba-radius-plate);
   background: var(--background-primary-alt);
 }
 
 .buba-gen-text-body {
-  font-size: var(--font-ui-small);
+  font-size: var(--buba-size);
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -99,39 +105,43 @@
   overflow: hidden;
 }
 
+/*                                                                                                                 */
 .buba-inspector .buba-inspector-section .buba-gen-more {
   display: block;
-  height: auto;
+  height: var(--buba-hit);
   margin: var(--size-4-1) auto 0;
-  padding: var(--size-2-2) var(--size-4-2);
+  padding: 0 var(--buba-button-side);
   border: 0;
-  background: none;
-  font-size: var(--font-ui-smaller);
-  color: var(--text-muted);
+  border-radius: var(--buba-radius-pill);
+  background: var(--buba-pill);
+  font-size: var(--buba-size-small);
+  color: var(--buba-text-quiet);
   cursor: var(--cursor);
 }
 
 .buba-inspector .buba-inspector-section .buba-gen-more:not(:focus-visible) {
-  box-shadow: none;
+  box-shadow: inset 0 0 0 var(--buba-hairline-width) var(--buba-hairline);
 }
 
 .buba-inspector .buba-inspector-section .buba-gen-more:hover {
-  background: var(--background-modifier-hover);
-  color: var(--text-normal);
+  background: var(--buba-pill-hover);
+  color: var(--buba-text);
 }
 
-/* A reference tag inside the prompt: a 13 px thumbnail and the tag as written. */
+/*                                                                                                                      
+                                                               */
 .buba-inspector .buba-inspector-section .buba-gen-mention {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  height: auto;
+  height: var(--buba-chip);
   margin: 0 1px;
   padding: 0 var(--size-2-2) 0 var(--size-2-1);
   vertical-align: baseline;
-  border: var(--border-width) solid var(--background-modifier-border);
-  border-radius: var(--radius-s);
-  background: var(--background-modifier-hover);
+  border: 0;
+  border-radius: var(--buba-radius-small);
+  background: var(--buba-pill-hover);
+  color: var(--link-color);
   font: inherit;
   line-height: inherit;
   white-space: nowrap;
@@ -143,24 +153,12 @@
 }
 
 .buba-inspector .buba-inspector-section .buba-gen-mention:hover {
-  border-color: var(--background-modifier-border-hover);
+  background: var(--buba-pill-on);
 }
 
-.buba-inspector .buba-inspector-section .buba-gen-mention.mod-image {
-  color: var(--color-blue);
-}
-
-.buba-inspector .buba-inspector-section .buba-gen-mention.mod-video {
-  color: var(--color-orange);
-}
-
-.buba-inspector .buba-inspector-section .buba-gen-mention.mod-audio {
-  color: var(--color-purple);
-}
-
+/* A file that is gone: faint, no fill, a hand only where it opens. */
 .buba-inspector .buba-inspector-section .buba-gen-mention.is-missing {
-  color: var(--text-faint);
-  border-style: dashed;
+  color: var(--buba-text-faint);
   background: none;
   cursor: default;
 }
@@ -192,10 +190,10 @@
   object-fit: cover;
 }
 
-/* References and results: squares about 48 px, as many per row as fit the panel. */
+/*                                                                                           */
 .buba-gen-thumbs {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+  grid-template-columns: repeat(auto-fill, 48px);
   gap: var(--size-4-1);
 }
 
@@ -207,20 +205,17 @@
   aspect-ratio: 1 / 1;
   padding: 0;
   overflow: hidden;
-  border: var(--border-width) solid var(--background-modifier-border);
-  border-radius: var(--radius-s);
-  background: var(--background-modifier-hover);
-  color: var(--text-muted);
+  /*                                                */
+  border: 0;
+  border-radius: var(--buba-radius-small);
+  background: var(--buba-pill-hover);
+  color: var(--buba-text-quiet);
   cursor: var(--cursor);
   --icon-size: var(--icon-m);
 }
 
 .buba-inspector .buba-inspector-section .buba-gen-thumb:not(:focus-visible) {
   box-shadow: none;
-}
-
-.buba-inspector .buba-inspector-section .buba-gen-thumb:hover {
-  border-color: var(--background-modifier-border-hover);
 }
 
 .buba-inspector .buba-inspector-section .buba-gen-thumb.mod-audio {
@@ -230,9 +225,8 @@
 .buba-inspector .buba-inspector-section .buba-gen-thumb.is-missing {
   display: grid;
   place-items: center;
-  border-style: dashed;
-  background: none;
-  color: var(--text-faint);
+  background: var(--buba-pill);
+  color: var(--buba-text-faint);
   cursor: default;
 }
 
@@ -325,4 +319,9 @@
   margin-inline-end: auto;
   font-size: var(--font-ui-smaller);
   color: var(--text-faint);
+}
+
+/* "Agent work": a note's heading row is the quiet label row, the author a little stronger than the time. */
+.buba-work-by {
+  color: var(--text-normal);
 }

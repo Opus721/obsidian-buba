@@ -27,7 +27,7 @@ export async function enableCoreSetting(app: App, key: string): Promise<boolean>
 }
 
 /** Writes an explicit choice; does nothing on old Obsidian without the public API. */
-export async function setCoreSetting(app: App, key: string, value: boolean): Promise<boolean> {
+export async function setCoreSetting(app: App, key: string, value: boolean | string): Promise<boolean> {
   const tab = new CoreSettings(app);
   if (typeof tab.getControlValue !== 'function' || typeof tab.setControlValue !== 'function') return false;
   try {

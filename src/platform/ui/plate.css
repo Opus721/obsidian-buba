@@ -1,0 +1,6 @@
+/*                                                        */
+.buba-plate {
+  padding: var(--size-4-3) var(--buba-gap-group);
+  border-radius: var(--buba-radius-plate);
+  background-color: var(--buba-plate);
+}

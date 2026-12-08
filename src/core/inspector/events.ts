@@ -36,16 +36,20 @@ export const REVEAL_IN_TREE = 'buba:reveal-in-tree';
  */
 export const SHOW_PANEL = 'buba:show-panel';
 
-/** Ids of the generation module's sections, for `SHOW_PANEL`: "Generation" and "Used in generations". */
+/**
+ * Ids of the generation module's sections, for `SHOW_PANEL`: "Generation", "Used in generations" and "Agent
+ * work".
+ */
 export const GENERATION_SECTION = 'buba-generation';
 export const USED_SECTION = 'buba-generation-used';
+export const WORK_SECTION = 'buba-work';
 
 /** A file panel section; a module outside the panel adds it through `INSPECTOR_SECTIONS`. */
 export interface PanelSection {
   id: string;
   /**
    * Preview 10, file fields 20, resolution 25, tags 30, rating 40, link 45, generation 47, used in
-   * generations 48, comments 50, boards 55; other modules from 60.
+   * generations 48, agent work 49, mark 49.5, comments 50, boards 55; other modules from 60.
    */
   order: number;
   /** Draws the section for the shown files; returns a cleanup run before the next draw and on close. */

@@ -1,11 +1,16 @@
-// Labels of the generation passport: the file panel sections "Generation" and "Used in generations", the
-// prompt window and the notice after a reference is deleted outside Buba (src/generation, src/core/generation).
+// Labels of the generation passport: the file panel sections "Generation", "Used in generations" and "Agent
+// work", the prompt window and the notice after a reference is deleted outside Buba (src/generation,
+// src/core/generation).
 import { translator, type Dictionary } from '../index.ts';
 
 const en = {
   sectionTitle: 'Generation',
   usedTitle: 'Used in generations',
   usedCount: 'Generations: {count}',
+  workTitle: 'Agent work',
+  workCopied: 'Work log copied for agent',
+  workDelete: 'Delete note',
+  workDeleteFailed: "Couldn't delete the note",
   rowModel: 'Model',
   rowProvider: 'Provider',
   rowKind: 'Type',
@@ -105,6 +110,10 @@ export const strings: Dictionary<typeof en> = {
     sectionTitle: 'Генерация',
     usedTitle: 'Используется в генерациях',
     usedCount: 'Генерации: {count}',
+    workTitle: 'Работа агентов',
+    workCopied: 'Журнал работы скопирован для агента',
+    workDelete: 'Удалить запись',
+    workDeleteFailed: 'Не удалось удалить запись',
     rowModel: 'Модель',
     rowProvider: 'Сервис',
     rowKind: 'Вид',

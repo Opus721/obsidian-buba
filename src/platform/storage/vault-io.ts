@@ -53,14 +53,14 @@ export function createVaultJournalIO(app: App, device?: string): JournalIO {
   // its own); the old `Buba` folder and foreign journals are not held.
   const own = device === undefined ? null : `${JOURNAL_DIR}/${device}-`;
   return {
-    async append(file, text) {
+    async append(file, text, guard) {
       if (!isJournalFile(file)) {
         throw new RangeError(
           `Log must be a .jsonl file in the ${JOURNAL_DIR} folder, not ${JSON.stringify(file)}`,
         );
       }
       await ensureJournalDir(app);
-      await appendJournal(adapter, file, text);
+      await appendJournal(adapter, file, text, undefined, guard);
     },
     async readAll() {
       const files: { file: string; text: string }[] = [];

@@ -92,8 +92,13 @@ export function guardDataDir(plugin: Plugin, warn: (text: string) => void): void
       const held = heldJournals(adapter);
       for (const [file, text] of held) {
         if (await adapter.exists(file)) continue;
-        for (const dir of [JOURNAL_DIR, file.slice(0, file.lastIndexOf('/'))])
+        // Every folder on the way, outer first: a journal may lie deeper than the data folder (the tracker's
+        // `tracker/journal/`, engine.md E16), and an adapter need not create parents itself.
+        const parts = file.split('/').slice(0, -1);
+        for (let i = 1; i <= parts.length; i++) {
+          const dir = parts.slice(0, i).join('/');
           if (!(await adapter.exists(dir))) await adapter.mkdir(dir);
+        }
         await adapter.write(file, text);
         back.push(file);
       }

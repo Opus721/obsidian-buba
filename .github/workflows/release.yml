@@ -1,6 +1,5 @@
 # Release of the public repository: a pushed tag builds the plugin from that source, attests the three files and
 # publishes them, so anyone can check that the released main.js is what this source builds.
-# In the private repository this file lives outside `.github/`; tools/export-public.mjs puts it there.
 name: release
 
 on:

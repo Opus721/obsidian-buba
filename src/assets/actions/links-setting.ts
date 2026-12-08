@@ -12,6 +12,7 @@ import {
   saveLinksSettingAnswer,
   type LinksSettingAnswer,
 } from '../../platform/files/links-setting.ts';
+import { markBubaModal } from '../../platform/ui/buba-modal.ts';
 
 /**
  * Called before moving `paths`: `true` means move, `false` means the dialog was closed with the close button
@@ -52,6 +53,7 @@ class LinksSettingModal extends Modal {
 
   constructor(app: App, linked: number, done: (answer: LinksSettingAnswer | null) => void) {
     super(app);
+    markBubaModal(this);
     this.#linked = linked;
     this.#done = done;
   }

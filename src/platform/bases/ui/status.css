@@ -1,0 +1,342 @@
+/* Status, priority and rollups (stage 4), as Linear draws them: marks in the option's color, no borders. */
+.buba-base-status,
+.buba-base-priority {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+.buba-base-status-mark {
+  --buba-base-pill: var(--buba-task-mark-neutral);
+  display: inline-flex;
+  flex: none;
+  color: var(--buba-base-pill);
+}
+.buba-base-status-mark > svg {
+  width: var(--buba-status);
+  height: var(--buba-status);
+}
+.buba-base-status-ring {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--buba-task-mark-outline);
+  vector-effect: non-scaling-stroke;
+}
+.buba-base-status-fill {
+  fill: currentColor;
+}
+.buba-base-status-tick {
+  fill: none;
+  stroke: var(--background-primary);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.buba-base-status-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The native checkbox owns the hit area; its square is drawn separately. */
+.buba-base-status-toggle {
+  display: inline-flex;
+  position: relative;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+.buba-base-status-toggle input.buba-base-status-check {
+  opacity: 0;
+}
+.buba-base-status-toggle > .buba-base-status-square {
+  --checkbox-size: var(--buba-status);
+  position: absolute;
+  pointer-events: none;
+}
+.buba-base-status-toggle:has(input:focus-visible) {
+  outline: 2px solid var(--background-modifier-border-focus);
+  outline-offset: 2px;
+  border-radius: var(--buba-radius-small);
+}
+.buba-base-status-toggle + .buba-base-status-label {
+  margin-left: 6px;
+}
+
+/*                                                                           */
+/* The head already supplies the option row's inset. Its chosen level uses the same mark-to-label gap. */
+body:not(.is-phone) .buba-base-picker-current.mod-priority {
+  padding-inline: 0;
+  gap: var(--buba-gap-pair);
+}
+
+/* Rollup in percent as a ring (a project's progress): an arc that fills clockwise from the top. */
+.buba-base-rollup-ring {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.buba-base-rollup-ring svg {
+  flex: none;
+  transform: rotate(-90deg);
+}
+.buba-base-ring-track,
+.buba-base-ring-fill {
+  fill: none;
+  stroke-width: 3;
+}
+.buba-base-ring-track {
+  stroke: var(--background-modifier-border);
+}
+.buba-base-ring-fill {
+  stroke: var(--interactive-accent);
+  stroke-linecap: round;
+}
+.buba-base-rollup-ring.is-full .buba-base-ring-fill {
+  stroke: var(--color-green);
+}
+/* A dark theme: the border's tone is the card's own there (Buba's theme: #1c1d1f on #1e1e1f), and the ring's and
+   the bar's tracks were not seen (audit 31.10); one step lighter than the cards, as Notion's grey track. */
+.theme-dark .buba-base-ring-track {
+  stroke: var(--color-base-35);
+}
+.theme-dark .buba-base-rollup-bar {
+  background-color: var(--color-base-35);
+}
+
+/* Rollup in percent: a thin bar and the number, as Notion's "bar". */
+.buba-base-rollup-pct {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+.buba-base-rollup-bar {
+  flex: 1;
+  min-width: 24px;
+  max-width: 80px;
+  height: 4px;
+  border-radius: 2px;
+  background-color: var(--background-modifier-hover);
+  overflow: hidden;
+}
+.buba-base-rollup-fill {
+  display: block;
+  width: var(--buba-base-fill, 0%);
+  height: 100%;
+  border-radius: 2px;
+  background-color: var(--interactive-accent);
+}
+
+/* The relation picker: the chosen properties of the related base beside each row. */
+.buba-base-rel-picker .buba-base-picker-row {
+  min-width: 0;
+}
+.buba-base-rel-picker .buba-base-picker-row > .buba-base-rel {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+/*                                                                                              */
+.buba-base-rel-picker .buba-base-rel-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.buba-base-rel-props {
+  display: inline-flex;
+  /* The strip can shrink at the panel edge. Its aligned columns keep their measured widths. */
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  color: var(--text-muted);
+}
+.buba-base-rel-prop {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: var(--buba-relation-height);
+  min-width: 0;
+  width: var(--buba-rel-col, auto);
+  max-width: var(--buba-rel-prop-max, 120px);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.buba-base-rel-prop:is(.has-preview-date, .is-date-column) {
+  --buba-rel-prop-max: 32em;
+}
+/*                                                                                                                 
+                      */
+.buba-base-rel-prop.is-empty-column {
+  display: none;
+}
+.buba-base-rel-prop :is(.buba-base-pills, .buba-base-thumbs, .buba-base-links) {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+/*                                                                                                      */
+.buba-base-rel-prop > :not(.buba-base-pills),
+.buba-base-rel-prop .buba-base-date-stamp {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.buba-base-rel-filter-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.buba-base-link-btn {
+  color: var(--text-accent);
+  cursor: pointer;
+}
+.buba-base-link-btn:hover {
+  color: var(--text-accent-hover);
+}
+
+/* Sub-items: the indent and the disclosure arrow before a nested row's title (table and list). */
+.buba-base-nest {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  padding-inline-start: calc(var(--buba-base-depth, 0) * var(--buba-nest-step));
+}
+.buba-base-nest-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--buba-nest-toggle);
+  height: var(--buba-nest-toggle);
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  border-radius: var(--radius-s);
+  color: var(--buba-text-quiet);
+  cursor: pointer;
+}
+.buba-base-nest-arrow.is-leaf {
+  cursor: default;
+}
+.buba-base-nest-arrow:not(.is-leaf):hover {
+  color: var(--text-normal);
+  background-color: var(--background-modifier-hover);
+}
+/* Obsidian fills native buttons on touch. Keep the table row's fill and the native keyboard focus ring. */
+body.is-phone .buba-base-row .buba-base-nest > button.buba-base-nest-arrow {
+  background: transparent;
+}
+/* The arrow is the shared fold triangle (src/platform/ui/fold-mark.ts): it turns by `is-folded`. */
+.buba-base-status-add {
+  padding: 2px 6px;
+}
+/* A chosen row's properties stand right, as the rows below; the "unlink" button follows them, and the rows below
+   keep the same slot for "link", so all the properties end at one edge (review 4, NEW-9). */
+.buba-base-rel-props + .buba-base-more {
+  margin-left: 0;
+}
+/* «Undo» on the notice of a repeated task (review 6, T5). */
+/* A word in the accent, not underlined: the owner's rule for actions in a notice (G02 review UI9). */
+.buba-base-notice-undo {
+  color: var(--text-accent);
+  font-weight: var(--font-semibold);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* Repeat (stage 6): the rule in words after a repeat icon; the panel's count and weekday toggles. */
+.buba-base-repeat {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  color: var(--text-muted);
+}
+.buba-base-repeat-icon {
+  display: inline-flex;
+  flex: none;
+}
+.buba-base-repeat-icon svg {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+}
+.buba-base-repeat-more:not(:empty) {
+  padding: var(--size-4-1) var(--size-4-2) var(--size-4-2);
+  border-top: 1px solid var(--background-modifier-border);
+}
+.buba-base-repeat-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+  padding: var(--size-4-1) 0;
+}
+.buba-base-repeat-count {
+  width: 64px;
+}
+.buba-base-repeat-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-top: var(--size-4-1);
+}
+button.buba-base-repeat-day {
+  min-width: 30px;
+  height: 26px;
+  padding: 0 6px;
+  border: none;
+  box-shadow: none;
+  border-radius: var(--radius-s);
+  background-color: var(--background-modifier-hover);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+button.buba-base-repeat-day.is-on {
+  background-color: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+/* A phone: «Undo» in a notice takes a finger — a taller box over the same line (stage 7). */
+body.is-phone .buba-base-notice-undo {
+  display: inline-block;
+  padding: 12px 8px;
+  margin: -12px -8px;
+}
+
+/* The optional columns scroll inside their part of the result row. */
+.buba-base-rel-picker.mod-sheet .buba-base-rel-props {
+  flex: 1 1 auto;
+  align-self: stretch;
+  --buba-rel-prop-max: 24em;
+}
+.buba-base-rel-picker .buba-base-rel-props {
+  mask-image: linear-gradient(
+    var(--buba-rel-fade-direction, to right),
+    var(--buba-rel-fade-start, black),
+    black var(--buba-gap-pair),
+    black calc(100% - var(--buba-gap-pair)),
+    var(--buba-rel-fade-end, black)
+  );
+}
+.buba-base-rel-picker .buba-base-rel-props:dir(rtl) {
+  --buba-rel-fade-direction: to left;
+}
+.buba-base-rel-picker .buba-base-rel-props.can-scroll-start {
+  --buba-rel-fade-start: transparent;
+}
+.buba-base-rel-picker .buba-base-rel-props.can-scroll-end {
+  --buba-rel-fade-end: transparent;
+}
+.buba-base-rel-picker.mod-sheet .buba-base-rel-props:not(:has(> :not(.is-empty-column))) {
+  display: none;
+}

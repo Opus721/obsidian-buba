@@ -1,0 +1,95 @@
+/* Native Bases owns both rails. Obsidian otherwise adds the ItemView's 12px content padding outside them. */
+.workspace-leaf-content[data-type='buba-tasks'] > .view-content.buba-my-tasks {
+  padding: 0;
+}
+.buba-my-tasks > .buba-my-tasks-list {
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+}
+.buba-my-tasks-list > .bases-view {
+  height: 100%;
+}
+.buba-my-tasks-list.is-hidden {
+  display: none;
+}
+/* A base without an icon keeps a readable text fragment even in the narrowest relation slot. */
+.buba-my-tasks-list
+  .buba-base-list-row[data-stack]
+  .has-single-relation.is-field-icon
+  .buba-source-text-only
+  > .buba-base-rel-text {
+  display: block;
+  text-overflow: ellipsis;
+}
+
+/* The title is passive on this list. Only its text gives up space to the four actions. */
+.buba-my-tasks > .buba-task-header {
+  flex: none;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 0 var(--buba-gap-group);
+}
+body:not(.is-phone) .buba-my-tasks > .buba-task-header {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  min-height: 40px;
+  /* Four intact 28px controls still fit when a very narrow split uses up the gutters. */
+  padding-inline: clamp(0px, calc((100cqi - 4 * var(--buba-hit-bar)) / 2), var(--buba-gap-group));
+}
+.buba-task-toolbar,
+.buba-task-tools,
+.buba-task-segments {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+}
+.buba-task-toolbar {
+  width: 100%;
+  min-width: 0;
+}
+.buba-task-toolbar,
+.buba-task-tools {
+  gap: clamp(0px, calc((100cqi - 4 * var(--buba-hit-bar)) / 4), var(--buba-gap-pair));
+}
+.buba-task-tools {
+  flex: none;
+}
+.buba-task-heading {
+  min-width: 0;
+  flex: 1 1 0;
+}
+.buba-task-heading > .buba-screen-title {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+}
+.buba-task-header.is-folded .buba-screen-quick {
+  display: none;
+}
+.buba-task-header.is-folded .buba-screen-settings.has-view-rules {
+  color: var(--buba-accent);
+}
+body.is-phone .buba-my-tasks > .buba-task-header {
+  padding: var(--buba-gap) var(--buba-gap-group);
+}
+body.is-phone .buba-my-tasks > .buba-task-header.is-buba-mobile-searching {
+  padding: 0;
+}
+.buba-task-search-row .document-search-input {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex: 1;
+}
+.buba-task-search-row .document-search-input input {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.buba-task-search-row .document-search-count {
+  flex: none;
+  position: static;
+  transform: none;
+  white-space: nowrap;
+}

@@ -25,6 +25,22 @@ settings:
     title.ru: Значения по умолчанию — выбор автора. Где у телефона свои числа, у него свои ползунки.
     type: info-text
   -
+    id: buba-style-check-outline
+    title: Checkbox outline
+    title.ru: Контур флажков
+    description: Color of the outline and mark for checked and partially checked boxes
+    description.ru: Цвет контура и отметки у выбранных и частично выбранных флажков
+    type: class-select
+    allowEmpty: false
+    default: buba-style-check-gray
+    options:
+      -
+        label: Gray · Серый
+        value: buba-style-check-gray
+      -
+        label: Accent · Акцентный
+        value: buba-style-check-accent
+  -
     id: buba-style-tree-heading
     title: Folder and tag trees
     title.ru: Деревья папок и меток
@@ -48,7 +64,7 @@ settings:
     title: Row padding — phone
     title.ru: Поле строки сверху и снизу — телефон
     type: variable-number-slider
-    default: 6
+    default: 10
     min: 2
     max: 12
     step: 1
@@ -127,18 +143,6 @@ settings:
     level: 2
     collapsed: true
   -
-    id: buba-style-tag-dot
-    title: Tag circle
-    title.ru: Кружок метки
-    description: In the tag tree and in the file panel
-    description.ru: В дереве меток и в панели файла
-    type: variable-number-slider
-    default: 9
-    min: 6
-    max: 14
-    step: 1
-    format: px
-  -
     id: buba-style-tag-no-color
     title: Circle of a tag without color
     title.ru: Кружок метки без цвета
@@ -151,35 +155,13 @@ settings:
     step: 1
     format: '%'
   -
-    id: buba-style-chip-pad-y
-    title: Panel tag — padding top and bottom
-    title.ru: Метка в панели — поле сверху и снизу
-    description: Computer
-    description.ru: Компьютер
-    type: variable-number-slider
-    default: 10
-    min: 6
-    max: 16
-    step: 1
-    format: px
-  -
-    id: buba-style-chip-pad-y-phone
-    title: Panel tag — padding top and bottom — phone
-    title.ru: Метка в панели — поле сверху и снизу — телефон
-    type: variable-number-slider
-    default: 11
-    min: 6
-    max: 18
-    step: 1
-    format: px
-  -
     id: buba-style-chip-l
     title: Panel tag — left padding
     title.ru: Метка в панели — поле слева
     description: Computer
     description.ru: Компьютер
     type: variable-number-slider
-    default: 10
+    default: 8
     min: 4
     max: 20
     step: 1
@@ -201,7 +183,7 @@ settings:
     description: Computer
     description.ru: Компьютер
     type: variable-number-slider
-    default: 10
+    default: 8
     min: 4
     max: 24
     step: 1
@@ -211,7 +193,7 @@ settings:
     title: Panel tag — right padding — phone
     title.ru: Метка в панели — поле справа — телефон
     type: variable-number-slider
-    default: 14
+    default: 11
     min: 4
     max: 24
     step: 1
@@ -223,7 +205,7 @@ settings:
     description: Computer
     description.ru: Компьютер
     type: variable-number-slider
-    default: 13
+    default: 12
     min: 11
     max: 18
     step: 1
@@ -239,19 +221,19 @@ settings:
     step: 1
     format: px
   -
-    id: buba-style-chip-dot-gap
-    title: Panel tag — circle to name
-    title.ru: Метка в панели — кружок → имя
-    type: variable-number-slider
-    default: 9
-    min: 4
-    max: 16
-    step: 1
-    format: px
-  -
     id: buba-style-chip-x-gap
     title: Panel tag — name to cross
     title.ru: Метка в панели — имя → крестик
+    type: variable-number-slider
+    default: 4
+    min: 2
+    max: 32
+    step: 1
+    format: px
+  -
+    id: buba-style-chip-x-gap-phone
+    title: Panel tag — name to cross — phone
+    title.ru: Метка в панели — имя → крестик — телефон
     type: variable-number-slider
     default: 20
     min: 8
@@ -265,7 +247,7 @@ settings:
     description: Computer
     description.ru: Компьютер
     type: variable-number-slider
-    default: 13
+    default: 14
     min: 10
     max: 20
     step: 1
@@ -287,7 +269,7 @@ settings:
     description: Computer
     description.ru: Компьютер
     type: variable-number-slider
-    default: 13
+    default: 14
     min: 10
     max: 20
     step: 1
@@ -454,6 +436,11 @@ settings:
 
 */
 
+body.buba-style-check-accent {
+  --buba-check-outline: var(--buba-accent);
+  --buba-check-ink: var(--buba-accent);
+}
+
 /* File without preview, "family color as background": the tile picture takes the family color at the chosen
    share over Obsidian's tile background; icon and label switch to the text color, as on any colored surface.
    A file without a family color keeps the neutral `--text-muted` mix, so it stays grey. */
@@ -479,17 +466,17 @@ body.buba-style-file-small-top.buba-file-tile-small .buba-tile:not(.has-preview)
   bottom: auto;
 }
 
-/* Comment icon on a tile, only while a comment is open (the neutral "all done" look stays): own background
-   color, icon in the text color, background opacity. The base rule is in src/assets/grid/tiles.css. */
+/*                                                                                                           
+                                                                                                                 */
 body .buba-tile.has-open-comment .buba-tile-comment {
   background-color: color-mix(
     in srgb,
-    var(--interactive-accent) var(--buba-style-comment-alpha, 100%),
+    var(--buba-mark, var(--interactive-accent)) var(--buba-style-comment-alpha, 100%),
     transparent
   );
 }
 
-body.buba-style-comment-own-bg .buba-tile.has-open-comment .buba-tile-comment {
+body.buba-style-comment-own-bg .buba-tile.has-open-comment:not(.has-mark) .buba-tile-comment {
   background-color: color-mix(
     in srgb,
     var(--buba-style-comment-bg, #4ea7fc) var(--buba-style-comment-alpha, 100%),

@@ -1,0 +1,200 @@
+/* The date window (date-picker.ts): field, month head, weeks; today in a red circle, the chosen day filled with
+   the accent, a period as a band — as Notion's calendar. Only Obsidian's variables. */
+.buba-date-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 2px;
+}
+.buba-date-field {
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--radius-s);
+  background-color: var(--background-modifier-form-field);
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+}
+.buba-date-field:focus {
+  box-shadow: none;
+}
+.buba-date-field.is-invalid {
+  box-shadow: 0 0 0 1px var(--text-error) inset;
+}
+.buba-date-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding-inline: 4px;
+}
+.buba-date-title {
+  flex: 1;
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+  color: var(--text-normal);
+}
+.buba-date-today {
+  padding: 2px 6px;
+  border-radius: var(--radius-s);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.buba-date-today:hover {
+  background-color: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+.buba-date-nav {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.buba-date-nav svg {
+  width: 14px;
+  height: 14px;
+}
+.buba-date-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  row-gap: 2px;
+}
+.buba-date-weekday {
+  text-align: center;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
+  padding-block: 2px;
+}
+.buba-date-day {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  line-height: 1;
+  font-size: var(--font-ui-small);
+  color: var(--text-normal);
+  cursor: pointer;
+  z-index: 0;
+}
+/* Two pixels below the flex line raise its numeral by one; the hit area and both painted layers stay centered. */
+body:not(.is-mobile) .buba-base-pop:not(.mod-sheet) .buba-date-day {
+  box-sizing: border-box;
+  padding-block-end: 2px;
+}
+.buba-date-day::before {
+  content: '';
+  position: absolute;
+  inset: 1px 2px;
+  border-radius: var(--radius-s);
+  z-index: -1;
+}
+.buba-date-day:hover::before {
+  background-color: var(--background-modifier-hover);
+}
+.buba-date-day.is-other {
+  color: var(--text-faint);
+}
+/* A period: one band through its days, its ends filled. */
+.buba-date-day.in-range::after {
+  content: '';
+  position: absolute;
+  inset: 1px 0;
+  background-color: var(--background-modifier-active-hover);
+  z-index: -2;
+}
+.buba-date-day.in-range.mod-start::after {
+  inset-inline-start: 2px;
+  border-start-start-radius: var(--radius-s);
+  border-end-start-radius: var(--radius-s);
+}
+.buba-date-day.in-range.mod-end::after {
+  inset-inline-end: 2px;
+  border-start-end-radius: var(--radius-s);
+  border-end-end-radius: var(--radius-s);
+}
+.buba-date-day.in-range.mod-single::after {
+  inset-inline: 2px;
+  border-radius: var(--radius-s);
+}
+.buba-date-day.is-chosen,
+.buba-date-day.in-range.mod-start,
+.buba-date-day.in-range.mod-end,
+.buba-date-day.in-range.mod-single {
+  color: var(--text-on-accent);
+}
+.buba-date-day.is-chosen::before,
+.buba-date-day.in-range.mod-start::before,
+.buba-date-day.in-range.mod-end::before,
+.buba-date-day.in-range.mod-single::before {
+  background-color: var(--interactive-accent);
+}
+/* Today: a red circle, as Notion marks it. */
+.buba-date-day.is-today:not(.is-chosen):not(.mod-start):not(.mod-end):not(.mod-single) {
+  color: var(--text-on-accent);
+}
+.buba-date-day.is-today::before {
+  inset: auto;
+  top: 50%;
+  inset-inline-start: 50%;
+  width: 28px;
+  height: 28px;
+  transform: translateY(-50%);
+  margin-inline-start: -14px;
+  border-radius: 50%;
+  background-color: var(--color-red);
+}
+/*                                                                                                               
+                                                   */
+.buba-date-day.is-today.is-chosen::before,
+.buba-date-day.is-today.in-range.mod-start::before,
+.buba-date-day.is-today.in-range.mod-end::before,
+.buba-date-day.is-today.in-range.mod-single::before {
+  background-color: var(--interactive-accent);
+}
+.buba-date-picker.is-read-only .buba-date-day {
+  cursor: default;
+}
+.buba-date-footer {
+  padding: 6px 4px 0;
+  border-top: 1px solid var(--background-modifier-border);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
+}
+
+/* A phone's sheet: days, the month's arrows and «Today» to a finger (audit 31.10, Apple's 44 pt) — a day was 30 px
+   high, an arrow 24 px; the month grows by a few pixels a week, today's circle with it. */
+.buba-base-pop.mod-sheet .buba-date-head {
+  min-height: 40px;
+}
+.buba-base-pop.mod-sheet .buba-date-title {
+  font-size: var(--font-ui-medium);
+}
+.buba-base-pop.mod-sheet .buba-date-nav {
+  width: 40px;
+  height: 40px;
+}
+.buba-base-pop.mod-sheet .buba-date-nav svg {
+  width: 18px;
+  height: 18px;
+}
+.buba-base-pop.mod-sheet .buba-date-today {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding-inline: 10px;
+  font-size: var(--font-ui-small);
+}
+.buba-base-pop.mod-sheet .buba-date-day {
+  height: 40px;
+  font-size: var(--font-ui-medium);
+}
+.buba-base-pop.mod-sheet .buba-date-day.is-today::before {
+  width: 32px;
+  height: 32px;
+  margin-inline-start: -16px;
+}

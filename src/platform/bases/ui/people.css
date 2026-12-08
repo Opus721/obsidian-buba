@@ -1,0 +1,151 @@
+/*                                                                                                    
+                                                                                                                 
+                                                                                                                  
+                                                                */
+.buba-base-avatar {
+  --buba-base-pill: var(--text-faint);
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--buba-person);
+  height: var(--buba-person);
+  overflow: clip;
+  border-radius: 50%;
+  background-color: var(--buba-base-pill);
+  color: oklch(from var(--buba-base-pill) clamp(0.2, (0.66 - l) * 1000, 0.99) 0 0);
+  font-size: 11px;
+  font-weight: var(--font-semibold);
+  line-height: 1;
+  user-select: none;
+}
+/* An agent's avatar is a rounded square, a person's a circle (engine.md E15), as Linear tells them apart. */
+.buba-base-avatar.is-agent {
+  border-radius: var(--buba-person-agent);
+}
+.buba-base-people.is-stack > .buba-base-avatar.is-empty {
+  box-sizing: border-box;
+  width: var(--buba-hit);
+  height: var(--buba-hit);
+  background: transparent;
+  color: var(--text-faint);
+}
+.buba-base-list-prop:is(:hover, :focus-within) .buba-base-people.is-stack > .buba-base-avatar.is-empty {
+  color: var(--text-muted);
+}
+.buba-base-avatar.is-empty svg {
+  width: var(--buba-person);
+  height: var(--buba-person);
+}
+.buba-empty-person-orbit {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--buba-hairline-width);
+  stroke-linecap: round;
+  stroke-dasharray: 1.35 3.24;
+  vector-effect: non-scaling-stroke;
+}
+.buba-empty-person-profile {
+  fill: currentColor;
+  stroke: none;
+}
+/*                                                                                                                   
+                                                                                                                     
+                                                                 */
+.buba-base-avatar-letter {
+  text-box: trim-both cap alphabetic;
+}
+.buba-base-people {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  overflow: hidden;
+}
+.buba-base-people.has-names {
+  gap: 10px;
+}
+/*                                                                                               */
+.buba-base-people.is-stack {
+  gap: 0;
+  overflow: visible;
+}
+/* Cut the 2px gap out of the preceding portrait. A painted ring leaks the assumed ground into the corners
+   of clipped cells and onto translucent sheets. The two arcs follow the next portrait's corner radius. */
+.buba-base-people.is-stack > .buba-base-avatar:has(+ .buba-base-avatar) {
+  --buba-next-radius: calc(var(--buba-person) / 2);
+  --buba-next-center: calc(var(--buba-fit-person-step) + var(--buba-next-radius));
+  --buba-next-edge: calc(var(--buba-next-radius) + var(--buba-fit-ring));
+  --buba-next-cut: transparent calc(var(--buba-next-edge) - 0.5px), black calc(var(--buba-next-edge) + 0.5px);
+  mask:
+    linear-gradient(black 0 0) var(--buba-stack-start, left) center /
+      calc(var(--buba-fit-person-step) - var(--buba-fit-ring)) 100% no-repeat,
+    radial-gradient(circle at var(--buba-next-center) bottom, var(--buba-next-cut)) top / 100%
+      var(--buba-next-radius) no-repeat,
+    radial-gradient(circle at var(--buba-next-center) top, var(--buba-next-cut)) bottom / 100%
+      var(--buba-next-radius) no-repeat;
+}
+.buba-base-people.is-stack > .buba-base-avatar:has(+ .buba-base-avatar.is-agent) {
+  --buba-next-radius: var(--buba-person-agent);
+}
+.buba-base-people.is-stack:dir(rtl) > .buba-base-avatar:has(+ .buba-base-avatar) {
+  --buba-stack-start: right;
+  --buba-next-center: calc(100% - var(--buba-fit-person-step) - var(--buba-next-radius));
+}
+.buba-base-people.is-stack > .buba-base-avatar + .buba-base-avatar {
+  margin-inline-start: calc(var(--buba-fit-person-step) - var(--buba-person));
+}
+.buba-base-people-more {
+  flex: none;
+  margin-inline-start: var(--buba-gap);
+  color: var(--buba-text-quiet);
+  font-size: var(--buba-size-small);
+  font-variant-numeric: tabular-nums;
+}
+.buba-base-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.buba-base-person-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/*                                                                                                                  
+                                                                                                                       
+          */
+.buba-base-person.is-none {
+  color: var(--buba-text-faint);
+}
+.buba-base-person.is-none > .buba-base-avatar {
+  visibility: hidden;
+}
+/* A phone: a finger's avatar is a little larger. */
+body.is-phone .buba-base-avatar {
+  width: 20px;
+  height: 20px;
+  font-size: 11px;
+}
+/* «New person» (people-add.ts): a small window by its content; each label on the middle line of its field. */
+.modal.buba-person-modal {
+  width: min(340px, calc(100vw - 32px));
+}
+.buba-person-form {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 10px 16px;
+}
+.buba-person-label {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.buba-person-input {
+  width: 100%;
+}
+.buba-person-kind {
+  display: flex;
+}

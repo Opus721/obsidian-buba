@@ -1,0 +1,169 @@
+/* Obsidian's embed hover paints an outer and an inner shadow inside a paint-contained widget.
+   Keep one real border on the same box in every state so no side can lose part of the outline. */
+.markdown-source-view.mod-cm6 .cm-embed-block.cm-lang-mermaid:has(> .buba-mermaid-actions) {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  gap: var(--size-4-1);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding: var(--size-4-2);
+  border: var(--buba-hairline-width) solid var(--buba-hairline);
+  border-radius: var(--buba-radius-pop);
+  box-shadow: none;
+  overflow: hidden;
+  cursor: default;
+}
+
+.markdown-source-view.mod-cm6
+  .cm-embed-block.cm-lang-mermaid:has(> .buba-mermaid-actions):is(:hover, :focus-within) {
+  --buba-hairline: color-mix(in srgb, var(--text-normal) 16%, transparent);
+}
+
+.cm-lang-mermaid:has(> .buba-mermaid-actions [data-action='edit']) .edit-block-button {
+  display: none;
+}
+
+.cm-lang-mermaid:has(> .buba-mermaid-actions) :is(.mermaid-wrapper, .mermaid) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.cm-lang-mermaid:has(> .buba-mermaid-actions) .mermaid > svg {
+  display: block;
+  max-inline-size: 100%;
+  block-size: auto;
+}
+
+.buba-mermaid-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--size-2-1);
+}
+
+.cm-lang-mermaid > .buba-mermaid-actions {
+  align-self: flex-end;
+  max-inline-size: 100%;
+  padding-inline: var(--size-2-1);
+  border-radius: var(--buba-radius-pill);
+  background-color: var(--buba-pill);
+  box-shadow: inset 0 0 0 var(--buba-hairline-width) var(--buba-hairline);
+}
+
+.buba-mermaid-actions > button.clickable-icon {
+  display: inline-flex;
+  touch-action: manipulation;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--buba-mermaid-hit, var(--buba-hit-bar));
+  block-size: var(--buba-mermaid-hit, var(--buba-hit-bar));
+  padding: 0;
+}
+
+.buba-mermaid-actions > button.clickable-icon:focus-visible {
+  --buba-focus: var(--text-muted);
+  outline: var(--buba-hairline-width) solid var(--buba-focus);
+  outline-offset: -2px;
+}
+
+.buba-mermaid-stage:focus-visible {
+  outline: var(--buba-hairline-width) solid var(--buba-focus);
+  outline-offset: -2px;
+}
+
+/* The stage also receives focus for zoom shortcuts when opened with a pointer. */
+.buba-mermaid-fullscreen.is-pointer-navigation .buba-mermaid-stage:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  body:not(.is-mobile) .cm-lang-mermaid > .buba-mermaid-actions {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  body:not(.is-mobile) .cm-lang-mermaid:is(:hover, :focus-within) > .buba-mermaid-actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+body.is-mobile :is(.buba-mermaid-actions, .buba-mermaid-fullscreen) {
+  --buba-mermaid-hit: max(44px, var(--touch-size-m, 44px));
+}
+
+.modal.buba-mermaid-fullscreen > :is(.modal-header, .modal-close-button, .modal-header-button) {
+  display: none;
+}
+
+.buba-mermaid-fullscreen > .modal-content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 0;
+  overflow: hidden;
+}
+
+.buba-mermaid-viewer-actions {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: var(--size-4-2);
+  inset-inline-end: var(--buba-pad);
+  border-radius: var(--buba-radius-pill);
+  background: var(--modal-background);
+  box-shadow: inset 0 0 0 var(--buba-hairline-width) var(--buba-hairline);
+}
+
+.buba-mermaid-stage,
+.buba-mermaid-source {
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.buba-mermaid-stage {
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+}
+
+.buba-mermaid-stage.is-dragging {
+  cursor: grabbing;
+}
+
+.buba-mermaid-artwork {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+
+/* Pele writes its responsive sizing inline. The viewer sizes the artwork from the SVG viewBox. */
+.buba-mermaid-artwork > svg {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  overflow: visible;
+}
+
+pre.buba-mermaid-source {
+  margin: 0;
+  padding: var(--size-4-4);
+  padding-block-start: calc(var(--size-4-4) + var(--buba-mermaid-hit, var(--buba-hit-bar)));
+  overflow: auto;
+  color: var(--text-normal);
+  font-family: var(--font-monospace);
+  white-space: pre;
+  user-select: text;
+}
+
+.buba-mermaid-fullscreen :is(.buba-mermaid-stage, .buba-mermaid-source)[hidden] {
+  display: none !important;
+}

@@ -6,6 +6,7 @@
 // no runtime code and the test runs in node.
 import type { Plugin, TAbstractFile, TFile } from 'obsidian';
 import type { Store } from '../../core/storage/store.ts';
+import { locateAny } from '../../core/bases/paths.ts';
 import { DATA_DIRS, inDataDir, type Fingerprint } from '../../core/storage/types.ts';
 
 /** What the adapter calls on the storage. */
@@ -22,8 +23,13 @@ const EXPIRE_EVERY_MS = 1000;
 /** Tells a file from a folder by its `extension` field: `instanceof TFile` does not work in node. */
 const isFile = (item: TAbstractFile): item is TFile => typeof (item as Partial<TFile>).extension === 'string';
 
-/** Data folders (new and old) and everything in them are service data, not user files. */
-export const inJournalDir = (path: string): boolean => inDataDir(path);
+/* 
+                                                                                                            
+                                                                                                            
+                                                                                                          
+                                                                                                               
+ */
+export const inJournalDir = (path: string): boolean => inDataDir(path) && locateAny(path)?.kind !== 'row';
 
 /**
  * A foreign journal is a `.jsonl` directly in any data folder, as `readAll` reads them, and not our own:

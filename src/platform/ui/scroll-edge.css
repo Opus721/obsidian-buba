@@ -1,0 +1,32 @@
+/* Fade the scrollport's rows, including row focus rings, and leave its scrollbar opaque. */
+.buba-scroll-edge.has-hidden-start {
+  --buba-scroll-edge-top: var(--buba-edge);
+  --buba-scroll-edge-top-clear: var(--buba-scroll-edge-pad, 0px);
+}
+.buba-scroll-edge.has-hidden-end {
+  --buba-scroll-edge-bottom: var(--buba-edge);
+  --buba-scroll-edge-bottom-clear: var(--buba-scroll-edge-pad, 0px);
+}
+.buba-scroll-edge:is(.has-hidden-start, .has-hidden-end) {
+  mask-image:
+    linear-gradient(
+      to bottom,
+      transparent var(--buba-scroll-edge-top-clear, 0px),
+      black var(--buba-scroll-edge-top, 0px),
+      black calc(100% - var(--buba-scroll-edge-bottom, 0px)),
+      transparent calc(100% - var(--buba-scroll-edge-bottom-clear, 0px))
+    ),
+    linear-gradient(black, black);
+  mask-size:
+    100% 100%,
+    var(--buba-scroll-edge-gutter, 0px) 100%;
+  mask-position:
+    left top,
+    right top;
+  mask-repeat: no-repeat;
+}
+.buba-scroll-edge:is(.has-hidden-start, .has-hidden-end):dir(rtl) {
+  mask-position:
+    left top,
+    left top;
+}

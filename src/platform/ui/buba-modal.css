@@ -1,0 +1,109 @@
+/*                                                                                                                   
+                                                                                                                     
+                                                                                                                     
+                                */
+.is-phone .modal-container.mod-confirmation .modal.buba-sheet {
+  --dialog-max-height: calc(100vh - var(--safe-area-inset-top) - var(--keyboard-height, 0px));
+  margin-bottom: var(--keyboard-height, 0px);
+  overscroll-behavior: contain;
+}
+.is-phone .buba-sheet-host > .modal-bg {
+  background-color: var(--buba-sheet-scrim);
+  /* Obsidian assigns its own multiplier inline. The shared colour already includes the intended opacity. */
+  opacity: 1 !important;
+}
+/* A nested sheet owns the dim. Keep the lower hit surfaces present to consume an outside press. */
+.is-phone .buba-sheet-host:has(> .buba-base-pop-cover:not(.is-closing), ~ .buba-sheet-host) > .modal-bg,
+.is-phone .buba-base-pop-cover:has(~ .modal-container),
+.is-phone .modal-container:has(~ .modal-container) > .buba-base-pop-cover,
+.is-phone .buba-sheet-host > .buba-base-pop-cover.is-closing {
+  background-color: transparent;
+}
+/* The grabber, as on the panels' sheets and Obsidian's menus (`.menu-grabber`): a swipe down from it, or from anywhere
+   while the content is at its top, closes the window (sheet.ts). Over the window's top padding: nothing moves. */
+.is-phone .modal.buba-sheet::before {
+  content: '';
+  position: absolute;
+  top: var(--size-4-2);
+  inset-inline: 0;
+  width: 15%;
+  height: var(--size-4-1);
+  margin-inline: auto;
+  border-radius: var(--buba-radius-pill);
+  background-color: var(--text-faint);
+  transition: width 0.15s var(--anim-motion-swing);
+}
+.is-phone .modal.buba-sheet.is-swiping::before {
+  width: 14%;
+  background-color: var(--text-muted);
+}
+/* Moved only while swiped: a transform at rest would make the window the box of anything fixed inside it. */
+.is-phone .modal.buba-sheet:is(.is-swiping, .is-settling, .is-leaving) {
+  transform: translateY(var(--buba-base-sheet-y, 0px));
+}
+.is-phone .modal.buba-sheet.is-swiping {
+  overflow-y: hidden;
+}
+.is-phone .modal.buba-sheet.is-settling {
+  transition: transform 0.2s var(--anim-motion-swing);
+}
+.is-phone .modal.buba-sheet.is-leaving {
+  transition: transform 0.12s ease-out;
+}
+/*                                                                                                                  
+                                */
+.is-phone .modal.buba-sheet .modal-button-container {
+  padding-inline: var(--size-4-4);
+  margin-bottom: max(0px, calc(var(--safe-area-inset-bottom) - var(--keyboard-height, 0px)));
+}
+.is-phone .modal.buba-sheet .modal-button-container button {
+  width: 100%;
+  min-height: 44px;
+}
+/* Buba's own foot buttons (text-button.ts `foot`, their row `buba-foot-row`) the same way: across the sheet, 44 high,
+   the main one — the last — on top. */
+.is-phone .modal.buba-sheet .buba-foot-row {
+  flex-direction: column-reverse;
+  align-items: stretch;
+  margin-bottom: max(0px, calc(var(--safe-area-inset-bottom) - var(--keyboard-height, 0px)));
+}
+.is-phone .modal.buba-sheet button.buba-text-button.mod-foot {
+  width: 100%;
+  min-height: 44px;
+}
+/* A field in a sheet: a row's height, and text of 16 px, under which iOS zooms the page into a field (as in the
+   panels' sheets). */
+.is-phone .modal.buba-sheet input:is([type='text'], [type='search'], :not([type])),
+.is-phone .modal.buba-sheet textarea {
+  min-height: 44px;
+  font-size: max(16px, var(--font-ui-medium));
+}
+
+/* Keep these controls reachable beside the sheet's text fields. */
+.is-phone
+  .buba-sheet
+  :is(.setting-item-control button, .buba-base-dropdown, .setting-item-control .clickable-icon) {
+  min-block-size: var(--buba-touch);
+}
+.is-phone .buba-sheet .setting-item-control .clickable-icon {
+  min-inline-size: var(--buba-touch);
+  justify-content: center;
+}
+.buba-modal-subject {
+  overflow-wrap: anywhere;
+}
+.buba-role-window > .modal-button-container.is-hidden {
+  display: none;
+}
+.buba-revert-list,
+.buba-service-warnings {
+  display: grid;
+  gap: var(--buba-gap);
+  margin-block: var(--buba-gap);
+  padding-inline-start: var(--buba-gap-group);
+  overflow-wrap: anywhere;
+}
+.buba-revert-list {
+  max-height: min(28vh, 240px);
+  overflow-y: auto;
+}

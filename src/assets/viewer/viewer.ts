@@ -60,6 +60,7 @@ import {
 } from '../../core/viewer/swipe.ts';
 import { CONTROLS_FADE_MS, TapToggle } from '../../core/viewer/tap.ts';
 import './viewer.css';
+import { markBubaModal } from '../../platform/ui/buba-modal.ts';
 
 const IMAGE = IMAGE_EXTS;
 const VIDEO = VIDEO_EXTS;
@@ -153,6 +154,7 @@ class ViewerModal extends Modal {
 
   constructor(app: App, paths: string[], index: number) {
     super(app);
+    markBubaModal(this, { sheet: false });
     this.#paths = paths;
     this.#index = index;
     this.modalEl.addClass('buba-viewer');
@@ -435,7 +437,7 @@ class ViewerModal extends Modal {
       box.createDiv({ cls: 'buba-viewer-empty-icon' }),
       file ? formatFamily(file.extension).icon : 'file',
     );
-    box.createDiv({ text: name });
+    box.createDiv({ cls: 'buba-viewer-empty-name', text: name });
     box.createDiv({ cls: 'buba-viewer-empty-note', text: t('noPreview') });
     if (!file) return;
     // The viewer closes and the file opens in this same tab, as with a double-click on the tile (open.ts).

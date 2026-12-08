@@ -4,7 +4,8 @@
 // ever text, never markup.
 import { ExtraButtonComponent, Notice } from 'obsidian';
 import { t } from '../../core/i18n/dict/inspector.ts';
-import { iconButton } from '../../platform/icon-button.ts';
+import { iconButton } from '../../platform/ui/icon-button.ts';
+import { writeClipboardText } from '../../platform/clipboard.ts';
 
 /** Icon button in `el` that copies `path` to the clipboard; medium size, the height of a panel row. */
 export function copyPathButton(el: HTMLElement, path: string): void {
@@ -17,7 +18,7 @@ export function copyPathButton(el: HTMLElement, path: string): void {
 
 export async function copyPath(path: string): Promise<void> {
   try {
-    await navigator.clipboard.writeText(path);
+    await writeClipboardText(path);
     new Notice(t('pathCopied'));
   } catch (error) {
     console.error('Buba: path not copied', error);

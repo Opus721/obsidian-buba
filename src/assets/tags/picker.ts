@@ -3,9 +3,8 @@
 // (https://docs.obsidian.md/Reference/TypeScript+API/SuggestModal): a flat list with no group submenus. The
 // order matches the "All tags" tree (`suggestTags`): groups by name, each with its tags, then ungrouped tags;
 // with an empty query each tag appears once, with no recent-tags block; typing a group name puts its tags
-// first. Rows use Obsidian's suggestion classes: the color dot in the `suggestion-icon` cell, the short name,
-// the group and count muted on the right (`suggestion-aux`, `suggestion-flair`); dot gap, group size, count
-// column and "name in color" are in picker.css. Rows go up to Obsidian's `limit` (100 by default), so an
+// first. Existing tags use their shared chip, with the group and count on the right. Rows go up to the
+// Obsidian suggestion limit (100 by default), so an
 // 80-tag group is fully visible. Typing filters without delay, like Obsidian's suggesters. Tags and counts
 // come from the "All tags" list (listed.ts): a tag only on deleted files is absent and its name offers
 // "Create". Tags are rendered as text only.
@@ -17,7 +16,8 @@ import { exclusiveSwap } from '../../core/tags/group-plan.ts';
 import { colorCss } from '../../core/color/value.ts';
 import { groupKey, shortName, tagGroup } from '../../core/tags/groups.ts';
 import { suggestTags, type TagSuggestion } from '../../core/tags/suggest.ts';
-import { contrastClasses, tagDot } from '../color/dot.ts';
+import { renderOptionChip } from '../../platform/ui/chip.ts';
+import { contrastClasses } from '../../platform/color/dot.ts';
 import { assignmentNotice } from './assignment-notice.ts';
 import { listedTags } from './listed.ts';
 import './picker.css';
@@ -55,24 +55,24 @@ export class TagPickerModal extends SuggestModal<TagSuggestion> {
   }
 
   override renderSuggestion(item: TagSuggestion, el: HTMLElement): void {
-    el.addClass('mod-complex', 'buba-tag-picker-item');
+    el.addClass('mod-complex', 'buba-tag-picker-item', 'buba-menu-option-lines');
+    const content = el.createDiv({ cls: 'suggestion-content' });
+    const title = content.createDiv({ cls: 'suggestion-title buba-menu-option-title' });
     if (item.isNew) {
-      el.createDiv({ cls: 'suggestion-content' })
-        .createDiv({ cls: 'suggestion-title' })
-        .setText(t('createTagChoice', { tag: item.tag }));
+      title.setText(t('createTagChoice', { tag: item.tag }));
       return;
     }
     const color = this.#storage.tagColor(item.tag);
-    tagDot(el.createDiv({ cls: 'suggestion-icon' }), color);
-    el.createDiv({ cls: 'suggestion-content' })
-      .createDiv({ cls: 'suggestion-title' })
-      .setText(shortName(item.tag));
-    markColor(el, color);
+    renderOptionChip(title, { label: shortName(item.tag), color: colorCss(color), colorValue: color });
     const aux = el.createDiv({ cls: 'suggestion-aux' });
     const group = tagGroup(item.tag);
     const key = groupKey(item.tag);
     if (group !== null && key !== null) {
-      const flair = aux.createSpan({ cls: 'suggestion-flair buba-tag-picker-group', text: group });
+      const flair = aux.createSpan({
+        cls: 'suggestion-flair buba-tag-picker-group',
+        text: group,
+        attr: { title: group },
+      });
       markColor(flair, this.#storage.groupSettings(key).color);
     }
     aux.createSpan({ cls: 'suggestion-flair buba-tag-picker-count', text: String(item.count) });

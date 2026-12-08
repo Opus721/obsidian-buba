@@ -1,0 +1,51 @@
+/*                                                                                                                   
+                                                                                                                     
+                                                                                                 */
+.buba-ribbon-line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--size-4-2);
+  font-size: var(--buba-size);
+  line-height: 20px;
+  color: var(--buba-text-quiet);
+}
+.buba-ribbon-line .buba-base-avatar {
+  flex: none;
+}
+/* In the place of a mark when nobody made it (outside Buba, Buba itself): a dot of 8 in the middle of 20. */
+.buba-ribbon-dot {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  background: radial-gradient(circle, var(--buba-text-faint) 0 4px, transparent 4.5px);
+}
+body.is-phone .buba-ribbon-line {
+  line-height: var(--buba-person-talk);
+}
+body.is-phone .buba-ribbon-dot {
+  width: var(--buba-person-talk);
+  height: var(--buba-person-talk);
+}
+.buba-ribbon-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.buba-ribbon-who {
+  color: var(--buba-text);
+  font-weight: var(--buba-weight-name);
+}
+.buba-ribbon-time,
+.buba-ribbon-back {
+  margin-inline-start: var(--size-4-2);
+}
+.buba-ribbon-time {
+  font-size: var(--buba-size-small);
+  color: var(--buba-text-faint);
+}
+.buba-ribbon-back {
+  color: var(--buba-accent);
+  cursor: var(--cursor);
+}
+.buba-ribbon-back:hover {
+  text-decoration: underline;
+}

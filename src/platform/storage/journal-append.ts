@@ -4,6 +4,7 @@
 // with the fragment. The fragment stays a separate broken line that the journal parser skips and counts. Only
 // types come from `obsidian`: the test substitutes an in-memory vault adapter.
 import type { DataAdapter } from 'obsidian';
+import type { JournalGuard } from '../../core/storage/types.ts';
 
 // Appends to one vault run one at a time: without a queue, two first appends at once would both see no file,
 // and the second `write` would overwrite the first.
@@ -63,11 +64,15 @@ export function appendJournal(
   adapter: Pick<DataAdapter, 'exists' | 'write' | 'append'>,
   file: string,
   text: string,
+  canAppend?: () => boolean,
+  guard?: JournalGuard,
 ): Promise<string> {
   return serialJournal(adapter, async () => {
     let known = tails.get(adapter);
     if (!known) tails.set(adapter, (known = new Map<string, boolean>()));
     const exists = await adapter.exists(file);
+    if (guard) await guard();
+    if (canAppend && !canAppend()) return '';
     const memory = heldOf(adapter);
     // Own journal is in memory but gone from disk (data folder deleted, restore not done yet): write the old
     // text first, then the new lines, otherwise the disk would keep only the new line and lose the history.

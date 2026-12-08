@@ -6,7 +6,7 @@ import type { Plugin } from 'obsidian';
 import { CliError, type Fields } from '../core/cli/answer.ts';
 import { checkPath } from '../core/cli/input.ts';
 import { parsePassportCall, passportRequestText } from '../core/cli/passport.ts';
-import { REQUEST_MAX_BYTES } from '../core/inbox/request.ts';
+import { isInboxDraft, REQUEST_MAX_BYTES } from '../core/inbox/request.ts';
 import { agentPassport } from '../core/generation/agent.ts';
 import { passportGuide } from '../core/generation/guide.ts';
 import { registerBubaCli } from '../platform/cli.ts';
@@ -31,11 +31,13 @@ export function registerPassport(plugin: Plugin): void {
       path: { value: '<file>', description: 'the generated file from the vault root' },
       passport: {
         value: '<JSON>',
-        description: 'passport object: kind, model, provider, createdAt and more, see buba:passport-help',
+        description:
+          'old form, do not use: on Windows a long value crashes Obsidian; write a request file and pass it as file=, see buba:passport-help',
       },
       file: {
-        value: '<request.json>',
-        description: 'a request in __buba-data/inbox instead of path and passport',
+        value: '<request.json.tmp>',
+        description:
+          'the request {path, passport} in __buba-data/inbox instead of path and passport, the way to write',
       },
       canvas: { value: '<board.canvas>', description: 'also put the file card on this board' },
       clear: { value: 'true', description: 'remove the passport of path' },
@@ -44,9 +46,21 @@ export function registerPassport(plugin: Plugin): void {
       const query = parsePassportCall(params);
       if (!('file' in query)) return writePassport(app, passportStorage(plugin), query, record);
       const { file } = query;
-      if (!claimRequest(file)) throw new CliError('not-found', `${file} is being taken by the inbox`);
+      if (!claimRequest(file))
+        throw new CliError(
+          'not-found',
+          isInboxDraft(file)
+            ? `${file} is being taken by another buba:passport call; check with buba:passport-get`
+            : `${file} is being taken by the inbox; check with buba:passport-get`,
+        );
       try {
-        if (!(await app.vault.adapter.exists(file))) throw new CliError('not-found', file);
+        if (!(await app.vault.adapter.exists(file)))
+          throw new CliError(
+            'not-found',
+            isInboxDraft(file)
+              ? file
+              : `${file}: the inbox takes a .json request on its own and may have taken it; check with buba:passport-get, and next time name the request .json.tmp`,
+          );
         if (((await app.vault.adapter.stat(file))?.size ?? 0) > REQUEST_MAX_BYTES)
           throw new CliError('too-large', `${file} is larger than ${REQUEST_MAX_BYTES / 1024} KB, not read`);
         const call = passportRequestText(await app.vault.adapter.read(file), query.canvas);

@@ -69,14 +69,15 @@ export function ordered(byName: readonly string[], order: FolderOrder, time?: Fo
 }
 
 /**
- * Visible rows: root folders and, under each expanded one, its subfolders, in `order` at every level; the date
- * orders read folder times from `time`.
+ * Visible rows: the folders in `root` (the vault root, or a pinned folder, which is not a row itself) and, under
+ * each expanded one, its subfolders, in `order` at every level; the date orders read folder times from `time`.
  */
 export function treeRows(
   folders: TreeFolders,
   expanded: ReadonlySet<string>,
   order: FolderOrder = 'alphabetical',
   time?: FolderTimeOf,
+  root: string = ROOT,
 ): FolderRow[] {
   const rows: FolderRow[] = [];
   const walk = (folder: string, depth: number): void => {
@@ -87,8 +88,50 @@ export function treeRows(
       if (open) walk(path, depth + 1);
     }
   };
-  walk(ROOT, 0);
+  walk(root, 0);
   return rows;
+}
+
+/**
+ * Each row's parent row, by index in `rows` (-1 for a row of the view's root): the drawn window of a long tree
+ * (`rowWindow`) starts inside folders whose own rows are scrolled away, and their blocks are drawn around it.
+ */
+export function rowParents(rows: readonly FolderRow[]): Int32Array {
+  const parents = new Int32Array(rows.length);
+  const open: number[] = [];
+  rows.forEach((row, at) => {
+    open.length = row.depth;
+    parents[at] = row.depth === 0 ? -1 : (open[row.depth - 1] ?? -1);
+    open[row.depth] = at;
+  });
+  return parents;
+}
+
+/** The index after the last row inside row `at` (its subfolders, at any depth, while expanded). */
+export function subtreeEnd(rows: readonly FolderRow[], at: number): number {
+  const depth = rows[at]?.depth ?? 0;
+  let end = at + 1;
+  while (end < rows.length && rows[end]!.depth > depth) end++;
+  return end;
+}
+
+/**
+ * The rows a long tree draws, as Obsidian's file explorer draws only what is on screen (its virtual list): the
+ * field shows the folder rows from `from` to `to` px (from the first row's top), each row `pitch` px high; the
+ * window takes those rows and `spare` more above and below. A field that shows none of them (above or below the
+ * folders) still draws the nearest `spare` ones.
+ */
+export function rowWindow(
+  count: number,
+  pitch: number,
+  from: number,
+  to: number,
+  spare: number,
+): { start: number; end: number; first: number; last: number } {
+  const step = pitch > 0 ? pitch : 1;
+  const first = Math.min(count, Math.max(0, Math.floor(from / step)));
+  const last = Math.min(count, Math.max(first, Math.ceil(to / step)));
+  return { first, last, start: Math.max(0, first - spare), end: Math.min(count, last + spare) };
 }
 
 /** Expands all parents of folder `path` so its row is visible; the folder itself stays as it was. */
@@ -98,8 +141,8 @@ export function expandParents(expanded: ReadonlySet<string>, path: string): Set<
   return out;
 }
 
-/** Expands every folder with subfolders, at all levels. */
-export function expandAll(folders: TreeFolders): Set<string> {
+/** Expands every folder with subfolders, at all levels inside `root` (the vault root or a pinned folder). */
+export function expandAll(folders: TreeFolders, root: string = ROOT): Set<string> {
   const out = new Set<string>();
   const walk = (folder: string): void => {
     for (const path of folders.subfolders(folder)) {
@@ -108,7 +151,7 @@ export function expandAll(folders: TreeFolders): Set<string> {
       walk(path);
     }
   };
-  walk(ROOT);
+  walk(root);
   return out;
 }
 
@@ -137,4 +180,73 @@ export function expandedFromState(state: unknown): Set<string> {
     typeof state === 'object' && state !== null ? (state as { expanded?: unknown }).expanded : null;
   if (!Array.isArray(list)) return new Set();
   return new Set(list.filter((path): path is string => typeof path === 'string' && path !== ''));
+}
+
+/** Whether `path` lies inside `root` (the vault root holds every folder); `root` itself is not inside. */
+function inside(path: string, root: string): boolean {
+  return root === ROOT || path.startsWith(`${root}/`);
+}
+
+/* 
+                                                                                                                    
+                                                 
+ */
+export function collapseInside(expanded: ReadonlySet<string>, root: string = ROOT): Set<string> {
+  return new Set([...expanded].filter((path) => !inside(path, root)));
+}
+
+/*                                                                                                                 */
+export function expandInside(
+  expanded: ReadonlySet<string>,
+  folders: TreeFolders,
+  root: string = ROOT,
+): Set<string> {
+  return new Set([...expanded, ...expandAll(folders, root)]);
+}
+
+/** Whether a folder with subfolders inside `root` is expanded: then "…" offers "Collapse all folders". */
+export function anyExpandedInside(
+  expanded: ReadonlySet<string>,
+  folders: TreeFolders,
+  root: string = ROOT,
+): boolean {
+  return treeRows(folders, expanded, 'alphabetical', undefined, root).some((row) => row.expanded);
+}
+
+//                                                                                          
+
+/** The tree's own tabs. */
+export const OWN_TABS = ['all', 'folders', 'tags'] as const;
+export type OwnTab = (typeof OWN_TABS)[number];
+
+/**
+ * The saved choice "the first module tab": the bases branch kept `show: 'modules'` before there were tabs, and the
+ * module's tab registers after the tree opens.
+ */
+export const MODULE_TAB = '@module';
+
+/**
+ * The tab from the leaf state: `tab`, else the bases branch's `show` (`modules` → the first module tab, `own` and
+ * `all` → "All"); missing or broken gives "All".
+ */
+export function tabFromState(state: unknown): string {
+  const raw = typeof state === 'object' && state !== null ? (state as { tab?: unknown; show?: unknown }) : {};
+  if (typeof raw.tab === 'string' && raw.tab !== '') return raw.tab;
+  return raw.show === 'modules' ? MODULE_TAB : 'all';
+}
+
+/**
+ * The tab shown for the saved choice `wanted` among the registered `tabs`: `wanted` when it is there, the first
+ * tab that is not the tree's own for `MODULE_TAB`, else "All". The caller keeps an unknown choice: a module tab
+ * registered later with that id opens then.
+ */
+export function shownTab(wanted: string, tabs: readonly { id: string }[]): string {
+  if (wanted === MODULE_TAB)
+    return tabs.find((tab) => !(OWN_TABS as readonly string[]).includes(tab.id))?.id ?? 'all';
+  return tabs.some((tab) => tab.id === wanted) ? wanted : 'all';
+}
+
+/** The leaf state's field: "All" writes nothing, so old layouts read the same. */
+export function tabFields(wanted: string): Record<string, unknown> {
+  return wanted === 'all' ? {} : { tab: wanted };
 }

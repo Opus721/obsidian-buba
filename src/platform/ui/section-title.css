@@ -1,0 +1,100 @@
+/*                                                                                       */
+.buba-section-title {
+  padding: var(--buba-gap-pair) 0 var(--buba-gap);
+  font-size: var(--buba-size);
+  font-weight: var(--buba-weight-title);
+  color: var(--buba-text);
+}
+
+/*                                                                                                               
+                                                                                                        */
+.buba-group-title {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--buba-gap-pair);
+  height: var(--buba-title-row);
+  margin: var(--buba-gap-group) 0 var(--buba-gap);
+  font-size: var(--buba-title-size);
+  font-weight: var(--buba-weight-name);
+  line-height: var(--line-height-tight);
+  color: var(--buba-title-color);
+}
+.buba-group-title.mod-first {
+  margin-top: var(--buba-gap);
+}
+.buba-group-title.mod-inset {
+  padding-inline: var(--buba-pad);
+}
+.buba-group-title-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/*                                                                                                                   
+                                                                            */
+.buba-group-title-action {
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  font-weight: var(--font-normal);
+  cursor: pointer;
+}
+.buba-group-title-action::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  inset-inline: calc(-1 * var(--buba-pad));
+  height: var(--buba-hit);
+  translate: 0 -50%;
+  border-radius: var(--buba-radius-pill);
+  pointer-events: none;
+}
+.buba-group-title-action:hover {
+  color: var(--buba-text);
+}
+.buba-group-title-action:hover::before {
+  background-color: var(--buba-pill-hover);
+}
+
+/*                                                                                                               
+                                                                                                             */
+.buba-base-pop-section {
+  display: flex;
+  align-items: flex-end;
+  height: var(--buba-title-row);
+  margin: var(--buba-gap-group) 0 var(--buba-gap);
+  padding: 0 var(--buba-pad);
+  font-size: var(--buba-title-size);
+  font-weight: var(--buba-weight-name);
+  line-height: var(--line-height-tight);
+  color: var(--buba-title-color);
+}
+:is(.buba-base-pop, .buba-base-settings-body, .buba-base-pop-page) > .buba-base-pop-section:first-child,
+.buba-base-pop-head + .buba-base-pop-section,
+.buba-base-picker-head + .buba-base-pop-section,
+.buba-base-pop > .buba-base-picker-input + .buba-base-pop-section,
+.buba-base-pop-sep + .buba-base-pop-section {
+  margin-top: var(--buba-gap);
+}
+/*                                                                              */
+.buba-rule + .buba-base-pop-section {
+  margin-top: 0;
+}
+
+/* A phone shows the same group title above results, field options and settings. Names may wrap, and
+   a section action (e.g. adding a status) must fit inside the heading instead of covering a choice. */
+.buba-base-pop.mod-sheet .buba-base-pop-section {
+  height: auto;
+  min-height: var(--buba-title-row);
+  align-items: center;
+  margin-block: var(--buba-gap-pair) var(--buba-gap);
+  font-size: var(--font-ui-small);
+  overflow-wrap: anywhere;
+}
+/* The action already fills a whole row. */
+.buba-base-pop.mod-sheet .buba-base-pop-section:has(> .buba-base-pop-btn) {
+  margin-block: 0;
+}

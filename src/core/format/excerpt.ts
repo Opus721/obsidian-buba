@@ -38,18 +38,18 @@ const DROPPED: readonly RegExp[] = [
 ];
 
 /** Line markup: what to replace with what, in order. */
-const MARKUP: readonly (readonly [RegExp, string])[] = [
+const MARKUP: readonly (readonly [RegExp, string, string?])[] = [
   // HTML tags without content; an unclosed tag at the end of what was read too. A tag does not span lines:
   // "a<b" and what follows is text, not a tag up to the next ">" further down.
   [/<\/?[a-zA-Z][^>\n]*(?:>|$)/g, ''],
   // Image and note embeds are not shown. Inside brackets: one line of at most 256 characters, otherwise 8 KB
   // of unclosed brackets makes the search quadratic.
-  [/!\[\[[^\]\n]{0,256}\]\]/g, ''],
-  [/!\[[^\]\n]{0,256}\]\([^)\n]{0,256}\)/g, ''],
+  [/!\[\[[^\]\n]{0,256}\]\]/g, '', ']]'],
+  [/!\[[^\]\n]{0,256}\]\([^)\n]{0,256}\)/g, '', ')'],
   // Links become their text.
-  [/\[\[[^\]|\n]{0,256}\|([^\]\n]{0,256})\]\]/g, '$1'],
-  [/\[\[([^\]\n]{0,256})\]\]/g, '$1'],
-  [/\[([^\]\n]{0,256})\]\([^)\n]{0,256}\)/g, '$1'],
+  [/\[\[[^\]|\n]{0,256}\|([^\]\n]{0,256})\]\]/g, '$1', ']]'],
+  [/\[\[([^\]\n]{0,256})\]\]/g, '$1', ']]'],
+  [/\[([^\]\n]{0,256})\]\([^)\n]{0,256}\)/g, '$1', ')'],
   // Code fence lines are removed; the code itself stays.
   [/^[ \t]*(?:`{3,}|~{3,}).*$/gm, '\u0000'],
   // Quotes and callouts: the `>` marks and the callout header `[!note]`.
@@ -80,7 +80,10 @@ export function excerptText(text: string, ext: string): string {
   if (ext.toLowerCase() === 'md') {
     body = body.replace(FRONT_MATTER, '');
     for (const pattern of DROPPED) body = body.replace(pattern, '');
-    for (const [pattern, replacement] of MARKUP) body = body.replace(pattern, replacement);
+    // A truncated head with no closing token cannot match a link. Check the current body at each step:
+    // earlier replacements may join delimiters, and their order/meaning must stay the same.
+    for (const [pattern, replacement, closing] of MARKUP)
+      if (!closing || body.includes(closing)) body = body.replace(pattern, replacement);
   }
   const lines: string[] = [];
   for (const raw of body.split(/\r\n|\r|\n/)) {

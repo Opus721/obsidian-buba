@@ -1,0 +1,47 @@
+/*                                                                                                                 
+                                                                                                                   
+                                                                      */
+.buba-fold-mark {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: var(--buba-fold-mark);
+  height: var(--buba-fold-mark);
+  color: var(--buba-text-quiet);
+}
+.buba-fold-triangle {
+  flex: none;
+  width: var(--buba-fold-mark);
+  height: var(--buba-fold-mark);
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  transition: transform var(--buba-fold) var(--buba-ease);
+}
+/* In a tree row's or a page's `collapse-icon` the triangle takes the quiet colour itself: Obsidian colours only its own
+   `svg-icon` there. */
+.collapse-icon > .buba-fold-triangle {
+  color: var(--buba-text-quiet);
+}
+:is(.is-folded, .is-collapsed) > .buba-fold-triangle {
+  transform: rotate(-90deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .buba-fold-triangle {
+    transition: none;
+  }
+}
+
+button.buba-fold-button {
+  height: auto;
+  border: 0;
+  box-shadow: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+button.buba-fold-button:focus-visible {
+  outline: var(--buba-hairline-width) solid var(--buba-focus);
+  outline-offset: calc(-1 * var(--buba-hairline-width));
+}

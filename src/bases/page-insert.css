@@ -1,0 +1,49 @@
+/* The text of a page of the module (page-insert.ts, E8). */
+
+/* The long desktop menu scrolls with the wheel or scrollbar while the mouse can cross its rows. */
+body:not(.is-mobile) .menu-scroll.buba-page-menu-scroll {
+  overflow-y: auto;
+}
+
+/* The headings of the long context menu — «Formatting», «Paragraph», «Insert» — small, in the accent color, as the
+   section headings of Buba's settings; Obsidian's label (`.menu-item.is-label`) is larger than the items. A heading
+   after other items stands a little apart from them. */
+.menu-item.is-label:has(> .menu-item-title > .buba-menu-label-accent) {
+  color: var(--text-accent);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold);
+}
+.menu-item:not(:first-child).is-label:has(> .menu-item-title > .buba-menu-label-accent) {
+  margin-top: var(--size-4-2);
+}
+
+/* The «/» menu: Obsidian's suggestion rows, an icon in front, the Markdown to type at the right. */
+.buba-slash-item {
+  align-items: center;
+  gap: var(--size-4-2);
+}
+.buba-slash-icon {
+  display: inline-flex;
+  color: var(--icon-color);
+}
+
+/* The «Table of contents» block: the page's headings, indented by level; a press scrolls to one. */
+.buba-toc-block {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--size-4-1) 0;
+}
+.buba-toc-row {
+  padding: 2px var(--size-4-2) 2px calc(var(--size-4-2) + var(--buba-toc-depth, 0) * 16px);
+  border-radius: var(--radius-s);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.buba-toc-row:hover {
+  background-color: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+.buba-toc-empty {
+  color: var(--text-faint);
+}

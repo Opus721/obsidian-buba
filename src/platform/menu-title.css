@@ -66,3 +66,12 @@ body.theme-light:not(.is-phone) .menu {
 .buba-menu-own-off .buba-menu-own {
   display: none;
 }
+
+/*                                                                                                                 
+                                                                                                                     
+                                                                                                               
+                                                                */
+.menu-item.is-label:has(> .menu-item-title > .buba-menu-label) {
+  color: var(--buba-menu-quiet);
+  font-size: var(--font-ui-smaller);
+}

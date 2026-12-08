@@ -25,7 +25,7 @@ import {
 } from '../../core/tags/group-plan.ts';
 import { groupedName, tagGroup } from '../../core/tags/groups.ts';
 import { planRename, renameGroup, renameTag } from '../../core/tags/rename.ts';
-import { openColorPicker } from '../color/picker.ts';
+import { openColorPicker } from '../../platform/color/picker.ts';
 import { showRowMenu, type MenuAt } from '../../platform/row-menus.ts';
 import { ConfirmModal, GroupPickModal, MoveChoiceModal, NameModal } from './group-modals.ts';
 import { listedFiles, listedTags } from './listed.ts';
@@ -64,10 +64,13 @@ function pickColor(
   title: string,
   value: ColorValue | null,
   set: (value: ColorValue | null) => Promise<void>,
+  /*                                                                   */
+  near?: HTMLElement,
 ): void {
   openColorPicker(app, {
     title,
     value,
+    near,
     pinned: pinnedColorsOf(storage),
     onPick: (chosen) => void write(() => set(chosen), t('colorFailed'), 'color not set'),
   });
@@ -111,8 +114,13 @@ export function showGroupMenu(
       .setTitle(t('menuColor'))
       .setIcon('palette')
       .onClick(() =>
-        pickColor(app, storage, t('groupColor', { group }), color, (value) =>
-          storage.setGroupColor(group, value),
+        pickColor(
+          app,
+          storage,
+          t('groupColor', { group }),
+          color,
+          (value) => storage.setGroupColor(group, value),
+          at.row,
         ),
       ),
   );
@@ -220,9 +228,9 @@ export function openNewTag(app: App, storage: TagStorage, group: string | null, 
   ).open();
 }
 
-/**
- * Workspace event after a tag is created (the tag as data): the tag list shows it as the tree shows a new
- * folder, selected, its group expanded and the row scrolled into view (word of the owner 28.10 08:31).
+/* 
+                                                                                                          
+                                                                                                       
  */
 export const TAG_CREATED = 'buba:tag-created';
 
@@ -279,8 +287,13 @@ export function showTagMenu(
       .setTitle(t('menuColor'))
       .setIcon('palette')
       .onClick(() =>
-        pickColor(app, storage, t('tagColor', { tag }), storage.tagColor(tag), (value) =>
-          storage.setTagColor(tag, value),
+        pickColor(
+          app,
+          storage,
+          t('tagColor', { tag }),
+          storage.tagColor(tag),
+          (value) => storage.setTagColor(tag, value),
+          at.row,
         ),
       ),
   );
@@ -522,6 +535,7 @@ export function showTagsMenu(
           async (value) => {
             for (const tag of tags) await storage.setTagColor(tag, value);
           },
+          at.row,
         ),
       ),
   );
@@ -597,9 +611,9 @@ export function moveTags(
     moves.push({ from: tag, to: plan.to });
   }
   if (!moves.length) return;
-  // One line per merge while there are few; more become one line with their names, and the files of an
-  // exclusive group that lose a tag are counted once over all moved tags (word of the owner 27.10: the same
-  // line stood once per tag).
+  //                                                                                                   
+  //                                                                                                        
+  //                          
   const lines =
     merges.length <= MERGE_LINES
       ? merges

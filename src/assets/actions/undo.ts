@@ -71,6 +71,7 @@ import { settingsOf } from '../../platform/settings.ts';
 import type { BubaAssets } from '../api.ts';
 import { confirmLinkUpdates } from './links-setting.ts';
 import { confirmDeleteFiles, confirmDeleteFolders, referencesOf } from './menu-items.ts';
+import { markBubaModal } from '../../platform/ui/buba-modal.ts';
 
 type Kind = 'undo' | 'redo';
 
@@ -153,7 +154,7 @@ export function registerUndo(plugin: Plugin, assets: BubaAssets): void {
 }
 
 /**
- * Storage calls a user makes to change tags, ratings, comments, links and the looks of folders and tags. Buba
+ * Storage calls a user makes to change tags, ratings, comments, agent work notes, links and the looks of folders and tags. Buba
  * cannot undo them yet, so each is a stop on the undo stack (`recordFixed`); vault events that carry records
  * along go through other calls and are not stops.
  */
@@ -163,7 +164,10 @@ const FIXED = [
   'setRating',
   'addComment',
   'removeComment',
+  'editComment',
   'setCommentDone',
+  'addWork',
+  'removeWork',
   'setLink',
   'setTagColor',
   'setGroupColor',
@@ -174,6 +178,8 @@ const FIXED = [
   'setFolderIcon',
   'setFolderCover',
   'setFolderFrame',
+  'setFolderPin',
+  'setFolderPins',
 ] as const;
 
 /** Wraps the storage's change calls so each records a stop; unloading the plugin puts the calls back. */
@@ -278,6 +284,7 @@ class ConfirmUndoModal extends Modal {
 
   constructor(app: App, title: string, lines: readonly string[], done: (go: boolean) => void) {
     super(app);
+    markBubaModal(this);
     this.#title = title;
     this.#lines = lines;
     this.#done = done;

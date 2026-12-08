@@ -5,6 +5,7 @@
 // differences: `multiple`, and the input lives until `change` or `cancel` rather than 5 s after focus
 // returns, because an iOS Photos video takes longer to prepare.
 import { Platform } from 'obsidian';
+import './pick.css';
 
 /**
  * "Photos and videos" on iPhone: photos from the library arrive as JPEG. For an input limited to these image
@@ -29,14 +30,18 @@ type Activation = { userActivation?: { isActive: boolean } };
  * `electron.remote`, not a click): then no input is created and the answer is `false`, so the refusal is
  * visible.
  */
-export function pickFiles(win: Window, accept: string | null, onFiles: (files: File[]) => void): boolean {
+export function pickFiles(
+  win: Window,
+  accept: string | null,
+  onFiles: (files: File[]) => void,
+  { multiple = true } = {},
+): boolean {
   const activation = (win.navigator as Navigator & Activation).userActivation;
   if (Platform.isDesktopApp && activation?.isActive === false) return false;
   const doc = win.document;
-  const input = doc.body.createEl('input', { type: 'file' });
-  input.multiple = true;
+  const input = doc.body.createEl('input', { type: 'file', cls: 'buba-file-picker-input' });
+  input.multiple = multiple;
   if (accept !== null) input.accept = accept;
-  input.setCssStyles({ position: 'fixed', opacity: '0', zIndex: '-9999' });
   let timer = 0;
   let done = false;
   const back = (): void => {

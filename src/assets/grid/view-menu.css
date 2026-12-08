@@ -1,0 +1,26 @@
+.buba-grid-view-menu .buba-menu-row[aria-disabled='true'] {
+  opacity: var(--icon-opacity-disabled, 0.4);
+  pointer-events: none;
+}
+
+.buba-grid-view-menu .checkbox-container {
+  flex: none;
+  pointer-events: none;
+}
+
+.buba-grid-view-menu.mod-sheet .buba-menu-row {
+  min-height: 48px;
+}
+
+.buba-grid-view-menu.mod-sheet .buba-window-head-back {
+  min-width: var(--buba-touch);
+  min-height: var(--buba-touch);
+}
+
+.buba-grid-view-menu .buba-grid-size {
+  display: flex;
+  align-items: center;
+  gap: var(--buba-pad);
+  min-height: var(--buba-touch);
+  padding-inline: var(--buba-pad);
+}

@@ -31,6 +31,8 @@ import type { ColorValue } from '../color/value.ts';
 import { groupKey } from '../tags/groups.ts';
 import { formatLine, parseLine, type ParsedLine } from './journal.ts';
 import { refPaths, type Passport } from './passport.ts';
+import { foldWork, workOrder, type WorkNote } from './work.ts';
+import { readCommentSource } from './comment-source.ts';
 import {
   normalizeTag,
   tagKey,
@@ -41,6 +43,8 @@ import {
   type FolderLook,
   type GroupSettings,
   type KnownLine,
+  type Mark,
+  type PinnedFolder,
   type Rating,
   type TagCount,
   type TagTally,
@@ -65,6 +69,14 @@ interface Hop {
  * maps have no loops (a move onto a path clears the earlier move from it), but the limit would cut one too.
  */
 const MAX_HOPS = 64;
+
+/**
+ * How many edits deep a comment's chain of `replaces` is followed — by its thread, its fields kept by an edit
+ * (`inherited`) and its first version, which holds its reactions (`firstVersion`): one limit for all, so a comment its
+ * thread still shows never loses its reactions, verdict or owner's word (G02 R2). A longer chain is a hostile journal
+ * (external input, threat map scenario 16): walking it for each of its comments would take the index minutes.
+ */
+export const EDIT_DEPTH = 100;
 
 /** Whether the device recorded the move. */
 function recorded(hop: Hop, device: string): boolean {
@@ -93,6 +105,10 @@ interface Entry {
   rating: Rating;
   /** Fold step of the `rating.set` line; -1 if no rating was set. */
   rated: number;
+  /*                                                                */
+  mark: Mark | null;
+  /** Fold step of the `mark.set` line; -1 if no mark was set. */
+  marked: number;
   comments: Map<string, FileComment>;
   /** Last path fingerprint per device and the fold step of its line; the most recent comes last. */
   seen: Map<string, { size: number; mtime: number; step: number }>;
@@ -108,6 +124,8 @@ interface Entry {
   genStep: number;
   /** The path the record is on now: a reference finds the files whose passports name it. */
   home: string;
+  /** Agent work notes by id (work.ts); removed ones are cut by `removedWork` when read. */
+  work: Map<string, WorkNote>;
 }
 
 /** `seq` is the line's position: files by name, lines of a file in order; an own new line comes after all. */
@@ -158,11 +176,23 @@ export class RecordIndex implements Pick<
   private byName = new Map<string, string | Set<string>>();
   /** Tombstones: ids of removed comments, on any path. */
   private removed = new Set<string>();
+  /** Tombstones of agent work notes, like `removed`. */
+  private removedWork = new Set<string>();
   /**
    * Done flags: comment id -> flag of the last `comment.done` line in the common order. By id, like
    * tombstones, so the flag survives a file move and record merges.
    */
   private done = new Map<string, boolean>();
+  /** Who marked a comment done (`comment.done` `doneBy`, E8): by id, set and cleared with the flag. */
+  private doneBy = new Map<string, string>();
+  /**
+   * Reactions (`comment.react`, E8): first-version comment id -> `emoji` + `\n` + person -> the last line's state.
+   * By id, like done flags, so they survive a file move; by the first version, so an edit keeps them.
+   */
+  private reactions = new Map<
+    string,
+    Map<string, { emoji: string; person?: string; on: boolean; step: number }>
+  >();
   /** Tag spelling, from its first record. */
   private spelling = new Map<string, string>();
   /** Path -> the last move that took its record away. */
@@ -180,8 +210,22 @@ export class RecordIndex implements Pick<
    * spelling of a declared tag is in `spelling`.
    */
   private declared = new Map<string, boolean>();
-  /** Folder looks: folder path -> color, icon and cover; no key if there is no look. */
+  /** Folder looks: folder path -> color, icon, cover, frame and pin; no key if there is no look. */
   private looks = new Map<string, FolderLook>();
+  /**
+   * Folder path -> where a rename took it and the fold step of that line (`folderMovedTo`): a `file.move` of a
+   * folder holding records, or one write that moved a look field of the folder to another path (`lookMoves` of
+   * the store, also of builds before pins: the color and icon of a folder renamed by release 1.2.1).
+   */
+  private folderMoves = new Map<string, { to: string; step: number }>();
+  /** Folder path -> fold step of the line that last pinned it: a rename recorded before that is about another folder. */
+  private pinSteps = new Map<string, number>();
+  /** The look fields set by the write being folded (one write: one `at` and one device), to see a look move. */
+  private lookWrite: {
+    at: string;
+    dev: string;
+    sets: { key: string; field: string; value: unknown; used?: true }[];
+  } | null = null;
   /** Reference path -> records whose passport names it. */
   private refs = new Map<string, Set<Entry>>();
   /**
@@ -228,6 +272,11 @@ export class RecordIndex implements Pick<
       rating: entry.rating,
       comments: this.comments(entry),
     };
+  }
+
+  /** Whether the journal has a comment version, including removed versions. */
+  hasCommentVersion(path: string, id: string): boolean {
+    return this.entries.get(path)?.comments.has(id) ?? false;
   }
 
   /** File tags including those hidden by exclusivity, in the order set. */
@@ -408,6 +457,11 @@ export class RecordIndex implements Pick<
     return false;
   }
 
+  /** A file's colour mark; `null` if it has none. */
+  mark(path: string): Mark | null {
+    return this.entries.get(path)?.mark ?? null;
+  }
+
   /** A file's link; `null` if never set or removed. */
   link(path: string): string | null {
     return this.entries.get(path)?.link ?? null;
@@ -439,7 +493,29 @@ export class RecordIndex implements Pick<
       icon: look?.icon ?? null,
       cover: look?.cover ?? null,
       frame: look?.frame ?? null,
+      pin: look?.pin ?? null,
     };
+  }
+
+  /** Pinned folders by rank, equal ranks by path. */
+  pinnedFolders(): PinnedFolder[] {
+    const out: PinnedFolder[] = [];
+    for (const [path, look] of this.looks) if (look.pin !== null) out.push({ path, rank: look.pin });
+    return out.sort((a, b) => compare(a.rank, b.rank) || compare(a.path, b.path));
+  }
+
+  /* 
+                                                                                                                  
+                                                                                                                  
+                                                                                               
+   */
+  folderMovedTo(path: string): string | null {
+    const since = this.pinSteps.get(path) ?? -1;
+    for (let at = path; at !== ''; at = at.slice(0, Math.max(0, at.lastIndexOf('/')))) {
+      const move = this.folderMoves.get(at);
+      if (move && move.step > since) return move.to + path.slice(at.length);
+    }
+    return null;
   }
 
   /** Paths of folders with a look. */
@@ -471,10 +547,12 @@ export class RecordIndex implements Pick<
         ([path, entry]) =>
           entry.tags.size > 0 ||
           entry.rating > 0 ||
+          entry.mark !== null ||
           entry.link !== null ||
           entry.gen !== null ||
           this.refs.has(path) ||
-          this.comments(entry).length > 0,
+          this.comments(entry).length > 0 ||
+          this.workOf(entry).length > 0,
       )
       .map(([path]) => path);
   }
@@ -550,7 +628,10 @@ export class RecordIndex implements Pick<
     this.under = new Map();
     this.byName = new Map();
     this.removed = new Set();
+    this.removedWork = new Set();
     this.done = new Map();
+    this.doneBy = new Map();
+    this.reactions = new Map();
     this.spelling = new Map();
     this.moved = new Map();
     this.came = new Map();
@@ -559,6 +640,9 @@ export class RecordIndex implements Pick<
     this.pinned = new Map();
     this.declared = new Map();
     this.looks = new Map();
+    this.folderMoves = new Map();
+    this.pinSteps = new Map();
+    this.lookWrite = null;
     this.refs = new Map();
     this.refUnder = new Map();
     this.step = 0;
@@ -583,10 +667,35 @@ export class RecordIndex implements Pick<
         entry.rated = step;
         break;
       }
+      case 'mark.set': {
+        const entry = this.entry(line.path);
+        entry.mark = line.mark;
+        entry.marked = step;
+        break;
+      }
       case 'comment.add': {
         const { comments } = this.entry(line.path);
         if (!comments.has(line.id))
-          comments.set(line.id, { id: line.id, text: line.text, at: line.at, device: line.dev });
+          comments.set(line.id, {
+            id: line.id,
+            text: line.text,
+            at: line.when ?? line.at,
+            device: line.dev,
+            ...(line.source ? { source: readCommentSource(line.source)! } : {}),
+            ...(line.by ? { by: line.by } : {}),
+            ...(line.thread ? { thread: line.thread } : {}),
+            ...(line.quote ? { quote: line.quote } : {}),
+            ...(line.files ? { files: [...line.files] } : {}),
+            ...(line.replaces ? { replaces: line.replaces, edited: line.at } : {}),
+            ...(line.restores ? { restores: line.restores } : {}),
+            ...(line.role ? { role: line.role } : {}),
+            ...(line.person ? { person: line.person } : {}),
+            ...(line.kind ? { kind: line.kind } : {}),
+            ...(line.verdict ? { verdict: line.verdict } : {}),
+            ...(line.ownerWord ? { ownerWord: { ...line.ownerWord } } : {}),
+            ...(line.meta ? { meta: { ...line.meta } } : {}),
+            ...(line.idem ? { idem: line.idem } : {}),
+          });
         break;
       }
       case 'comment.remove':
@@ -594,8 +703,36 @@ export class RecordIndex implements Pick<
         break;
       case 'comment.done':
         this.done.set(line.id, line.done);
+        if (line.done && line.doneBy) this.doneBy.set(line.id, line.doneBy);
+        else this.doneBy.delete(line.id);
+        break;
+      case 'comment.react': {
+        let set = this.reactions.get(line.id);
+        if (!set) {
+          set = new Map<string, { emoji: string; person?: string; on: boolean; step: number }>();
+          this.reactions.set(line.id, set);
+        }
+        const key = `${line.emoji}\n${line.person ?? ''}`;
+        // A reaction set again keeps its first place; one taken off and set anew goes to the end.
+        const was = set.get(key);
+        set.set(key, {
+          emoji: line.emoji,
+          ...(line.person ? { person: line.person } : {}),
+          on: line.on,
+          step: was?.on && line.on ? was.step : step,
+        });
+        break;
+      }
+      case 'work.add':
+        foldWork(this.entry(line.path).work, line);
+        break;
+      case 'work.remove':
+        this.removedWork.add(line.id);
         break;
       case 'file.move':
+        // A folder holding records moved whole: a rename of the folder, as release 1.2.1 writes it.
+        if (this.under.has(line.path) && line.path !== line.to)
+          this.folderMoves.set(line.path, { to: line.to, step });
         this.move(line.path, line.to, line.dev);
         break;
       case 'file.seen': {
@@ -622,9 +759,11 @@ export class RecordIndex implements Pick<
       }
       case 'meta.set':
         if (line.kind === 'folder') {
+          this.lookMove(line, step);
           const look = { ...this.folderLook(line.key), [line.field]: line.value };
-          if (look.color === null && look.icon === null && look.cover === null && look.frame === null)
-            this.looks.delete(line.key);
+          const empty =
+            look.color === null && look.icon === null && look.cover === null && look.frame === null;
+          if (empty && look.pin === null) this.looks.delete(line.key);
           else this.looks.set(line.key, look);
         } else if (line.kind === 'palette') {
           if (line.value) this.pinned.set(line.key, step);
@@ -643,6 +782,33 @@ export class RecordIndex implements Pick<
         }
         break;
     }
+  }
+
+  /**
+   * Notes a rename seen in look lines: one write that set a field of folder `to` and cleared the same value of
+   * folder `from` (the store's `lookMoves`) moved `from` to `to`. A pin line notes when the folder was pinned.
+   * The writers put each move's sets before its clears (`lookMoves`, `pinMoves`), so a clear takes the nearest
+   * set before it not yet taken: two moves of one write with equal values (pins of equal ranks) do not mix.
+   */
+  private lookMove(line: Extract<KnownLine, { op: 'meta.set'; kind: 'folder' }>, step: number): void {
+    const { key, field, value, at, dev } = line;
+    if (this.lookWrite?.at !== at || this.lookWrite.dev !== dev) this.lookWrite = { at, dev, sets: [] };
+    if (value !== null) {
+      this.lookWrite.sets.push({ key, field, value });
+      if (field === 'pin') this.pinSteps.set(key, step);
+      return;
+    }
+    const was = this.folderLook(key)[field];
+    if (was === null) return;
+    const { sets } = this.lookWrite;
+    let to: (typeof sets)[number] | undefined;
+    for (let i = sets.length - 1; i >= 0 && !to; i--) {
+      const set = sets[i]!;
+      if (!set.used && set.field === field && set.value === was && set.key !== key) to = set;
+    }
+    if (!to) return;
+    to.used = true;
+    this.folderMoves.set(key, { to: to.key, step });
   }
 
   /** Group key of a tag by its key, memoized: tags repeat across thousands of files. */
@@ -844,6 +1010,8 @@ export class RecordIndex implements Pick<
         tags: new Map(),
         rating: 0,
         rated: -1,
+        mark: null,
+        marked: -1,
         comments: new Map(),
         seen: new Map(),
         from: null,
@@ -852,6 +1020,7 @@ export class RecordIndex implements Pick<
         gen: null,
         genStep: -1,
         home: path,
+        work: new Map(),
       };
       this.entries.set(path, entry);
       this.came.delete(path);
@@ -881,11 +1050,180 @@ export class RecordIndex implements Pick<
     }
   }
 
+  /** Agent work notes of a path, oldest first, without removed ones. */
+  work(path: string): WorkNote[] {
+    const entry = this.entries.get(path);
+    return entry ? this.workOf(entry) : [];
+  }
+
+  /** A work note with this id was deleted (`work.remove`), on any path. */
+  workRemoved(id: string): boolean {
+    return this.removedWork.has(id);
+  }
+
+  private workOf(entry: Entry): WorkNote[] {
+    return [...entry.work.values()].filter(({ id }) => !this.removedWork.has(id)).sort(workOrder);
+  }
+
   private comments(entry: Entry): FileComment[] {
+    const provenance = commentProvenance(entry.comments);
     return [...entry.comments.values()]
       .filter(({ id }) => !this.removed.has(id))
-      .map((comment) => (this.done.get(comment.id) ? { ...comment, done: true as const } : { ...comment }));
+      .map((comment) => {
+        const out: FileComment = { ...comment, ...inherited(entry.comments, comment) };
+        // Provenance is transitive independently of the bounded traversal for visual legacy fields below.
+        delete out.source;
+        Object.assign(out, provenance.get(comment.id));
+        if (out.source) {
+          out.source = readCommentSource(out.source)!;
+          if (out.source.originalQuote !== undefined) out.quote = out.source.originalQuote;
+          if (out.source.originalFiles !== undefined) out.files = [...out.source.originalFiles];
+        }
+        if (this.done.get(comment.id)) {
+          out.done = true;
+          const by = this.doneBy.get(comment.id);
+          if (by) out.doneBy = by;
+        }
+        const first = firstVersion(entry.comments, comment);
+        if (first !== comment.id) out.first = first;
+        const reactions = [...(this.reactions.get(first)?.values() ?? [])]
+          .filter((r) => r.on)
+          .sort((a, b) => a.step - b.step)
+          .map((r) => (r.person ? { emoji: r.emoji, person: r.person } : { emoji: r.emoji }));
+        if (reactions.length) out.reactions = reactions;
+        return out;
+      });
   }
+}
+
+/**
+ * Resolve immutable source once for the whole comment DAG, including removed versions. Two edges per comment,
+ * no recursion or unbounded walk per version: O(comments + edges), independent of chain length/delivery order.
+ * Missing parents, cycles and conflicting source identities are unknown, never implicitly local authorship.
+ */
+function commentProvenance(
+  comments: ReadonlyMap<string, FileComment>,
+): Map<string, Pick<FileComment, 'source' | 'provenanceUnknown'>> {
+  type Provenance = Pick<FileComment, 'source' | 'provenanceUnknown'>;
+  const unknown: Provenance = { provenanceUnknown: true };
+  const result = new Map<string, Provenance>();
+  const children = new Map<string, string[]>();
+  const waiting = new Map<string, { parents: string[]; left: number; missing: boolean }>();
+  for (const c of comments.values()) {
+    if (c.source) {
+      result.set(c.id, { source: c.source });
+      continue;
+    }
+    const parents = [...new Set([c.restores, c.replaces].filter((id): id is string => !!id))];
+    if (!parents.length) {
+      result.set(c.id, {});
+      continue;
+    }
+    const present = parents.filter((id) => comments.has(id));
+    if (!present.length) {
+      result.set(c.id, unknown);
+      continue;
+    }
+    waiting.set(c.id, { parents, left: present.length, missing: present.length !== parents.length });
+    for (const parent of present) {
+      const list = children.get(parent) ?? [];
+      list.push(c.id);
+      children.set(parent, list);
+    }
+  }
+  const queue = [...result.keys()];
+  for (let at = 0; at < queue.length; at++) {
+    for (const id of children.get(queue[at]!) ?? []) {
+      const state = waiting.get(id);
+      if (!state || --state.left > 0) continue;
+      waiting.delete(id);
+      const parents = state.parents.map((parent) => result.get(parent) ?? unknown);
+      const sources = parents.flatMap((parent) => (parent.source ? [parent.source] : []));
+      const identities = new Set(
+        sources.map((source) =>
+          JSON.stringify([source.workspace, source.id, source.author?.id, source.onBehalfOf?.id]),
+        ),
+      );
+      result.set(
+        id,
+        identities.size > 1 || state.missing || parents.some((parent) => parent.provenanceUnknown)
+          ? unknown
+          : sources.length
+            ? { source: sources[0]! }
+            : {},
+      );
+      queue.push(id);
+    }
+  }
+  for (const id of waiting.keys()) result.set(id, unknown);
+  return result;
+}
+
+/**
+ * What an edit keeps of the comment it replaces: its place in a thread, quote, files and author, and an agent's
+ * verdict, the owner's word, its own data and its once-only key (G02: a phone on 1.3.0 edits with a plain line).
+ */
+const KEPT_BY_EDIT = [
+  'source',
+  'thread',
+  'quote',
+  'files',
+  'by',
+  'role',
+  'person',
+  'kind',
+  'verdict',
+  'ownerWord',
+  'meta',
+  'idem',
+] as const;
+
+/** A kept field, copied: an edit's comment does not share an array or an object with the version it replaces. */
+function keptCopy(value: unknown): unknown {
+  if (value && typeof value === 'object' && 'kind' in value && value.kind === 'linear')
+    return readCommentSource(value) ?? value;
+  if (Array.isArray(value)) return [...(value as unknown[])];
+  if (value && typeof value === 'object') return { ...(value as Record<string, unknown>) };
+  return value;
+}
+
+/**
+ * The fields an edit line left out but the comment it `replaces` has: a build that knows only plain comments (Buba
+ * 1.3.0 on a phone) edits an answer in a thread with a line without `thread`, `quote`, `files` or `by`, and the
+ * answer would drop out of its thread and lose its quote, files and agent label. The nearest earlier version that
+ * has a field gives it; a field the edit line has stays its own. At most `EDIT_DEPTH` versions back (G02).
+ */
+function inherited(comments: ReadonlyMap<string, FileComment>, comment: FileComment): Partial<FileComment> {
+  const out: Partial<Record<(typeof KEPT_BY_EDIT)[number], unknown>> = {};
+  const seen = new Set([comment.id]);
+  let at = comment;
+  for (let hops = 0; hops < EDIT_DEPTH; hops++) {
+    if (!at.replaces || !comments.has(at.replaces) || seen.has(at.replaces)) break;
+    seen.add(at.replaces);
+    at = comments.get(at.replaces)!;
+    for (const key of KEPT_BY_EDIT)
+      if (comment[key] === undefined && out[key] === undefined && at[key] !== undefined)
+        out[key] = keptCopy(at[key]);
+  }
+  return out as Partial<FileComment>;
+}
+
+/**
+ * The id of a comment's first version: back along `replaces` (an edit), else `restores` (brought back after removal),
+ * while that comment is known on the record (spine §4.7: the comment's lasting number, so reactions outlive an edit
+ * and an undone removal). A broken chain stops at the last known one; a loop stops where it closes; a chain longer
+ * than `EDIT_DEPTH` (a hostile journal, G02) stops there.
+ */
+export function firstVersion(comments: ReadonlyMap<string, FileComment>, comment: FileComment): string {
+  const seen = new Set([comment.id]);
+  let at = comment;
+  for (let hops = 0; hops < EDIT_DEPTH; hops++) {
+    const back = [at.replaces, at.restores].find((id) => id && comments.has(id) && !seen.has(id));
+    if (!back) return at.id;
+    seen.add(back);
+    at = comments.get(back)!;
+  }
+  return at.id;
 }
 
 /**
@@ -897,9 +1235,14 @@ function merge(target: Entry, source: Entry): void {
   for (const [key, step] of source.tags.entries())
     target.tags.set(key, Math.max(target.tags.get(key) ?? -1, step));
   for (const [id, comment] of source.comments) if (!target.comments.has(id)) target.comments.set(id, comment);
+  for (const [id, note] of source.work) if (!target.work.has(id)) target.work.set(id, note);
   if (source.rated > target.rated) {
     target.rating = source.rating;
     target.rated = source.rated;
+  }
+  if (source.marked > target.marked) {
+    target.mark = source.mark;
+    target.marked = source.marked;
   }
   if (source.linked > target.linked) {
     target.link = source.link;

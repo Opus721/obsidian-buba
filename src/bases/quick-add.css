@@ -1,0 +1,60 @@
+/* Quick add of a task (stage 6): the line, then what was read from it — the title and chips. */
+.buba-quick-add .modal-header {
+  margin-bottom: var(--size-4-3);
+}
+
+.buba-quick-add .modal-title {
+  color: var(--buba-text);
+  font-size: var(--buba-size);
+  font-weight: var(--buba-weight-title);
+}
+
+.buba-quick-add-preview {
+  margin-top: var(--size-4-2);
+}
+.buba-quick-add-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-1);
+}
+.buba-quick-add-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-s);
+  background-color: var(--background-modifier-hover);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.buba-quick-add-chip-icon {
+  display: inline-flex;
+}
+.buba-quick-add-chip-icon:not(.buba-base-priority-mark) > svg {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+}
+.buba-quick-add-chip.mod-warning {
+  color: var(--text-warning);
+}
+/* Projects offered after `#`: a list under the line, as Obsidian's suggestions. */
+.buba-quick-add-suggest {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--size-4-1);
+  padding: var(--size-4-1);
+  border-radius: var(--radius-m);
+  background-color: var(--background-secondary);
+}
+.buba-quick-add-option {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  padding: var(--size-4-1) var(--size-4-2);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+.buba-quick-add-option:hover,
+.buba-quick-add-option.is-selected {
+  background-color: var(--background-modifier-hover);
+}

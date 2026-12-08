@@ -18,6 +18,8 @@ export const TREE_NAME_FOLDER = 'buba-tree-name-folder';
 export const TREE_NAME_TAG = 'buba-tree-name-tag';
 /** Long names in the trees on one line, cut with "…" (src/assets/tree/tree.css). */
 export const TREE_NAME_ONE_LINE = 'buba-tree-name-one-line';
+/** The parent's path after a pinned folder's name (src/assets/tree/pins.css). */
+export const TREE_PIN_PATH = 'buba-tree-pin-path';
 /** Folder tile look in the grid, one class per option (src/assets/grid/tiles.css). */
 export const FOLDER_TILE_PEEK = 'buba-folder-tile-peek';
 export const FOLDER_TILE_SOLID = 'buba-folder-tile-solid';
@@ -45,6 +47,7 @@ export const TREE_LOOK_CLASSES = [
   TREE_NAME_FOLDER,
   TREE_NAME_TAG,
   TREE_NAME_ONE_LINE,
+  TREE_PIN_PATH,
   FOLDER_TILE_PEEK,
   FOLDER_TILE_SOLID,
   FOLDER_TILE_ONE,
@@ -77,6 +80,7 @@ export function applyTreeLook(settings: unknown, body: HTMLElement | null = main
   body.toggleClass(TREE_NAME_FOLDER, look.treeFolderNameColor);
   body.toggleClass(TREE_NAME_TAG, look.treeTagNameColor);
   body.toggleClass(TREE_NAME_ONE_LINE, look.treeNameOneLine);
+  body.toggleClass(TREE_PIN_PATH, look.treePinPath);
   // One picture is the files-inside tile with a single card: it takes both classes.
   body.toggleClass(FOLDER_TILE_PEEK, look.folderTile !== 'solid');
   body.toggleClass(FOLDER_TILE_ONE, look.folderTile === 'one');

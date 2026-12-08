@@ -1,0 +1,118 @@
+/* The same line box centers every label and relation, without per-type optical offsets. */
+.buba-chip:is(.buba-base-rel, .buba-base-pill, .buba-option-chip),
+.buba-relation-chips > button.buba-chip-count.mod-more:not(.is-hidden) {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  gap: var(--buba-gap);
+  max-width: 100%;
+  height: var(--buba-relation-height);
+  padding-inline: var(--buba-relation-pad);
+  border-radius: var(--buba-radius-pill);
+  font-size: var(--buba-relation-font);
+  line-height: var(--buba-relation-line);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Native theme buttons can impose their own minimum above the chip height. */
+.buba-relation-chips > button.buba-chip-count.mod-more {
+  min-height: var(--buba-relation-height);
+  max-height: var(--buba-relation-height);
+  min-width: 0;
+  justify-content: center;
+  align-self: center;
+  font-weight: var(--font-normal);
+}
+/* The file strip and relation preview use the same visible surface as the adjacent linked value. */
+.buba-base-page-files.mod-strip > .buba-chip.buba-base-page-files-more,
+.buba-relation-chips > button.buba-chip-count.mod-more,
+.buba-chip.buba-base-rel {
+  border: var(--buba-hairline-width) solid var(--buba-hairline);
+  background-color: var(--buba-relation-surface, var(--buba-relation-rest-fill));
+  /* Keep opaque overlapping values, with the same hover/selection tint as their row. */
+  background-image: linear-gradient(
+    var(--buba-base-row-fill, transparent),
+    var(--buba-base-row-fill, transparent)
+  );
+}
+.buba-chip.buba-base-rel {
+  text-decoration: none;
+}
+.buba-chip > .buba-chip__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: inherit;
+}
+.buba-chip > .buba-chip__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--buba-relation-icon);
+  height: var(--buba-relation-icon);
+}
+.buba-chip > .buba-chip__icon svg {
+  width: var(--buba-relation-icon);
+  height: var(--buba-relation-icon);
+}
+
+/* The text and the painted chip scale together. Touch targets belong to the surrounding control. */
+body.is-phone
+  :is(
+    .buba-base-page-heading,
+    .buba-base-page-props,
+    .buba-base-table,
+    .buba-base-list,
+    .buba-base-board,
+    .buba-base-picker,
+    .buba-base-rel-prop,
+    .buba-base-metadata-panel,
+    .buba-base-link-preview
+  ) {
+  --buba-relation-font: var(--font-ui-medium);
+  --buba-relation-line: 1.3;
+  --buba-relation-height: calc(1.3 * var(--font-ui-medium) + 2 * var(--buba-gap));
+}
+/* Shared option colors: the hue colors both the surface and the lettering. A missing color
+   uses the same neutral surface as an uncolored table choice. */
+.buba-option-chip {
+  --buba-base-pill-text: var(--text-normal);
+  --buba-base-pill: var(--text-faint);
+  --buba-base-pill-bg: color-mix(in srgb, var(--buba-base-pill) 30%, transparent);
+  color: var(--buba-base-pill-text, var(--text-normal));
+  background-color: var(--buba-base-pill-bg);
+}
+.buba-option-chip.is-toned {
+  --buba-base-pill-bg: color-mix(in srgb, var(--buba-base-pill) 16%, transparent);
+  --buba-base-pill-text: color-mix(
+    in srgb,
+    var(--buba-base-pill) var(--buba-option-text-light, 65%),
+    var(--text-normal)
+  );
+}
+.theme-dark .buba-option-chip.is-toned {
+  --buba-base-pill-bg: color-mix(in srgb, var(--buba-base-pill) 18%, transparent);
+  --buba-base-pill-text: color-mix(
+    in srgb,
+    var(--buba-base-pill) var(--buba-option-text-dark, 100%),
+    var(--text-normal)
+  );
+}
+/* Preserve the established representation of a non-option summary. */
+:is(.buba-base-page-heading, .buba-base-page-proplist, .buba-base-picker)
+  .buba-chip.buba-base-pill[data-color]:not(.buba-option-chip) {
+  border: var(--buba-hairline-width) solid var(--buba-hairline);
+  background-color: var(--buba-relation-rest-fill);
+}
+:is(.buba-base-page-heading, .buba-base-page-proplist, .buba-base-picker)
+  .buba-chip.buba-base-pill[data-color]:not(.buba-option-chip)::before {
+  content: '';
+  flex: none;
+  inline-size: var(--buba-option-dot);
+  block-size: var(--buba-option-dot);
+  border-radius: 50%;
+  background-color: var(--buba-base-pill);
+}

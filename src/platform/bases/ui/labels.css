@@ -1,0 +1,16 @@
+/* «Option groups» in a multi-select's settings (option-sets.ts): a group a box — its name with delete, «Only one of the
+   group», the options it holds. */
+.buba-base-option-set {
+  margin: 4px 0;
+  padding: 4px;
+  border-radius: var(--radius-s);
+  background-color: var(--background-secondary);
+}
+.buba-base-option-set-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.buba-base-option-set-pills {
+  padding: 2px 6px 4px;
+}

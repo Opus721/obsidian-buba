@@ -1,19 +1,19 @@
-// Undo and redo of Buba's own actions. Core rule, no `obsidian` import. The stack lives in memory, like the
-// Obsidian canvas history (`history = new k7(100)`, app.js 1.14.4): 100 steps, a new action drops the redo
-// stack. As in a file manager (Explorer, Finder, Eagle), every Buba action is a step, so Ctrl+Z always takes
-// the last one: moving tiles by dropping them on a Buba tree folder, renaming, deleting files or folders,
-// creating (pasted copies, "Make a copy", a new folder, note, canvas or base, added files). Changes of tags,
-// ratings, comments and looks are steps too, but ones that cannot be undone (`FixedStep`): Ctrl+Z says so and
-// stops there instead of quietly undoing an older action; the next press goes on. As in a file manager, the
-// history lasts while Obsidian runs and an older step is undone without asking (word of the owner 27.10).
-// Before undo and redo every move is checked against
-// the disk: the same file is in place (size and modification time, or for notes and canvases the same file
-// object) and the destination is free; someone else's file is never touched. Created files go to the trash
-// only while they are as Buba made them (`checkCreated`). Deletion follows the Obsidian setting: a file comes
-// back from the Obsidian trash (`.trash`), not from the system trash or after "permanently delete", and the
-// notice says where it is. The moves and restores themselves are in src/platform/files/undo.ts.
+//                                                                                                          
+//                                                                                                         
+//                                                                                                           
+//                                                                                                        
+//                                                                                                           
+//                                                                                                            
+//                                                                                                          
+//                                                                                                        
+//                                                   
+//                                                                                                         
+//                                                                                                         
+//                                                                                                            
+//                                                                                                          
+//                                                                                              
 import { t } from '../i18n/dict/actions.ts';
-import type { BubaStorage, FileLinks } from '../storage/types.ts';
+import type { BubaStorage, FileLinks, FileMarks, FilePassports, FileWork } from '../storage/types.ts';
 import type { MoveOp } from './journal.ts';
 
 /** Stack depth, as in the Obsidian canvas. */
@@ -65,13 +65,18 @@ export type CreateWhat = 'copy' | 'duplicate' | 'folder' | 'file' | 'import';
  * lives while the item stays at its path, a new item at the path is another object) and a file's size
  * (`null` for a folder).
  */
-export type Made = { path: string; item: object; size: number | null };
+export type Made = { path: string; item: object; size: number | null; mtime?: number };
 /** A created file or folder: its path and its whole tree as made, the item itself first. */
-export type CreateOp = { path: string; tree: readonly Made[] };
+export type CreateOp = { path: string; tree: readonly Made[]; content?: string | null };
 /** Creating files or folders in `place` (the folder's name as shown, the vault name for the root). */
 export type CreateStep = { kind: 'create'; what: CreateWhat; place: string; ops: CreateOp[] };
 /** An undone create step on the redo stack: what went to the trash, to bring back on redo. */
-export type UncreateStep = { kind: 'uncreate'; what: CreateWhat; place: string; ops: TrashOp[] };
+export type UncreateStep = {
+  kind: 'uncreate';
+  what: CreateWhat;
+  place: string;
+  ops: (TrashOp & { content?: string | null })[];
+};
 /**
  * A change Buba cannot undo yet (tags, ratings, comments, looks of folders and tags): a stop on the undo
  * stack, so Ctrl+Z does not quietly undo an older action instead.
@@ -210,7 +215,7 @@ const nameOf = (path: string): string => path.slice(path.lastIndexOf('/') + 1);
 const parentOf = (path: string): string => path.slice(0, Math.max(0, path.lastIndexOf('/')));
 
 /** Why undoing a create skips an item: `missing` (gone), `changed` (changed since Buba made it). */
-export type CreatedUnchecked = { op: CreateOp; why: 'missing' | 'changed' };
+export type CreatedUnchecked = { op: CreateOp; why: 'missing' | 'changed' | 'unverified' };
 
 /**
  * Which created items can go to the trash now: the same objects at the same paths, file sizes as made, and
@@ -234,11 +239,22 @@ export function checkCreated(
 function sameTree(now: readonly Made[], then: readonly Made[]): boolean {
   if (now.length !== then.length) return false;
   const made = new Map(then.map((each) => [each.path, each]));
-  return now.every(({ path, item, size }) => {
+  return now.every(({ path, item, size, mtime }) => {
     const was = made.get(path);
-    return was !== undefined && was.item === item && was.size === size;
+    return (
+      was !== undefined &&
+      was.item === item &&
+      was.size === size &&
+      (was.mtime === undefined || was.mtime === mtime)
+    );
   });
 }
+
+const CREATED_WHY = {
+  missing: 'createdMissing',
+  changed: 'createdChanged',
+  unverified: 'createdUnverified',
+} as const satisfies Record<CreatedUnchecked['why'], string>;
 
 /** Undo lines of a create step: "path — why", names as text only. */
 export function createdLines(
@@ -247,7 +263,10 @@ export function createdLines(
 ): string[] {
   return [
     ...skipped.map(({ op, why }) =>
-      t('pathReason', { path: op.path, reason: t(why === 'missing' ? 'createdMissing' : 'createdChanged') }),
+      t('pathReason', {
+        path: op.path,
+        reason: t(CREATED_WHY[why]),
+      }),
     ),
     ...failed.map(({ from, error }) => t('pathReason', { path: from, reason: error })),
   ];
@@ -466,20 +485,35 @@ export function checkRestores(
 }
 
 /** Plugin storage as the restore order reads it: path records, and a file's link if storage knows links. */
-export type KeptStorage = Pick<BubaStorage, 'get'> & Partial<Pick<FileLinks, 'link'>>;
+export type KeptStorage = Pick<BubaStorage, 'get'> &
+  Partial<Pick<FileLinks, 'link'>> &
+  Partial<Pick<FileMarks, 'mark'>> &
+  Partial<Pick<FilePassports, 'passport' | 'referenced'>> &
+  Partial<Pick<FileWork, 'work'>>;
 
 /**
  * Whether a path has Buba records, the same ones storage carries along on vault events (`hasRecords` in
- * src/core/storage/store.ts): tags, rating, comments and a file's link (`link.set`; a path with only a
- * link is still a record). No storage (the plugin has not loaded it yet) means no records; storage without
- * links means no links.
+ * src/core/storage/store.ts): tags, rating, comments, a file's link (`link.set`; a path with only a
+ * link is still a record), a generation passport, a path another file's passport names as a reference
+ * (`referenced`, not `usedIn`: the record stays with the path even while the result itself is in the trash)
+ * and agent work notes. No storage (the plugin has not loaded
+ * it yet) means no records; storage without links, passports or work notes means none of them.
  */
 export const keptIn =
   (storage: KeptStorage | undefined) =>
   (path: string): boolean => {
     if (!storage) return false;
     const { tags, rating, comments } = storage.get(path);
-    return tags.length > 0 || rating > 0 || comments.length > 0 || (storage.link?.(path) ?? null) !== null;
+    return (
+      tags.length > 0 ||
+      rating > 0 ||
+      comments.length > 0 ||
+      (storage.mark?.(path) ?? null) !== null ||
+      (storage.link?.(path) ?? null) !== null ||
+      (storage.passport?.(path) ?? null) !== null ||
+      (storage.referenced?.(path) ?? false) ||
+      (storage.work?.(path).length ?? 0) > 0
+    );
   };
 
 /** Twins for tag storage: same name, size and time, which is how move pairing matches a pair. */

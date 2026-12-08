@@ -1,6 +1,7 @@
 /* Full-window viewer: a Modal without border, radius, padding or empty header; the original moves across the
    whole window. Obsidian's close button stays on top. Only Obsidian classes and variables. */
-.modal.buba-viewer {
+.modal.buba-viewer,
+.modal.buba-mermaid-fullscreen {
   --dialog-width: 100%;
   --dialog-max-width: 100%;
   --dialog-max-height: 100%;
@@ -17,7 +18,8 @@
    modal background shows under the border, and the border counts toward the modal height. Tablets get it too,
    since on iPad the close button went under the clock. Touches on the border belong only to the edge gesture
    (viewer.ts, `#touchedAt`). */
-.is-mobile .modal.buba-viewer {
+.is-mobile .modal.buba-viewer,
+.is-mobile .modal.buba-mermaid-fullscreen {
   box-sizing: border-box;
   border-style: solid;
   border-color: transparent;
@@ -108,12 +110,15 @@
    `--buba-nav-fill`, which lives on `body.is-phone`), `--buba-view-top` and `--buba-view-side` the offsets
    from the top and the side. Specificity (0,4,1) beats Obsidian's buttons (`button:not(.clickable-icon)`,
    `.clickable-icon:hover`). The keyboard focus ring is Obsidian's. */
+/*                                                                                                                     
+                                                                                                                   
+                                                                                                             */
 body:not(.is-mobile) .modal.buba-viewer {
-  --buba-view-size: 32px;
-  --buba-view-icon: 16px;
+  --buba-view-size: var(--buba-hit-bar);
+  --buba-view-icon: var(--buba-icon);
   --buba-view-fill: 80%;
-  --buba-view-top: 3px;
-  --buba-view-side: 6px;
+  --buba-view-top: 5px;
+  --buba-view-side: var(--buba-pad);
 }
 
 body:not(.is-mobile) .modal.buba-viewer > .modal-header-button,
@@ -137,7 +142,7 @@ body:not(.is-mobile) .modal.buba-viewer > .buba-viewer-fit {
   );
   -webkit-backdrop-filter: var(--raised-blur);
   backdrop-filter: var(--raised-blur);
-  color: var(--text-normal);
+  color: var(--buba-text);
   --icon-size: var(--buba-view-icon);
 }
 
@@ -154,18 +159,20 @@ body:not(.is-mobile) .modal.buba-viewer > .modal-header-button:hover,
 body:not(.is-mobile) .modal.buba-viewer > .modal-close-button:hover,
 body:not(.is-mobile) .modal.buba-viewer > .buba-viewer-fit:hover {
   border: 0;
-  background: color-mix(
-    in srgb,
-    color-mix(in srgb, var(--text-normal) var(--buba-add-bg), var(--modal-background)) var(--buba-view-fill),
-    transparent
-  );
-  color: var(--text-normal);
+  background:
+    linear-gradient(var(--buba-pill-hover), var(--buba-pill-hover)),
+    color-mix(
+      in srgb,
+      color-mix(in srgb, var(--text-normal) var(--buba-add-bg), var(--modal-background)) var(--buba-view-fill),
+      transparent
+    );
+  color: var(--buba-text);
 }
 
 body:not(.is-mobile) .modal.buba-viewer > .modal-header-button:not(:focus-visible),
 body:not(.is-mobile) .modal.buba-viewer > .modal-close-button:not(:focus-visible),
 body:not(.is-mobile) .modal.buba-viewer > .buba-viewer-fit:not(:focus-visible) {
-  box-shadow: none;
+  box-shadow: inset 0 0 0 var(--buba-hairline-width) var(--buba-hairline);
 }
 
 body:not(.is-mobile) .modal.buba-viewer > .modal-header-button::after,
@@ -189,6 +196,12 @@ body:not(.is-mobile) .modal.buba-viewer > .buba-viewer-fit > svg {
   align-items: center;
   justify-content: center;
   gap: var(--size-4-2);
+}
+
+.buba-viewer-empty-name {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  text-align: center;
 }
 
 .buba-viewer-empty-note {
@@ -352,6 +365,16 @@ body.is-phone {
     max(var(--buba-nav-side), var(--safe-area-inset-left), var(--safe-area-inset-right)) -
       var(--safe-area-inset-right)
   );
+}
+
+/* Keep both touch targets clear at every list position. The stage is already inside the safe area. */
+.is-phone .modal.buba-viewer .buba-viewer-empty {
+  --buba-viewer-empty-gutter: calc(
+    max(var(--buba-nav-side), var(--safe-area-inset-left), var(--safe-area-inset-right)) +
+      var(--buba-nav-size) + var(--size-4-2)
+  );
+  padding-inline: calc(var(--buba-viewer-empty-gutter) - var(--safe-area-inset-left))
+    calc(var(--buba-viewer-empty-gutter) - var(--safe-area-inset-right));
 }
 
 /* Arrows only on phones: a viewer opened on a phone and then shown on an iPad widened to tablet layout hides

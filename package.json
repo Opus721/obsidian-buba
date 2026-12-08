@@ -1,6 +1,6 @@
 {
   "name": "buba",
-  "version": "1.2.1",
+  "version": "1.7.0",
   "private": true,
   "description": "Buba — asset manager for plain folders: a grid of previews, tags, rating and comments for any file.",
   "license": "MIT",
@@ -17,15 +17,24 @@
     "format:check": "prettier --check ."
   },
   "devDependencies": {
+    "@codemirror/language": "^6.12.1",
+    "@codemirror/state": "^6.5.0",
     "@codemirror/view": "^6.38.6",
     "@types/node": "^24.19.0",
     "esbuild": "^0.28.2",
+    "fake-indexeddb": "^6.2.8",
     "obsidian": "^1.13.1",
     "prettier": "^3.9.9",
     "typescript": "^7.0.2"
   },
   "dependencies": {
     "@tanstack/virtual-core": "^3.17.11",
-    "idb": "^8.0.3"
+    "idb": "^8.0.3",
+    "markdown-it": "15.0.3"
+  },
+  "overrides": {
+    "obsidian": {
+      "moment": "2.31.0"
+    }
   }
 }

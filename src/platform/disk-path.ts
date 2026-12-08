@@ -3,12 +3,26 @@
 // path. The adapter is told by its method, not by `instanceof`, so fakes need no class.
 import { Platform, type App } from 'obsidian';
 
-export function diskPath(app: App, path: string): string {
+function adapterDiskPath(app: App, path: string): string | null {
   const adapter = app.vault.adapter as { getFullPath?: (normalizedPath: string) => string };
-  if (!Platform.isDesktopApp || typeof adapter.getFullPath !== 'function') return path;
   try {
+    if (typeof adapter.getFullPath !== 'function') return null;
     return adapter.getFullPath(path);
   } catch {
-    return path;
+    return null;
   }
+}
+
+export function diskPath(app: App, path: string): string {
+  if (!Platform.isDesktopApp) return path;
+  return adapterDiskPath(app, path) ?? path;
+}
+
+/** Desktop commands requiring a full OS path must distinguish native resolution from the vault-path fallback. */
+export function desktopDiskPath(app: App, path: string): string | null {
+  if (!Platform.isDesktopApp) return null;
+  const full = adapterDiskPath(app, path);
+  if (full === null) return null;
+  const absolute = Platform.isWin ? /^(?:[a-z]:[\\/]|[\\/]{2})/i.test(full) : full.startsWith('/');
+  return absolute ? full : null;
 }

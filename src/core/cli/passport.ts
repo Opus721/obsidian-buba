@@ -1,7 +1,13 @@
 // Parsing of `buba:passport` and of an inbox request: which file, which passport, which board. The passport
 // itself is checked by storage rules (src/core/storage/passport.ts) before anything is written; here only the
 // call shape. Failures throw `CliError`. No `obsidian` import.
-import { DEFAULT_KIND, isInboxRequest, readInboxRequest, REQUEST_MAX_BYTES } from '../inbox/request.ts';
+import {
+  DEFAULT_KIND,
+  isInboxDraft,
+  isInboxRequest,
+  readInboxRequest,
+  REQUEST_MAX_BYTES,
+} from '../inbox/request.ts';
 import { CliError } from './answer.ts';
 import { checkPath, type Params } from './input.ts';
 
@@ -36,10 +42,14 @@ export function jsonObject(text: string, what: string): Record<string, unknown> 
   return value as Record<string, unknown>;
 }
 
-/** A request file path in the inbox (`isInboxRequest`), `\\` read as `/`; otherwise `not-in-inbox`. */
+/**
+ * A request file path in the inbox, `<name>.json` (`isInboxRequest`) or the draft `<name>.json.tmp`
+ * (`isInboxDraft`), `\\` read as `/`; otherwise `not-in-inbox`.
+ */
 export function checkInboxFile(raw: string | undefined): string {
   const path = (raw ?? '').replaceAll('\\', '/');
-  if (!isInboxRequest(path)) throw new CliError('not-in-inbox', JSON.stringify(raw ?? ''));
+  if (!isInboxRequest(path) && !isInboxDraft(path))
+    throw new CliError('not-in-inbox', JSON.stringify(raw ?? ''));
   return path;
 }
 

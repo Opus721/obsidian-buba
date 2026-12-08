@@ -1,6 +1,6 @@
-// The middle mouse button opens in a new tab, as in Obsidian's file explorer, search and links (word of the
-// owner 28.10 17:02). The press is cancelled, as on Obsidian's search rows: otherwise Windows starts
-// middle-button autoscroll and no `auxclick` follows (src/generation/thumbs.ts).
+//                                                                                                          
+//                                                                                                   
+//                                                                               
 
 /**
  * On `el`, a middle-button click on what `hit` finds (`null` — not ours, the event goes on untouched) calls

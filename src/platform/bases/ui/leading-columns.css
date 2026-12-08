@@ -1,0 +1,29 @@
+/* The leading columns are structural: a missing value keeps the same title/disclosure anchor. Each 14 px mark
+   has 3 px of optical inset in its 20 px column; ID text has the same inset, so either order keeps an 8 px gap. */
+body:not(.is-phone) .buba-base-list-row.is-aligned > .buba-base-list-props.mod-left {
+  column-gap: 2px;
+}
+body:not(.is-phone)
+  .buba-base-list-row.is-aligned
+  > .buba-base-list-props.mod-left
+  > .buba-base-list-prop.is-leading-column {
+  box-sizing: border-box;
+  flex: 0 0 var(--buba-leading-fit, var(--buba-base-list-w, 20px));
+  width: var(--buba-leading-fit, var(--buba-base-list-w, 20px));
+  max-width: var(--buba-leading-fit, var(--buba-base-list-w, 20px));
+}
+body:not(.is-phone)
+  .buba-base-list-row.is-aligned
+  > .buba-base-list-props.mod-left
+  > .buba-base-list-prop[data-type='uid'] {
+  justify-content: flex-start;
+  background: transparent;
+  padding-inline: calc((var(--buba-leading-mark-track) - var(--buba-icon-small)) / 2);
+}
+.buba-base-list-prop.is-leading-empty {
+  pointer-events: none;
+}
+
+body:not(.is-phone) .has-leading-relations > .buba-base-list-row.is-aligned > .buba-base-list-props.mod-left {
+  column-gap: 4px;
+}

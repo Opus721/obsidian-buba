@@ -3,8 +3,14 @@
 // (src/platform/core-settings.ts), only ever writes "on", and only after the user clicks "Enable". Shown
 // items live in per-vault local storage.
 import type { App } from 'obsidian';
-import { readShown, type SetupItem } from '../core/settings/setup.ts';
-import { coreSetting, enableCoreSetting } from './core-settings.ts';
+import {
+  RECOMMENDATIONS,
+  RECOMMENDED,
+  readShown,
+  type Recommendation,
+  type SetupItem,
+} from '../core/settings/setup.ts';
+import { coreSetting, enableCoreSetting, setCoreSetting } from './core-settings.ts';
 
 /** Local storage key; Obsidian prefixes it with the vault id. */
 const SHOWN = 'buba-setup-shown';
@@ -28,7 +34,20 @@ export function shownItems(app: App): string[] {
   return readShown(app.loadLocalStorage(SHOWN));
 }
 
+/** The current values of the recommended settings; `undefined` where unreadable. */
+export function recommendedValues(app: App): Record<Recommendation, unknown> {
+  const values = {} as Record<Recommendation, unknown>;
+  for (const id of RECOMMENDATIONS) values[id] = coreSetting(app, RECOMMENDED[id].key);
+  return values;
+}
+
+/** Sets a recommended setting after an explicit tick and «Enable»; whether it reads back as set. */
+export async function applyRecommendation(app: App, id: Recommendation): Promise<boolean> {
+  const { key, value } = RECOMMENDED[id];
+  return setCoreSetting(app, key, value);
+}
+
 /** Adds items to the shown ones; unknown ids from other builds are kept. */
-export function markShown(app: App, items: readonly SetupItem[]): void {
+export function markShown(app: App, items: readonly (SetupItem | Recommendation)[]): void {
   app.saveLocalStorage(SHOWN, [...new Set([...shownItems(app), ...items])]);
 }

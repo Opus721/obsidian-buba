@@ -1,0 +1,42 @@
+/* A colour dot (color-dot.ts): round, the size of a checkbox's middle, centred on the line it stands in. */
+.buba-color-dot {
+  flex: none;
+  width: var(--buba-dot-size);
+  height: var(--buba-dot-size);
+  align-self: center;
+  border-radius: 50%;
+  /* The same class is the dot of platform/color/dot.ts, which gives its colour as `--buba-color` (a tag's dot, a
+     folder's): without the fallback every such dot was clear — a tag without colour lost its grey dot (live 11.11). */
+  background-color: var(--buba-dot, var(--buba-color));
+}
+
+/*                                                                                                                 
+                                                                                               */
+.buba-color-circle {
+  flex: none;
+  width: var(--buba-swatch);
+  height: var(--buba-swatch);
+  border-radius: 50%;
+  background-color: var(--buba-dot);
+  outline: var(--border-width) solid transparent;
+  outline-offset: var(--size-2-1);
+  cursor: var(--cursor);
+}
+.buba-color-circle.is-active {
+  outline-color: var(--buba-dot);
+}
+.buba-color-circle:focus-visible {
+  outline-color: var(--background-modifier-border-focus);
+}
+@media (hover: hover) {
+  .buba-color-circle:not(.is-active):hover {
+    outline-color: var(--background-modifier-border-hover);
+  }
+}
+/*                                                                     */
+.buba-color-circles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--buba-gap-pair);
+  padding-block: var(--buba-gap);
+}

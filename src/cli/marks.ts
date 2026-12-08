@@ -1,10 +1,12 @@
-// `buba:tag`, `buba:rate`, `buba:comment`: tag, rating and comment of files from an agent command. A thin
-// wrapper over storage writes: only storage writes journal lines in the data folder `__buba-data/` (and the
+// `buba:tag`, `buba:rate`, `buba:comment`, `buba:mark`: tag, rating, comment and colour mark of files from an agent
+// command. A thin wrapper over storage writes: only storage writes journal lines in the data folder `__buba-data/` (and the
 // legacy `Buba/`). A call with any invalid path fails as a whole before writing.
 import type { Plugin } from 'obsidian';
 import { CliError } from '../core/cli/answer.ts';
-import { parseComment, parseRate, parseTag } from '../core/cli/marks.ts';
-import type { BubaStorage } from '../core/storage/types.ts';
+import { MARK_VALUES, parseComment, parseMark, parseRate, parseTag } from '../core/cli/marks.ts';
+import { openThreadOf } from '../core/cli/threads.ts';
+import type { BubaStorage, FileMarks } from '../core/storage/types.ts';
+import { historicalComment } from '../core/storage/comment-source.ts';
 import { registerBubaCli } from '../platform/cli.ts';
 
 const PATH_FLAG = { value: '<file>', description: 'file path from the vault root' };
@@ -52,10 +54,15 @@ export function registerMarks(plugin: Plugin): void {
   registerBubaCli(
     plugin,
     'comment',
-    'add a comment to a file or delete one by id',
+    'add a comment to a file — a new thread or an answer in an open one — or delete one by id',
     {
       path: PATH_FLAG,
       text: { value: '<text>', description: 'text of the new comment' },
+      thread: {
+        value: '<id>',
+        description:
+          'answer in this open thread: its id or the id of any of its messages (buba:info threads)',
+      },
       delete: { value: '<id>', description: 'id of the comment to delete (buba:info)' },
     },
     async (params) => {
@@ -63,14 +70,43 @@ export function registerMarks(plugin: Plugin): void {
       const { path } = query;
       const storage = writable(plugin, [path]);
       if ('text' in query) {
-        const { id, text, at, device } = await storage.addComment(path, query.text);
-        return { path, comment: { id, text, at, device } };
+        let thread: string | null = null;
+        if (query.thread !== undefined) {
+          thread = openThreadOf(storage.get(path).comments, query.thread);
+          if (thread === null) throw new CliError('no-thread', query.thread);
+        }
+        const { id, text, at, device } = await storage.addComment(
+          path,
+          query.text,
+          undefined,
+          ...(thread === null ? [] : [{ thread }]),
+        );
+        return { path, comment: { id, text, at, device, ...(thread === null ? {} : { thread }) } };
       }
       const id = query.delete;
-      if (!storage.get(path).comments.some((comment) => comment.id === id))
-        throw new CliError('no-comment', id);
+      const comment = storage.get(path).comments.find((c) => c.id === id);
+      if (!comment) throw new CliError('no-comment', id);
+      if (historicalComment(comment)) throw new CliError('not-author', 'historical comment is read-only');
       await storage.removeComment(path, id);
       return { path, deleted: id };
+    },
+  );
+
+  registerBubaCli(
+    plugin,
+    'mark',
+    'set or take off the colour mark of files',
+    {
+      path: PATH_FLAG,
+      paths: PATHS_FLAG,
+      mark: { value: `<${MARK_VALUES}>`, description: 'colour of the mark; none takes it off' },
+    },
+    async (params) => {
+      const { paths, mark } = parseMark(params);
+      const storage = writable(plugin, paths) as BubaStorage & Partial<FileMarks>;
+      if (!storage.setMark) throw new CliError('no-storage');
+      await storage.setMark(paths, mark);
+      return { mark, paths };
     },
   );
 }

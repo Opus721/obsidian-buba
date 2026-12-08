@@ -5,14 +5,15 @@
 // `buba:folder-menu`, which puts the actions module's "Add files here…" (section `action-primary`) at the
 // very top; then "New folder beside…" and "New subfolder…" in section `action`, where Obsidian also puts
 // "Move folder to..." and "Bookmark..."; there is no bare "New folder" because Obsidian's creates inside.
-// "Rename…" follows them in the same section, as Obsidian's file explorer puts "Rename..." among its actions.
-// Then "Folder color…" and "Folder icon…" in section `view`, then the `file-menu` event with the folder,
+// "Rename…" and "Copy link" follow them in the same section.
+// Then "Folder color…" and "Folder icon…" in section `view`, «Pin folder» or «Unpin folder» in its own
+// section in the accent color (pins.ts), then the `file-menu` event with the folder,
 // source and tree leaf: Obsidian's and modules' folder items, as in Obsidian's file explorer and on a folder
 // tile in the grid. "Delete" goes last, in red, after `file-menu`, so it is the bottom item as in the file
 // explorer and the tile menu; Obsidian adds neither "Rename" nor "Delete" to a plugin-built menu
 // (folder-actions.ts). Plugins that color folders (Iconic, Notebook Navigator) add their items through the same
 // event. Our items carry the "Buba" label (src/platform/menu-title.ts). "Folder color…" is the tag color
-// window (src/assets/color/picker.ts): fixed top row, the device's recent colors, the vault's pinned ones;
+// window (src/platform/color/picker.ts): fixed top row, the device's recent colors, the vault's pinned ones;
 // "Folder icon…" is the Lucide icon window (icon-picker.ts). The folder look is stored by path, taken from
 // the Obsidian folder at pick time: if the folder is renamed while the window is open, the look goes to the
 // new path. Without storage (journals failed to load) there are no look items. Several folders picked in the
@@ -25,11 +26,13 @@ import type { FolderLooks, TagStorage } from '../../core/storage/types.ts';
 import { pinnedColorsOf } from '../../core/tags/group-plan.ts';
 import { t } from '../../core/i18n/dict/tree.ts';
 import { ownTitle } from '../../platform/menu-title.ts';
-import { openColorPicker } from '../color/picker.ts';
+import { openColorPicker } from '../../platform/color/picker.ts';
 import { showRowMenu, type RowMenuAt } from '../../platform/row-menus.ts';
 import type { PassportReader } from '../actions/menu-items.ts';
+import { addCopyFolderLink } from '../folder-links.ts';
 import { deleteFolder, deleteFolders, renameFolder } from './folder-actions.ts';
 import { FolderIconModal } from './icon-picker.ts';
+import { addPinItem } from './pins.ts';
 
 /** What the folder menu takes from storage: folder looks and the color window's pinned colors. */
 export type FolderLookStorage = FolderLooks & Pick<TagStorage, 'pinnedColors' | 'setColorPinned'>;
@@ -46,9 +49,9 @@ async function write(run: () => Promise<void>, failed: string, log: string): Pro
   }
 }
 
-/**
- * Folder creation items: core decides the place; "beside" a root-level folder means the root. "Beside" goes
- * first, the folder next to it is the more common one (word of the owner 26.10).
+/* 
+                                                                                                            
+                                                                                 
  */
 const NEW_FOLDER_ITEMS = [
   ['newFolderBesideItem', 'beside', 'folder-plus'],
@@ -87,13 +90,14 @@ export function showFolderMenu(
       .setIcon('pencil')
       .onClick(() => renameFolder(app, folder)),
   );
+  addCopyFolderLink(menu, app, folder);
   if (storage) {
     menu.addItem((item) =>
       item
         .setSection('view')
         .setTitle(ownTitle(t('folderColorItem')))
         .setIcon('palette')
-        .onClick(() => pickColor(app, storage, folder)),
+        .onClick(() => pickColor(app, storage, folder, at.row)),
     );
     menu.addItem((item) =>
       item
@@ -103,6 +107,8 @@ export function showFolderMenu(
         .onClick(() => pickIcon(app, storage, folder)),
     );
   }
+  // «Pin folder» / «Unpin folder» in the accent color (pins.ts).
+  addPinItem(menu, app, storage, folder);
   app.workspace.trigger('file-menu', menu, folder, source, leaf);
   menu.addItem((item) =>
     item
@@ -115,13 +121,13 @@ export function showFolderMenu(
   return showRowMenu(menu, at);
 }
 
-/**
- * Menu of several folders picked in the tree: "Color of folders…" and "Icon of folders…", which set the
- * look of all picked `folders`, a folder inside another picked one too, then Obsidian's and modules' items
- * for several files (`files-menu`, as its file explorer sends for a multi-selection), then "Delete N
- * folders" in red. Moving and deleting take the `outer` ones: a picked folder inside another picked one goes
- * with it, as in a drag (word of the owner 27.10: a parent and its child picked together got the one-folder
- * menu).
+/* 
+                                                                                                        
+                                                                                                           
+                                                                                                     
+                                                                                                             
+                                                                                                            
+         
  */
 export function showFoldersMenu(
   app: App,
@@ -140,7 +146,7 @@ export function showFoldersMenu(
         .setSection('view')
         .setTitle(ownTitle(t('foldersColorItem')))
         .setIcon('palette')
-        .onClick(() => pickColors(app, storage, folders)),
+        .onClick(() => pickColors(app, storage, folders, at.row)),
     );
     menu.addItem((item) =>
       item
@@ -163,10 +169,16 @@ export function showFoldersMenu(
 }
 
 /** One color window for several folders: each pick goes to all of them; it opens on the first one's color. */
-function pickColors(app: App, storage: FolderLookStorage, folders: readonly TFolder[]): void {
+function pickColors(
+  app: App,
+  storage: FolderLookStorage,
+  folders: readonly TFolder[],
+  near?: HTMLElement,
+): void {
   const [first] = folders;
   if (!first) return;
   openColorPicker(app, {
+    near,
     title: t('foldersColorTitle', { count: folders.length }),
     value: storage.folderLook(first.path).color,
     pinned: pinnedColorsOf(storage),
@@ -197,8 +209,15 @@ function pickIcons(app: App, storage: FolderLookStorage, folders: readonly TFold
 }
 
 /** Color window: each pick is written at once and the window stays open; storage skips equal values. */
-export function pickColor(app: App, storage: FolderLookStorage, folder: TFolder): void {
+export function pickColor(
+  app: App,
+  storage: FolderLookStorage,
+  folder: TFolder,
+  /*                                                                              */
+  near?: HTMLElement,
+): void {
   openColorPicker(app, {
+    near,
     title: t('folderColorTitle', { name: folder.name }),
     value: storage.folderLook(folder.path).color,
     pinned: pinnedColorsOf(storage),

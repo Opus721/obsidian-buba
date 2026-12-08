@@ -3,15 +3,18 @@
 // through `assets`, each with its own `register…` line below.
 import { Platform, TFile, TFolder, type Events, type Menu, type PaneType, type Plugin } from 'obsidian';
 import { REVEAL_IN_TREE, SHOW_IN_FOLDER, VIEW_FILES } from '../core/inspector/events.ts';
-import { FOLDER_MENU, TILE_MENU } from '../core/layout/grid-events.ts';
+import { FOLDER_MENU, MENU_SOURCE, TILE_MENU } from '../core/layout/grid-events.ts';
 import { nextGridState } from '../core/layout/view-state.ts';
 import { t } from '../core/i18n/dict/platform.ts';
 import { hotkeysOf } from '../core/settings/hotkeys.ts';
 import { ownTitle } from '../platform/menu-title.ts';
+import { sideLeafOnce } from '../platform/once.ts';
+import { ribbonOpen } from './ribbon.ts';
 import { previewStore } from '../platform/previews/store.ts';
 import { registerActions } from './actions/index.ts';
-import { createAssets, type GridStatePatch } from './api.ts';
+import { createAssets, type BubaAssets, type GridStatePatch } from './api.ts';
 import { registerCommands } from './commands.ts';
+import { addCopyFolderLink, registerFolderLinks } from './folder-links.ts';
 import { registerGridSources } from './grid/sources.ts';
 import { registerSortKeys, registerTypeSort } from './grid/sort-keys.ts';
 import { GRID_VIEW_TYPE, GridView } from './grid/view.ts';
@@ -23,7 +26,7 @@ import { registerTree } from './tree/register.ts';
 import { TREE_VIEW_TYPE, TreeView } from './tree/view.ts';
 import { openViewer, opensInDefaultApp, opensInObsidian, opensInTab } from './viewer/viewer.ts';
 
-export function registerAssets(plugin: Plugin): void {
+export function registerAssets(plugin: Plugin): BubaAssets {
   // The preview store starts at load, like Obsidian's metadata cache: entries follow renames and deletions
   // even before the grid or the file panel is opened. The call starts no builds and opens the database in the
   // background.
@@ -35,15 +38,38 @@ export function registerAssets(plugin: Plugin): void {
         .map((leaf) => leaf.view)
         .filter((view) => view instanceof GridView),
     openGrid: (patch, newTab) => openGrid(plugin, patch, newTab),
+    revealTree: async () => {
+      await plugin.app.workspace.ensureSideLeaf(TREE_VIEW_TYPE, 'left', { reveal: true });
+    },
   });
   plugin.registerView(TREE_VIEW_TYPE, (leaf) => new TreeView(leaf, plugin, assets));
   plugin.registerView(GRID_VIEW_TYPE, (leaf) => new GridView(leaf, plugin, assets));
+  registerFolderLinks(plugin, (path) => openGrid(plugin, path));
   plugin.addCommand({
     id: 'open',
     name: t('commandOpen'),
     ...(hotkeysOf('open') ? { hotkeys: hotkeysOf('open') } : {}),
     callback: () => void openBuba(plugin),
   });
+  // One ribbon icon for the plugin (G32, ribbon.ts). A computer hides it with Obsidian's own ribbon settings.
+  plugin.addRibbonIcon(
+    'bird',
+    plugin.manifest.name,
+    () =>
+      void ribbonOpen({
+        phone: Platform.isPhone,
+        assets,
+        openTree: () => plugin.app.workspace.ensureSideLeaf(TREE_VIEW_TYPE, 'left', { reveal: true }),
+        openBuba: () => openBuba(plugin),
+      }),
+  );
+  //                                                                                                                 
+  //                                                                                                             
+  //                                                                 
+  if (Platform.isPhone)
+    plugin.app.workspace.onLayoutReady(
+      () => void sideLeafOnce(plugin.app, TREE_PLACED, TREE_VIEW_TYPE).catch(treeNotPlaced),
+    );
   plugin.addCommand({
     id: 'open-all-files',
     name: t('commandAllFiles'),
@@ -82,6 +108,7 @@ export function registerAssets(plugin: Plugin): void {
     plugin.app.workspace.on('file-menu', (menu, file, source) => {
       // Not in the Buba tree's own menu: a click there already opens the folder.
       if (!(file instanceof TFolder) || source === TREE_VIEW_TYPE) return;
+      if (source === MENU_SOURCE) addCopyFolderLink(menu, plugin.app, file);
       menu.addItem((item) =>
         item
           .setTitle(ownTitle(t('openInBuba')))
@@ -102,6 +129,8 @@ export function registerAssets(plugin: Plugin): void {
   registerSettings(plugin);
   // Commands go last: by now every sort key is registered.
   registerCommands(plugin, assets);
+  // Other modules put their own sections in the tree through it (src/main.ts).
+  return assets;
 }
 
 /**
@@ -185,9 +214,9 @@ export function openGrid(
     const state = { ...nextGridState(newTab ? {} : leaf.getViewState().state, patch) };
     await leaf.setViewState({ type: GRID_VIEW_TYPE, state, active: true });
     await workspace.revealLeaf(leaf);
-    // Grid keys (Ctrl+A, Ctrl+C, Ctrl+V, Space) listen in the grid body: a folder opened from the tree takes
-    // them at once, without a click on the tiles first (word of the owner 27.10). Delete stays the tree's
-    // after a click on its row (tree/view.ts). Not on a phone: there is no keyboard to serve.
+    //                                                                                                       
+    //                                                                                                    
+    //                                                                                        
     if (!Platform.isMobile)
       leaf.view?.containerEl
         ?.querySelector<HTMLElement>('.buba-grid-scroller')
@@ -197,7 +226,13 @@ export function openGrid(
   return queue;
 }
 
-/** Buba tree in the left sidebar and the grid in the center; an open grid stays on its folder. */
+/** Local storage key: the Buba tree was put in this device's left panel once (`sideLeafOnce`). */
+const TREE_PLACED = 'buba-tree-placed';
+
+function treeNotPlaced(error: unknown): void {
+  console.error('Buba: tree not put in the left panel', error);
+}
+
 async function openBuba(plugin: Plugin): Promise<void> {
   const { workspace } = plugin.app;
   await workspace.ensureSideLeaf(TREE_VIEW_TYPE, 'left', { reveal: true });

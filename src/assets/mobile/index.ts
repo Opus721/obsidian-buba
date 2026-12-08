@@ -7,7 +7,7 @@
 import { Platform, type Plugin } from 'obsidian';
 import type { BubaAssets } from '../api.ts';
 import { onGridEvent } from '../grid/selection.ts';
-import { LONG_PRESS_MS, LongPress } from '../../core/gestures/long-press.ts';
+import { LONG_PRESS_MS, LongPress, MOVE_SLOP_PX } from '../../core/gestures/long-press.ts';
 import './mobile.css';
 
 export function registerMobile(plugin: Plugin, assets: BubaAssets): void {
@@ -37,12 +37,25 @@ export function registerMobile(plugin: Plugin, assets: BubaAssets): void {
       const at = performance.now();
       const { clientX, clientY } = touch;
       press.start(clientX, clientY, at);
+      // Where the grid was scrolled when the finger came down: a hold is a finger that stayed on one tile.
+      const scrolled = scrollOf(tile);
       stop();
       timer = window.setTimeout(() => {
         timer = 0;
         // The timer fired, so the time is up even if the page's coarsened clock lags by a fraction of a
         // millisecond.
         if (!press.due(Math.max(performance.now(), at + LONG_PRESS_MS)) || !tile.isConnected) return;
+        //                                                                                                        
+        // the grid scrolled since the touch, or the tile now shows another file — that is a scroll, not a hold.
+        const now = scrollOf(tile);
+        if (
+          tile.dataset.path !== path ||
+          Math.abs(now.top - scrolled.top) > MOVE_SLOP_PX ||
+          Math.abs(now.left - scrolled.left) > MOVE_SLOP_PX
+        ) {
+          press.cancel(performance.now());
+          return;
+        }
         const init = { bubbles: true, cancelable: true, button: 2, clientX, clientY };
         const menu = new MouseEvent('contextmenu', init);
         own.add(menu);
@@ -97,6 +110,12 @@ export function registerMobile(plugin: Plugin, assets: BubaAssets): void {
       }),
     );
   });
+}
+
+/** The scroll of the grid body a tile is in: what a scroll moves, whether or not its `touchmove` has come yet. */
+function scrollOf(tile: HTMLElement): { top: number; left: number } {
+  const body = tile.closest<HTMLElement>('.buba-grid-scroller');
+  return { top: body?.scrollTop ?? 0, left: body?.scrollLeft ?? 0 };
 }
 
 function tileOf(target: EventTarget | null): HTMLElement | null {

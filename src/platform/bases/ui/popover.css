@@ -1,0 +1,1425 @@
+/* Popovers (src/bases/popover.ts) and pickers (src/bases/cells.ts, menus.ts): option colors, pills, menus.
+   The panel is placed by `--buba-base-pop-left/top` and sized by `--buba-base-pop-width`. */
+
+.buba-base-hidden {
+  display: none;
+}
+/* A button opened a panel with the mouse and got the focus back on its close: no keyboard ring (popover.ts
+   `quietFocus`; acceptance 31.10, S4-8). Buttons have no outline, only color; the ring is for Tab alone. */
+body .buba-quiet-focus:focus-visible {
+  box-shadow: none;
+  outline: none;
+}
+/* The empty suggestion that holds a sheet's step of Obsidian's «Back» (popover.ts, BackStep). */
+.suggestion-container.buba-base-back-step {
+  display: none;
+}
+
+/*                                                                                                        
+                                                                                                                       
+                                                                                                                  
+                                                                                                                   
+         */
+.buba-base-pill,
+.buba-base-rel,
+.buba-base-swatch,
+.buba-base-column,
+.buba-base-column-head {
+  --buba-base-pill: var(--text-faint);
+  --buba-base-pill-bg: color-mix(in srgb, var(--buba-base-pill) 30%, transparent);
+}
+.buba-base-pill.is-toned:not(.buba-option-chip) {
+  --buba-base-pill-bg: color-mix(in srgb, var(--buba-base-pill) 16%, transparent);
+  --buba-base-pill-text: color-mix(in srgb, var(--buba-base-pill) 65%, var(--text-normal));
+}
+.theme-dark .buba-base-pill.is-toned:not(.buba-option-chip) {
+  --buba-base-pill-bg: color-mix(in srgb, var(--buba-base-pill) 18%, transparent);
+  --buba-base-pill-text: var(--buba-base-pill);
+}
+
+/* Untyped array pills retain their neutral cell shape. Option paint lives in platform/ui/chip.css. */
+.buba-base-pill {
+  flex: none;
+  color: var(--buba-base-pill-text, var(--text-normal));
+  background-color: var(--buba-base-pill-bg);
+}
+.buba-base-pill.is-faint {
+  color: var(--buba-text-faint);
+}
+/* A pill or a person standing for a row's name (an option of «Default value»): the row's label holds it, left as a
+   name; a long name is cut inside it, the avatar stays. */
+.buba-base-pop-label > :is(.buba-base-pill, .buba-base-person) {
+  vertical-align: middle;
+  max-width: 100%;
+}
+/* The default of a field of people in its row: the avatar and the name, or the stack, at the value's end (C13). The
+   stack's ring is the row's fill over the menu's ground. */
+.buba-base-pop-value.mod-people {
+  --buba-fit-ground: var(--background-primary);
+  display: inline-flex;
+  justify-content: flex-end;
+  align-items: center;
+}
+.buba-base-pop-value.mod-people > .buba-base-person {
+  max-width: 100%;
+}
+.buba-base-pop-value.mod-people.is-avatar-only .buba-base-person-name {
+  display: none;
+}
+.buba-base-pop-row:is(:hover, .is-selected, :focus-visible) > .buba-base-pop-value.mod-people {
+  --buba-base-row-fill: var(--buba-hover);
+}
+.buba-base-pill-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.buba-base-picker-head button.buba-base-pill-x {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 12px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  box-shadow: none;
+  cursor: pointer;
+  opacity: 0.6;
+}
+.buba-base-picker-head button.buba-base-pill-x:focus-visible {
+  outline: var(--buba-hairline-width) solid var(--buba-focus);
+  opacity: 1;
+}
+.buba-base-pill-x svg {
+  width: 12px;
+  height: 12px;
+}
+/*                                                                                           */
+.buba-base-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background-color: var(--buba-base-pill);
+}
+.buba-base-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* Panels */
+.buba-base-pop {
+  left: var(--buba-base-pop-left, 0);
+  top: var(--buba-base-pop-top, 0);
+  width: var(--buba-base-pop-width, auto);
+}
+.buba-base-pop {
+  position: fixed;
+  z-index: var(--layer-menu);
+  max-width: calc(100vw - 16px);
+  /*                                                                                                                 */
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  padding: var(--buba-pad);
+  /*                                                                                                                */
+  border-radius: var(--buba-radius-pop);
+  background-color: var(--background-primary);
+  border: var(--buba-hairline-width) solid var(--buba-hairline);
+  box-shadow: var(--shadow-l);
+  font-size: var(--buba-size);
+}
+/*                                                                                                                    
+                                                                                         */
+.buba-base-pop-head {
+  display: flex;
+  align-items: center;
+  gap: var(--buba-gap-pair);
+  height: var(--buba-row);
+  padding: 0 var(--buba-pad);
+}
+.buba-base-pop-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--buba-weight-title);
+  color: var(--buba-text);
+}
+.buba-base-pop-head > .buba-base-pop-btn {
+  width: var(--buba-icon);
+  height: var(--buba-icon);
+  color: var(--text-muted);
+}
+.buba-base-pop-head > .buba-base-pop-btn:hover {
+  background-color: transparent;
+  color: var(--buba-text);
+}
+.buba-base-pop-head > .buba-base-pop-btn svg {
+  width: var(--buba-icon);
+  height: var(--buba-icon);
+}
+.buba-base-pop-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-s);
+  color: var(--icon-color);
+  cursor: pointer;
+}
+.buba-base-pop-btn:hover {
+  background-color: var(--background-modifier-hover);
+}
+.buba-base-pop-btn svg {
+  width: 14px;
+  height: 14px;
+}
+/*                                                                                                                  
+                                                                                                                 */
+.buba-base-pop-row,
+.buba-base-picker-row {
+  display: flex;
+  align-items: center;
+  gap: var(--buba-gap-pair);
+  min-height: var(--buba-row);
+  padding: 0 var(--buba-pad);
+  border-radius: var(--buba-radius);
+  cursor: pointer;
+}
+.buba-base-pop-row:hover,
+.buba-base-pop-row:is(.is-selected, :focus-visible),
+.buba-base-picker-row:hover,
+.buba-base-picker-row:is(.is-selected, :focus-visible) {
+  background-color: var(--buba-hover);
+}
+a.buba-base-pop-row {
+  color: inherit;
+  text-decoration: none;
+}
+/*                                                                                             */
+.buba-base-pop-row.mod-quiet {
+  color: var(--buba-text-quiet);
+}
+.buba-base-pop-row.mod-quiet:hover {
+  color: var(--buba-text);
+}
+/* A page's search (menus.ts `searchRows`) leaves out the rows it does not find. */
+.buba-base-pop-row.is-filtered-out {
+  display: none;
+}
+.buba-base-pop-row.is-disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.buba-base-pop-row.is-disabled:hover {
+  background-color: transparent;
+}
+.buba-base-pop-row.is-danger {
+  color: var(--text-error);
+}
+.buba-base-pop-row.is-pin-command :is(.buba-base-pop-icon, .buba-base-pop-label) {
+  color: var(--buba-accent);
+}
+.buba-base-pop-icon {
+  display: inline-flex;
+  flex: none;
+  width: var(--buba-icon);
+  color: var(--text-muted);
+}
+.buba-base-pop-icon > svg {
+  width: var(--buba-icon);
+  height: var(--buba-icon);
+}
+/*                                                                                                          */
+.buba-base-pop-icon:empty:not(.buba-base-swatch) {
+  display: none;
+}
+/*                                                                                */
+.buba-base-pop-icon.buba-base-swatch,
+.buba-base-swatch {
+  flex: none;
+  width: var(--buba-swatch);
+  height: var(--buba-swatch);
+  min-width: var(--buba-swatch);
+}
+.buba-base-pop-label {
+  /*                                                                                                 */
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/*                                                                                                                 
+                                    */
+.buba-base-toggle-row > .buba-base-pop-label {
+  white-space: normal;
+}
+body.is-mobile .buba-base-toggle-row > .buba-base-pop-label {
+  line-height: var(--line-height-tight);
+}
+body.is-mobile .buba-base-toggle-row > .buba-menu-option-aux {
+  display: contents;
+}
+/*                                                                                                                 
+                                                                                                                     
+                                                                                                            */
+.buba-base-pop-value {
+  flex: 0 100000 auto;
+  min-width: min(2.5em, 100%);
+  color: var(--buba-text-quiet);
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* Keep counts whole and at the standard distance from the fixed chevron. */
+.buba-base-pop-value.mod-count {
+  flex: none;
+  min-width: 0;
+  max-width: none;
+}
+.buba-base-pop-arrow,
+.buba-base-pop-check,
+.buba-base-pop-mark {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: var(--buba-icon);
+  height: var(--buba-icon);
+  color: var(--buba-text-quiet);
+}
+/* A row with a quiet tail right after its name (a currency's «₽ RUB»): the name takes its own width, the tail the
+   rest, the mark stays at the right edge. */
+.buba-base-pop-row.mod-tail > .buba-base-pop-label {
+  flex: 0 1 auto;
+}
+.buba-base-pop-tail {
+  flex: 1 100000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--buba-text-quiet);
+}
+/*                                                                          */
+.buba-base-pop-arrow {
+  color: var(--text-faint);
+}
+/*                                                                       */
+.buba-base-pop-row:has(> .buba-base-pop-icon > .lucide-plus) {
+  color: var(--buba-text-quiet);
+}
+.buba-base-pop-row:has(> .buba-base-pop-icon > .lucide-plus):hover {
+  color: var(--buba-text);
+}
+.buba-base-pop-arrow svg,
+.buba-base-pop-check svg {
+  width: var(--buba-icon);
+  height: var(--buba-icon);
+}
+.buba-base-picker-row .buba-base-pop-check {
+  margin-left: auto;
+}
+/*                                                                                                             
+                                              */
+.buba-base-picker-row .buba-base-pop-check + .buba-base-more {
+  margin-left: calc(-1 * (var(--buba-icon) + var(--buba-gap-pair)));
+}
+.buba-base-picker-row:is(:hover, :focus-within, .is-keyboard-current)
+  .buba-base-pop-check:has(+ .buba-base-more),
+.buba-base-pop.mod-sheet .buba-base-picker-row .buba-base-pop-check:has(+ .buba-base-more) {
+  visibility: hidden;
+}
+.buba-base-more {
+  margin-left: auto;
+  visibility: hidden;
+}
+.buba-base-picker-row > .buba-base-more {
+  width: var(--buba-icon);
+  height: var(--buba-icon);
+}
+.buba-base-picker-row > .buba-base-more:hover {
+  background-color: transparent;
+  color: var(--buba-text);
+}
+.buba-base-picker-row:is(:hover, :focus-within, .is-keyboard-current) .buba-base-more {
+  visibility: visible;
+}
+button.buba-base-menu-action {
+  flex: none;
+  padding: 0;
+  box-shadow: none;
+  border: 0;
+  background: none;
+}
+button.buba-base-menu-action:hover {
+  background: none;
+  color: var(--buba-text);
+}
+button.buba-base-menu-action:focus-visible {
+  visibility: visible;
+  outline: var(--buba-hairline-width) solid var(--buba-focus);
+  outline-offset: 2px;
+}
+body:not(.is-phone) .buba-base-picker-row > button.buba-base-menu-action {
+  visibility: visible;
+  opacity: 0;
+  pointer-events: none;
+}
+body:not(.is-phone)
+  .buba-base-picker-row:is(:hover, :focus-within, .is-keyboard-current)
+  > button.buba-base-menu-action {
+  opacity: 1;
+  pointer-events: auto;
+}
+.buba-base-picker-row > .buba-base-pill {
+  flex-shrink: 1;
+  min-width: 0;
+}
+.buba-base-option-check {
+  margin-inline-start: auto;
+}
+.buba-base-option-check + .buba-base-more {
+  margin-inline-start: 0;
+}
+/*                                                                                                      */
+.buba-base-pop-row > .buba-base-pop-btn {
+  flex: none;
+  width: var(--buba-icon);
+  height: var(--buba-icon);
+  color: var(--buba-text-quiet);
+}
+.buba-base-pop-row > .buba-base-pop-btn:hover {
+  background-color: transparent;
+  color: var(--buba-text);
+}
+.buba-base-pop-row > .buba-base-pop-btn svg {
+  width: var(--buba-icon);
+  height: var(--buba-icon);
+}
+.buba-base-pop-row > button.buba-base-vis-eye {
+  padding: 0;
+}
+/* The list's pin next to the eye: the pinned one's always in sight, filled, in the main colour; another column's a
+   faint crossed pin on the row under the pointer; the place kept in every row, so the eyes stand in one column. */
+.buba-base-vis-pin {
+  margin-left: auto;
+}
+.buba-base-vis-pin:not(.is-pinned) {
+  color: var(--buba-text-faint);
+  visibility: hidden;
+}
+.buba-base-pop-row:is(:hover, .is-selected) > .buba-base-vis-pin:not(:empty) {
+  visibility: visible;
+}
+.buba-base-vis-pin.is-pinned {
+  color: var(--buba-text);
+}
+.buba-base-vis-pin.is-pinned svg {
+  fill: currentColor;
+}
+/*                                                                                                                  */
+body:not(.is-phone) .buba-base-picker-row:not(:hover, .is-selected) > .buba-base-drag {
+  visibility: hidden;
+}
+/* The grip stays inside the row and reserves a slot even when hidden. */
+body:not(.is-phone) .buba-base-picker-row > .buba-base-drag,
+body:not(.is-phone) .buba-base-pop.buba-base-pop .buba-base-sort-row > .buba-base-drag-handle,
+body:not(.is-phone)
+  .buba-base-page-editor.buba-base-page-editor
+  .buba-base-sort-row
+  > .buba-base-drag-handle {
+  position: static;
+  inset-inline-start: auto;
+  width: var(--buba-icon);
+  justify-content: center;
+}
+/*                                                                                              */
+.buba-base-picker-list ~ .buba-base-pop-row {
+  color: var(--buba-text-quiet);
+}
+.buba-base-picker-list ~ .buba-base-pop-row:hover {
+  color: var(--buba-text);
+}
+/*                                                                                                           */
+/* `.buba-base-pop-section` — a section title: src/platform/ui/section-title.css. */
+.buba-base-pop-hint {
+  padding: var(--buba-gap) var(--buba-pad) var(--buba-gap-pair);
+  color: var(--buba-text-faint);
+  font-size: var(--buba-size-small);
+}
+/*                                                                                                        */
+.buba-base-pop-sep {
+  height: var(--buba-gap-group);
+}
+/*                                                                                                                 
+                                                                                           */
+.buba-base-picker-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--buba-gap);
+  align-items: center;
+  padding: var(--buba-pad);
+  margin-bottom: var(--buba-gap);
+  border-radius: var(--buba-radius);
+  background-color: var(--buba-field);
+}
+.buba-base-picker-head .buba-base-pills:empty {
+  display: none;
+}
+/*                                                                                                               
+                                                      */
+.buba-base-picker-head .buba-base-pills:not(:empty) {
+  flex-basis: 100%;
+  gap: var(--buba-gap);
+  margin-bottom: var(--buba-gap);
+}
+.buba-base-picker-head .buba-base-picker-input {
+  height: auto;
+  padding: 0;
+  line-height: var(--line-height-tight);
+}
+/* Status and milestone keep the current value above search. Only their results scroll when space is short. */
+.buba-base-value-picker {
+  display: flex;
+  flex-direction: column;
+}
+.buba-base-value-picker > * {
+  flex: none;
+}
+.buba-base-value-picker > .buba-base-picker-list {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+/* A short phone sheet may need to scroll its title or footer too. Keep a full option and room to swipe. */
+.buba-base-value-picker.mod-sheet > .buba-base-picker-list {
+  min-height: var(--buba-choice-height);
+}
+.buba-base-value-picker.mod-sheet
+  > .buba-base-picker-list:has(> .buba-base-picker-choice ~ .buba-base-picker-choice) {
+  min-height: calc(2 * var(--buba-choice-height));
+}
+.buba-base-value-picker > .buba-base-picker-head {
+  --buba-value-row: var(--buba-hit);
+  --buba-value-icon: var(--buba-icon);
+  --buba-value-font: var(--buba-size);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+}
+.buba-base-value-picker.mod-sheet > .buba-base-picker-head {
+  --buba-value-row: var(--buba-choice-height);
+  --buba-value-icon: var(--buba-base-sheet-icon);
+  --buba-value-font: var(--font-ui-medium);
+}
+/* The milestone is an action and the status is plain text. Neither takes its dimensions from menu rows or inputs. */
+.buba-base-pop.buba-base-value-picker
+  > .buba-base-picker-head
+  > :is(.buba-base-picker-input, .buba-base-picker-current) {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--buba-value-row);
+  height: var(--buba-value-row);
+  margin: 0;
+  padding: 0;
+  /* Match the space above the centred icon at both inline edges, inside the full-width hit area. */
+  padding-inline: max(0px, calc((var(--buba-value-row) - var(--buba-value-icon)) / 2));
+  font-size: var(--buba-value-font);
+  line-height: var(--line-height-tight);
+}
+.buba-base-value-picker > .buba-base-picker-head > .buba-base-picker-current {
+  gap: var(--buba-gap-pair);
+}
+.buba-base-picker.mod-sheet,
+.buba-base-value-picker.mod-sheet > .buba-base-picker-head > .buba-base-picker-current {
+  line-height: 1.3;
+}
+.buba-base-value-picker .buba-base-picker-current > .buba-base-pop-icon,
+.buba-base-value-picker .buba-base-picker-current > .buba-base-pop-icon > svg {
+  width: var(--buba-value-icon);
+  height: var(--buba-value-icon);
+}
+/*                                                                                                          */
+.buba-base-picker-current {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+  padding: 0 4px;
+  font-size: var(--font-ui-small);
+  white-space: nowrap;
+}
+/* The header already supplies the inset for both the chosen value and the search. */
+body:not(.is-phone) .buba-base-picker-head > .buba-base-picker-current {
+  padding-inline: 0;
+}
+.buba-base-picker-head + .buba-base-pop-hint {
+  padding-top: 6px;
+}
+.buba-base-picker-input {
+  flex: 1;
+  width: 100%;
+  min-width: 120px;
+  text-overflow: ellipsis;
+  border: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  /*                                                                                                                 
+                                                                                                                     
+                                            */
+  font-family: inherit;
+  font-size: var(--buba-size);
+}
+.buba-base-field-options,
+.buba-base-status-list {
+  display: grid;
+  /* A single long name must not push every row's action out of the editor. */
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--buba-gap);
+}
+/*                                                                */
+.buba-base-pop > .buba-base-picker-input,
+.buba-base-field-options > .buba-base-picker-input {
+  height: var(--buba-row);
+  margin-bottom: var(--buba-gap);
+  background: var(--buba-field) !important;
+  border-radius: var(--buba-radius);
+  padding: 0 var(--buba-pad);
+}
+body:not(.is-mobile) .buba-base-pop > input.buba-base-view-name {
+  padding-block-end: 2px;
+}
+/*                                                                                                                  
+                                                                                                           
+                                                                                                            */
+.buba-base-pop.buba-base-settings:not(.mod-sheet) {
+  max-height: calc(100vh - 16px);
+}
+/*                                                                                                                   
+                                                                                                                    */
+.buba-base-field-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--buba-row);
+  /*                                                                                                                */
+  padding: 0 var(--buba-pad);
+  margin-bottom: var(--buba-gap);
+  border-radius: var(--buba-radius);
+  background-color: var(--buba-field);
+}
+.buba-base-field-name .buba-base-picker-input {
+  min-width: 0;
+  height: auto;
+  padding: 0;
+}
+.buba-base-drag {
+  display: inline-flex;
+  color: var(--text-faint);
+}
+.buba-base-drag svg {
+  width: var(--buba-icon-small);
+  height: var(--buba-icon-small);
+}
+/* An option's handle moves it among its run (cells.ts, drag.ts); the run holds the drop line. */
+.buba-base-picker-run {
+  position: relative;
+}
+.buba-base-picker-row .buba-base-drag {
+  cursor: grab;
+  touch-action: none;
+}
+.buba-base-picker-row.is-sorting {
+  position: relative;
+  z-index: 2;
+  transform: translateY(var(--buba-base-drag-d, 0));
+  background-color: var(--background-secondary);
+  box-shadow: var(--shadow-s);
+}
+.buba-base-picker-row.is-create {
+  color: var(--text-muted);
+}
+.buba-base-file-row .buba-base-file-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.buba-base-files-actions {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--background-modifier-border);
+  color: var(--text-muted);
+}
+.buba-base-layouts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 4px;
+}
+.buba-base-layout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 4px;
+  border-radius: var(--radius-m);
+  background-color: var(--background-secondary);
+  cursor: pointer;
+}
+.buba-base-layout:hover {
+  background-color: var(--background-modifier-hover);
+}
+.buba-base-layout.is-active {
+  color: var(--text-on-accent);
+  background-color: var(--interactive-accent);
+}
+.buba-base-layout-icon {
+  display: inline-flex;
+}
+
+/* View settings: segments, toggles, the locked note, section rows with a link. */
+.buba-base-choice-row {
+  cursor: default;
+}
+.buba-base-choice-row:hover {
+  background-color: transparent;
+}
+/*                                                                                                                    
+                                                                                                                     */
+/*                                                                                                  */
+.buba-base-segments {
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  min-width: var(--buba-switch-min);
+  box-sizing: border-box;
+  flex: none;
+  gap: var(--buba-segment-pad);
+  padding: var(--buba-segment-pad);
+  border-radius: var(--buba-radius-pill);
+  background-color: var(--buba-field);
+}
+.buba-base-segment {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--buba-segment);
+  padding: 0 var(--buba-button-side);
+  border-radius: var(--buba-radius-pill);
+  color: var(--buba-text-quiet);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.buba-base-segment:hover {
+  color: var(--buba-text);
+}
+.buba-base-segment.is-active {
+  color: var(--buba-text);
+  font-weight: var(--buba-weight-name);
+  background-color: var(--buba-segment-on);
+}
+.buba-base-pop-row .checkbox-container {
+  flex: none;
+  pointer-events: none;
+}
+.buba-base-locked-hint {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+.buba-base-locked-hint svg {
+  width: 12px;
+  height: 12px;
+}
+.buba-base-settings-body.is-locked .buba-base-pop-row {
+  opacity: 0.5;
+}
+.buba-base-section-row {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+}
+/* Keep the placement hint available even when no property precedes the title. */
+.buba-base-visibility-heading {
+  position: relative;
+}
+.buba-base-visibility-heading > :first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--buba-gap);
+}
+.buba-base-leading-info.clickable-icon {
+  padding: 2px;
+}
+.buba-base-leading-info svg {
+  width: var(--buba-icon-small);
+  height: var(--buba-icon-small);
+}
+.buba-base-leading-hint {
+  display: none;
+  position: absolute;
+  z-index: 2;
+  inset-block-start: 100%;
+  inset-inline: 0;
+  padding: var(--buba-pad);
+  border-radius: var(--buba-radius);
+  background: var(--background-secondary);
+  color: var(--buba-text);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-normal);
+  letter-spacing: normal;
+  text-transform: none;
+}
+.buba-base-leading-info:is(:hover, :focus):not(.is-hint-dismissed) + .buba-base-leading-hint {
+  display: block;
+}
+/* Keep “Phone fields” readable on narrow non-phone layouts, including long translated words. */
+body:not(.is-phone) .buba-base-phone-fields-setting > .buba-base-pop-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+body.is-mobile:not(.is-phone) .buba-base-phone-fields-setting > .buba-base-pop-label {
+  line-height: var(--line-height-tight);
+}
+/*                                                                                                      */
+.buba-base-pop-link {
+  font-weight: var(--font-normal);
+  color: var(--buba-text-quiet);
+  cursor: pointer;
+}
+.buba-base-pop-link:hover {
+  color: var(--text-normal);
+}
+.buba-base-pop-btn.is-disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.buba-base-pop-btn.is-on {
+  color: var(--interactive-accent);
+}
+.buba-base-sort-row .buba-base-group-label {
+  align-self: center;
+  font-weight: var(--font-normal);
+  line-height: var(--line-height-tight);
+}
+.buba-base-sort-row > .buba-base-group-label + .buba-base-pop-value {
+  flex: 0 0 auto;
+  min-width: 0;
+}
+/* The two direction labels must stay distinguishable beside a long property name. */
+.buba-base-sort-rule > .buba-base-pop-value {
+  flex: none;
+}
+body.is-phone .buba-base-sort-rule {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'grip icon name remove'
+    'grip icon direction remove';
+  row-gap: 0;
+  padding-block: var(--buba-gap);
+}
+body.is-phone .buba-base-sort-rule > .buba-base-drag-handle {
+  grid-area: grip;
+}
+body.is-phone .buba-base-sort-rule > .buba-base-pop-icon {
+  grid-area: icon;
+}
+body.is-phone .buba-base-sort-rule > .buba-base-pop-label {
+  grid-area: name;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: var(--line-height-tight);
+}
+body.is-phone .buba-base-sort-rule > .buba-base-pop-value {
+  grid-area: direction;
+  max-width: none;
+  text-align: start;
+}
+body.is-phone .buba-base-sort-rule > .buba-base-pop-btn {
+  grid-area: remove;
+}
+
+/* Unlike pointer-only grips, a property reorder control must be focusable while its row is idle. */
+body:not(.is-phone) .buba-base-settings .buba-base-sort-row > .buba-base-drag-handle[role='slider'] {
+  visibility: visible;
+  opacity: 0;
+}
+body:not(.is-phone)
+  .buba-base-settings
+  .buba-base-sort-row:is(:hover, :focus-within, .is-sorting)
+  > .buba-base-drag-handle[role='slider'] {
+  opacity: 1;
+}
+.buba-base-settings .buba-base-drag-handle[role='slider']:focus-visible {
+  border-radius: var(--buba-radius-small);
+  outline: var(--buba-hairline-width) solid var(--buba-focus);
+}
+
+/* A phone: the panel is a sheet from the bottom over a dim, as Obsidian's menus there (popover.ts); it stands
+   above the keyboard (`--keyboard-height`, set by Obsidian) and under the top safe area; rows and buttons take a
+   finger (44 px). */
+.buba-base-pop-cover {
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-menu);
+  background-color: var(--buba-sheet-scrim);
+  touch-action: none;
+  animation: buba-cover-in 180ms ease-out;
+  transition: opacity 180ms ease-out;
+}
+/* Obsidian appends a new dialog to body. At the native modal level its backdrop and controls paint above
+   both parts of an older sheet. A picker inside a dialog keeps the menu level in that dialog's own stack. */
+body.is-phone > :is(.buba-base-pop.mod-sheet, .buba-base-pop-cover) {
+  z-index: var(--layer-modal);
+}
+.buba-base-pop-cover.is-closing {
+  opacity: 0;
+  pointer-events: none;
+}
+/* A swipe down drags a sheet away and its own dim fades with it (popover.ts `swipeToClose`, G31). */
+.buba-base-pop-cover {
+  opacity: var(--buba-base-sheet-fade, 1);
+}
+.buba-base-pop.mod-sheet {
+  --buba-base-sheet-icon: var(--icon-m);
+  --buba-choice-height: 40px;
+  left: 0;
+  right: 0;
+  top: auto;
+  --buba-base-sheet-bottom: max(
+    var(--buba-base-sheet-viewport-bottom, 0px),
+    calc(var(--keyboard-height, 0px) - var(--buba-base-sheet-resized, 0px))
+  );
+  bottom: var(--buba-base-sheet-bottom);
+  width: auto;
+  max-width: none;
+  /* The native iOS keyboard can overlap an unchanged visualViewport. When both report the keyboard they
+     describe the same covered area: take the larger overlap once, then intersect with the visible viewport. */
+  --buba-base-sheet-visible: max(
+    0px,
+    min(
+      var(--buba-base-sheet-viewport, 100dvh),
+      calc(
+        var(--buba-base-sheet-layout, 100dvh) - var(--buba-base-sheet-bottom) -
+          var(--buba-base-sheet-viewport-top, 0px)
+      )
+    )
+  );
+  /* Content decides the height. Keep an outside touch strip even for long sheets and above a keyboard. */
+  --buba-base-sheet-limit: max(
+    0px,
+    calc(var(--buba-base-sheet-visible) - var(--safe-area-inset-top, 0px) - 44px)
+  );
+  height: auto;
+  max-height: var(--buba-base-sheet-limit);
+  box-sizing: border-box;
+  /* The home indicator is behind the keyboard. Keep a non-scrolling gutter instead, even halfway through
+     a long list. The solid shadow continues the same surface behind the rounded top corners of iOS keys. */
+  --buba-base-sheet-occlusion: max(var(--buba-base-sheet-bottom), var(--keyboard-height, 0px));
+  --buba-base-sheet-guard: min(16px, var(--buba-base-sheet-occlusion));
+  --buba-base-sheet-safe: max(
+    0px,
+    calc(var(--safe-area-inset-bottom, 0px) - var(--buba-base-sheet-occlusion))
+  );
+  padding: 8px max(12px, var(--safe-area-inset-right, 0px)) calc(8px + var(--buba-base-sheet-safe))
+    max(12px, var(--safe-area-inset-left, 0px));
+  border: none;
+  border-bottom: solid transparent;
+  border-bottom-width: var(--buba-base-sheet-guard);
+  border-radius: var(--touch-radius-s) var(--touch-radius-s) 0 0;
+  font-size: var(--font-ui-medium);
+  overscroll-behavior: contain;
+  overflow-x: hidden;
+  animation: buba-sheet-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Opaque fallback first; glass only if supported and contrast/transparency preferences permit it. */
+  --buba-base-sheet-ground: var(--background-secondary);
+  background-color: var(--buba-base-sheet-ground);
+  box-shadow:
+    0 min(40px, var(--buba-base-sheet-bottom)) 0 var(--buba-base-sheet-ground),
+    0 calc(-1 * var(--buba-hairline-width)) 0 var(--buba-hairline),
+    var(--shadow-l);
+}
+.buba-base-pop.mod-sheet.is-waiting-keyboard {
+  animation: none;
+  opacity: 0;
+  pointer-events: none;
+}
+/* The grabber, as Obsidian's sheets have it (`.menu-grabber`): a swipe down from it, or from anywhere while the
+   content is at its top, closes the sheet. Drawn by the sheet itself, so a panel that redraws its page keeps it. */
+.buba-base-pop.mod-sheet::before {
+  content: '';
+  display: block;
+  flex: none;
+  width: 15%;
+  height: var(--size-4-1);
+  margin: 0 auto var(--size-4-2);
+  border-radius: var(--radius-xl);
+  background-color: var(--text-faint);
+  transition: width 0.15s var(--anim-motion-swing);
+}
+.buba-base-pop.mod-sheet.is-swiping::before {
+  width: 14%;
+  background-color: var(--text-muted);
+}
+/* Moved only while swiped: a transform at rest would make the sheet the box of anything fixed inside it. */
+.buba-base-pop.mod-sheet:is(.is-swiping, .is-settling, .is-leaving) {
+  transform: translateY(var(--buba-base-sheet-y, 0px));
+}
+.buba-base-pop.mod-sheet.is-swiping {
+  overflow-y: hidden;
+}
+.buba-base-pop.mod-sheet.is-settling {
+  transition: transform 0.2s var(--anim-motion-swing);
+}
+.buba-base-pop.mod-sheet.is-leaving {
+  transition: transform 0.12s ease-out;
+}
+.buba-base-pop-cover:has(+ .buba-base-pop.mod-sheet:is(.is-settling, .is-leaving)) {
+  transition: opacity 0.15s linear;
+}
+/*                                                                       */
+.buba-base-pop.mod-sheet :is(.buba-base-pop-row, .buba-base-picker-row) {
+  min-height: 48px;
+  padding: 2px 8px;
+}
+/* Value pickers, their editors and view settings share one step and the same painted chip. */
+.buba-base-pop.mod-sheet:is(
+    .buba-base-picker:not(.buba-base-files-pop),
+    .buba-base-settings,
+    .buba-base-option-editor,
+    .buba-base-page-editor-sheet,
+    .buba-base-page-choices
+  ) {
+  --buba-relation-font: var(--font-ui-medium);
+  --buba-relation-line: 1.3;
+  --buba-relation-height: max(28px, calc(1.3 * var(--font-ui-medium) + var(--buba-gap)));
+
+  & :is(.buba-base-pop-row, .buba-base-picker-row) {
+    box-sizing: border-box;
+    min-height: var(--buba-choice-height);
+    padding-block: 0;
+  }
+  /* Keep actions a full finger wide without extending into the next row. */
+  & :is(.buba-base-pop-row, .buba-base-picker-row, .buba-base-section-row) > .buba-base-pop-btn {
+    height: var(--buba-choice-height);
+    min-height: var(--buba-choice-height);
+  }
+}
+/* A grid gap in the editor used to add another 4px between the same options. */
+.buba-base-pop.mod-sheet :is(.buba-base-field-options, .buba-base-status-list) {
+  row-gap: 0;
+}
+/* Touch can leave :hover on an option command or a switch row. Keep their surfaces clear while
+   preserving selection, keyboard focus and the dragged option. */
+.buba-base-pop.mod-sheet :is(.buba-base-option-control, .buba-base-toggle-row) {
+  -webkit-tap-highlight-color: transparent;
+}
+.buba-base-pop.mod-sheet
+  :is(.buba-base-option-control, .buba-base-toggle-row):not(.is-selected, .is-sorting, :focus-visible) {
+  background-color: transparent;
+}
+.buba-base-pop.mod-sheet .buba-base-picker-current.mod-priority {
+  font-size: inherit;
+  min-height: var(--buba-choice-height);
+}
+.buba-base-pop.mod-sheet .buba-base-pop-head-rule {
+  margin-block: var(--buba-pad);
+}
+/* A long title gives way before the 44px-wide action at the right edge. */
+.buba-base-pop.mod-sheet .buba-base-pop-btn {
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+.buba-base-pop.mod-sheet .buba-base-pop-btn svg {
+  width: var(--buba-base-sheet-icon);
+  height: var(--buba-base-sheet-icon);
+}
+/* Choice actions use their own slot inside the row, with no negative margins for overlap. */
+.buba-base-pop.mod-sheet .buba-base-picker-choice > .buba-base-option-check:has(+ .buba-base-more) {
+  visibility: visible;
+}
+.buba-base-pop.mod-sheet .buba-base-picker-choice > .buba-base-option-check:empty:has(+ .buba-base-more) {
+  display: none;
+}
+.buba-base-pop.mod-sheet .buba-base-picker-choice > .buba-base-pop-btn {
+  box-sizing: border-box;
+  width: var(--buba-touch);
+  min-width: var(--buba-touch);
+  margin-inline: auto 0;
+  border-radius: 0;
+}
+.buba-base-pop.mod-sheet .buba-base-picker-choice > .buba-base-option-check:not(:empty) + .buba-base-more {
+  margin-inline-start: 0;
+}
+/* The touch target is 44, its visible mark is 18. Keep the same optical gap and right edge as a plain arrow;
+   otherwise «Parent [×]» appears 13 px farther from its mark than «Visible [›]». */
+.buba-base-pop.mod-sheet
+  :is(.buba-base-pop-row, .buba-base-pop-head):not(.buba-base-picker-choice)
+  > .buba-base-pop-btn {
+  margin-inline: calc((var(--buba-base-sheet-icon) - var(--buba-touch)) / 2);
+}
+.buba-base-pop.mod-sheet .buba-base-pop-head {
+  min-height: 44px;
+  height: auto;
+}
+.buba-base-pop.mod-sheet .buba-base-pop-icon,
+.buba-base-pop.mod-sheet .buba-base-pop-icon > svg {
+  width: var(--buba-base-sheet-icon);
+  height: var(--buba-base-sheet-icon);
+}
+/* Values own their mark and space. Command icons use the menu icon size. */
+.buba-base-pop .buba-base-pop-icon:has(> :is(.buba-base-status-mark, .buba-base-priority-mark)) {
+  width: auto;
+  height: auto;
+}
+/*                                                                                                              */
+.buba-base-pop.mod-sheet .buba-base-pop-value {
+  max-width: 45%;
+  text-align: end;
+}
+/* No hover on a finger: the "…" of a picker row is always there. */
+.buba-base-pop.mod-sheet .buba-base-more {
+  visibility: visible;
+}
+/* A phone: a handle that moves a row — an option, a shown property, a column, a group — is a finger wide and the
+   row's height (it was 12–14 px, and a finger takes only the handle to drag), the row's place unchanged. */
+.buba-base-pop.mod-sheet .buba-base-drag-handle,
+.buba-base-pop.mod-sheet .buba-base-picker-row .buba-base-drag {
+  align-self: stretch;
+  align-items: center;
+  padding-inline: 8px;
+  margin-inline: -8px;
+}
+/* «Hide all» of a section's head (18 px of text) takes a finger from a band round it, down to the first row. */
+.buba-base-pop.mod-sheet .buba-base-pop-link {
+  position: relative;
+}
+.buba-base-pop.mod-sheet .buba-base-pop-link::after {
+  content: '';
+  position: absolute;
+  inset: -9px -8px;
+}
+/* A selected chip clips its label only. Wrapped selections leave room for the 36px remove targets. */
+.buba-base-pop.mod-sheet .buba-base-picker-head .buba-base-pills:not(:empty) {
+  row-gap: var(--buba-gap-pair);
+}
+.buba-base-pop.mod-sheet .buba-base-picker-head .buba-base-person {
+  min-height: var(--buba-relation-height);
+}
+.buba-base-pop.mod-sheet .buba-base-picker-head .buba-base-pill {
+  overflow: visible;
+}
+.buba-base-pop.mod-sheet .buba-base-pill-x {
+  position: relative;
+}
+.buba-base-pop.mod-sheet .buba-base-pill-x::after {
+  content: '';
+  position: absolute;
+  inset: -12px -6px;
+}
+/* Fields in a sheet: as tall as a row, and text of 16 px, under which iOS zooms the page into a field. */
+.buba-base-pop.mod-sheet input:is([type='text'], [type='search'], [type='number'], :not([type])),
+.buba-base-pop.mod-sheet textarea {
+  min-height: 40px;
+  font-size: 16px;
+}
+/* Adding an option is an inline list row. The input takes the same space as the options even while editing. */
+.buba-base-pop.mod-sheet input.buba-base-option-control {
+  display: block;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--buba-choice-height);
+  height: var(--buba-choice-height);
+  margin: 0;
+  padding: 0 var(--buba-pad);
+  background: transparent !important;
+}
+.buba-base-pop.mod-sheet .buba-base-status-add {
+  padding: 0;
+}
+/* «Another date…» of a row's left swipe (swipe.ts): the date across the sheet, the whole year seen (R7-8). */
+.buba-base-pop .buba-base-swipe-date {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin: 4px 0;
+  font-size: 16px;
+}
+/* Segments in a sheet («By days / By due», view settings) take a finger too (R7-4). */
+.buba-base-pop.mod-sheet .buba-base-segments {
+  padding: 0;
+}
+.buba-base-pop.mod-sheet .buba-base-segment {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 2px 12px;
+}
+
+/* «New property» (G22): the name stays in sight, the types scroll under it — taller than a small window. */
+/* As tall as the window lets it (the panel moves up to fit, popover.ts): the whole list of types fits a common
+   window, «Created» and «Last edited» at its end in sight (G02 review UI2). */
+.buba-base-pop.buba-base-new-prop {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 16px);
+  overflow-y: hidden;
+}
+.buba-base-pop.mod-sheet.buba-base-new-prop {
+  max-height: var(--buba-base-sheet-limit);
+}
+/* A window too low for it: the list scrolls, and a shadow at its edge says there is more under it — the cover of
+   the page's color scrolls with the list and hides the shadow once its end is reached. */
+.buba-base-new-prop-types {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  background-color: var(--background-primary);
+  background-image:
+    linear-gradient(var(--background-primary) 30%, transparent),
+    linear-gradient(transparent, var(--background-primary) 70%),
+    radial-gradient(farthest-side at 50% 0, var(--background-modifier-box-shadow), transparent),
+    radial-gradient(farthest-side at 50% 100%, var(--background-modifier-box-shadow), transparent);
+  background-position:
+    center top,
+    center bottom,
+    center top,
+    center bottom;
+  background-size:
+    100% 24px,
+    100% 24px,
+    100% 10px,
+    100% 10px;
+  background-repeat: no-repeat;
+  background-attachment: local, local, scroll, scroll;
+}
+/* The type list yields to the name field in a short window; the editor itself never shrinks to its text line. */
+.buba-base-picker-input.buba-base-new-prop-name {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  min-height: var(--buba-row);
+  height: var(--buba-row);
+}
+
+/* A picker with keys (popover.ts `pickerKeys`) shades its highlighted row alone: the pointer moves the highlight, a
+   row under it is not shaded besides, and a finger leaves no shade on the row it tapped (G02 review R2). */
+.is-keyed .buba-base-picker-row:hover:not(.is-selected),
+.is-keyed .buba-base-pop-row:hover:not(.is-selected) {
+  background-color: transparent;
+}
+
+/* The priority panel (status-cell.ts) and the Sort rules page (menus.ts) take the keys themselves: no ring of their own. */
+.buba-base-settings-keys:focus,
+.buba-base-pop:focus {
+  outline: none;
+}
+
+/*                                                                                                                 
+                                                                  */
+.buba-base-dropdown {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0 6px 0 8px;
+  border-radius: var(--radius-s);
+  background-color: var(--background-modifier-hover);
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  cursor: var(--cursor);
+  white-space: nowrap;
+}
+.buba-base-dropdown:hover,
+.buba-base-dropdown:focus-visible {
+  background-color: var(--background-modifier-active-hover);
+}
+.buba-base-dropdown:focus-visible {
+  outline: var(--buba-hairline-width) solid var(--buba-focus);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+.buba-base-dropdown[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
+}
+.buba-base-sub-preview {
+  display: grid;
+  gap: var(--buba-gap);
+  margin: var(--buba-gap-pair) var(--buba-pad) var(--buba-gap);
+  padding: var(--buba-pad);
+  border: var(--buba-hairline-width) solid var(--buba-hairline);
+  border-radius: var(--buba-radius-small);
+  color: var(--text-muted);
+  font-size: var(--buba-size-small);
+}
+.buba-base-sub-example {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--buba-gap);
+  min-width: 0;
+}
+.buba-base-sub-example.is-child {
+  margin-inline-start: var(--buba-gap-pair);
+}
+.buba-base-sub-example.is-context,
+.buba-base-sub-example-hint {
+  color: var(--text-faint);
+}
+.buba-base-sub-preview.mod-board > .buba-base-sub-example {
+  border: var(--buba-hairline-width) solid var(--buba-hairline);
+  border-radius: var(--buba-radius-small);
+  padding: var(--buba-gap) var(--buba-pad);
+}
+.buba-base-sub-preview.mod-table > .buba-base-sub-example + .buba-base-sub-example {
+  border-top: var(--buba-hairline-width) solid var(--buba-hairline);
+}
+.buba-base-sub-example-inside {
+  width: 100%;
+}
+.buba-base-sub-example-inside.buba-base-sub-example-hint {
+  display: flex;
+  align-items: center;
+  gap: var(--buba-gap);
+}
+.buba-base-sub-preview button.buba-base-card-subcount {
+  height: auto;
+  padding: 2px 4px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.buba-base-sub-glyph {
+  display: inline-flex;
+}
+.buba-base-sub-glyph svg {
+  width: var(--buba-icon-small);
+  height: var(--buba-icon-small);
+}
+
+.buba-base-subitems-choice {
+  flex-wrap: wrap;
+  row-gap: var(--buba-gap);
+}
+.buba-base-subitems-choice > .buba-base-pop-label,
+.buba-base-subitems-choice > .buba-base-dropdown {
+  flex-basis: max-content;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.buba-base-subitems-choice > .buba-base-pop-label,
+.buba-base-subitems-choice .buba-base-dropdown-value {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: var(--line-height-tight);
+  text-overflow: clip;
+}
+.buba-base-dropdown-chevron {
+  display: inline-flex;
+  color: var(--text-muted);
+}
+.buba-base-dropdown-chevron svg {
+  width: 14px;
+  height: 14px;
+}
+.buba-base-pop.buba-base-dropdown-list:not(.mod-sheet) {
+  min-width: var(--buba-base-dropdown-min, 120px);
+  max-height: min(50vh, 360px);
+}
+.buba-base-dropdown-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.buba-base-dropdown-mark {
+  display: inline-flex;
+}
+
+/*                                                                                                           */
+.buba-base-pop.buba-base-format-page:not(.mod-sheet) {
+  width: max(var(--buba-base-pop-width, 0px), 320px);
+}
+.buba-base-format-page .buba-base-pop-value {
+  flex-shrink: 0;
+  max-width: none;
+}
+
+/*                                                                                                              
+                                                                          */
+@keyframes buba-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+}
+@keyframes buba-pop-out {
+  to {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+}
+@keyframes buba-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(32px);
+  }
+}
+@keyframes buba-sheet-out {
+  to {
+    opacity: 0;
+    transform: translateY(32px);
+  }
+}
+@keyframes buba-cover-in {
+  from {
+    opacity: 0;
+  }
+}
+.buba-base-pop:not(.mod-sheet, .buba-base-pop-replacement) {
+  animation: buba-pop-in var(--buba-pop, 120ms) ease-out;
+}
+.buba-base-pop.is-closing {
+  pointer-events: none;
+  animation: buba-pop-out 180ms ease-in forwards;
+}
+.buba-base-pop.mod-sheet.is-closing {
+  animation: buba-sheet-out 180ms ease-in forwards;
+}
+@supports (backdrop-filter: blur(20px)) {
+  .buba-base-pop.mod-sheet {
+    --buba-base-sheet-ground: color-mix(in srgb, var(--background-secondary) 92%, transparent);
+    backdrop-filter: blur(20px) saturate(1.15);
+  }
+}
+@media (prefers-contrast: more), (forced-colors: active), (prefers-reduced-transparency: reduce) {
+  .buba-base-pop.mod-sheet {
+    --buba-base-sheet-ground: var(--background-primary);
+    backdrop-filter: none;
+    border-top: var(--buba-hairline-width) solid var(--buba-hairline);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .buba-base-pop,
+  .buba-base-pop.is-closing,
+  .buba-base-pop-cover,
+  .buba-base-pop.mod-sheet:is(.is-settling, .is-leaving) {
+    animation: none !important;
+    transition: none !important;
+  }
+}

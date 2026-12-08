@@ -15,6 +15,11 @@ export const MOVE_SLOP_PX = 10;
  */
 export const LATE_MENU_MS = 1500;
 
+/** UI event time on one monotonic base; older WebKit can report epoch milliseconds. */
+export function pressTimeStamp(stamp: number, timeOrigin: number): number {
+  return stamp > 1e12 ? stamp - timeOrigin : stamp;
+}
+
 /** How a touch ended: `long` after a long press, `tap` a tap, `none` a move, second finger or cancel. */
 export type PressEnd = 'tap' | 'long' | 'none';
 
@@ -42,9 +47,8 @@ export class LongPress {
     this.#lateUntil = -Infinity;
   }
 
-  move(x: number, y: number): void {
-    if (this.#state === 'pressing' && Math.hypot(x - this.#x, y - this.#y) > MOVE_SLOP_PX)
-      this.#state = 'dead';
+  move(x: number, y: number, slop = MOVE_SLOP_PX): void {
+    if (this.#state === 'pressing' && Math.hypot(x - this.#x, y - this.#y) > slop) this.#state = 'dead';
   }
 
   /** The touch was cancelled by the browser (`touchcancel`) or by a second finger outside a tile. */

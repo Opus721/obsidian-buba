@@ -1,0 +1,383 @@
+/*                                                                                                              
+                                                                                                         */
+
+.buba-screen {
+  --buba-screen-body-inset: 8px;
+  --buba-screen-row-inset: 12px;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+
+.buba-screen-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+}
+.buba-screen-heading {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--buba-gap-pair);
+}
+.buba-screen-title {
+  flex: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--buba-size-panel);
+  font-weight: var(--buba-weight-title);
+}
+.buba-screen-tools {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+.buba-screen-search {
+  flex: 0 1 200px;
+  min-width: 0;
+}
+/* On the desktop the action group ends at the list's content rail, with or without a scrollbar. */
+body:not(.is-phone) .buba-screen-header {
+  padding-inline-end: calc(var(--buba-screen-body-inset) + var(--buba-screen-row-inset));
+  overflow: hidden;
+}
+body:not(.is-phone) :is(.buba-screen-header, .buba-screen-body) {
+  scrollbar-gutter: stable;
+}
+button.buba-screen-switcher {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--buba-gap);
+  padding-inline: var(--buba-gap-pair);
+  height: var(--buba-button);
+  box-shadow: none;
+  background: transparent;
+  color: var(--text-muted);
+}
+button.buba-screen-switcher:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+.buba-screen-view-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.buba-screen-chevron {
+  display: inline-flex;
+  flex: none;
+  --icon-size: var(--icon-xs);
+}
+.buba-screen-tools .buba-screen-quick {
+  flex: none;
+}
+.buba-screen-tools .buba-screen-quick.is-active {
+  color: var(--buba-accent);
+}
+body.is-phone .buba-screen-tools .buba-screen-quick {
+  display: none;
+}
+@container buba-task-screen (max-width: 720px) {
+  .buba-screen-tools .buba-screen-quick {
+    display: none;
+  }
+}
+body:not(.is-phone) .buba-screen-tools {
+  justify-content: flex-end;
+}
+body:not(.is-phone) .buba-screen-tools > .clickable-icon {
+  flex: none;
+}
+body:not(.is-phone) .buba-screen-search > input {
+  width: 100%;
+  min-width: 0;
+}
+/* In a narrow desktop split, keep a usable search instead of reducing it to the search icon. */
+@container buba-task-screen (max-width: 440px) {
+  body:not(.is-phone) .buba-screen-header {
+    flex-wrap: wrap;
+    row-gap: var(--buba-gap);
+    padding-block: var(--buba-gap);
+  }
+  body:not(.is-phone) :is(.buba-screen-heading, .buba-screen-tools) {
+    flex-basis: 100%;
+  }
+}
+
+/* A phone: the search takes a line of its own under the name. */
+body.is-phone .buba-screen-header {
+  flex-wrap: wrap;
+  padding: 8px 12px;
+}
+body.is-phone button.buba-screen-switcher {
+  min-height: var(--buba-touch);
+}
+body.is-phone .buba-screen-tools {
+  flex-basis: 100%;
+  gap: 0;
+}
+body.is-phone .buba-screen-search {
+  flex: 1;
+}
+body.is-phone .buba-screen-tools > .clickable-icon {
+  --icon-size: var(--buba-person);
+  flex: none;
+  min-width: var(--buba-touch);
+  min-height: var(--buba-touch);
+  padding: 0 var(--buba-gap);
+}
+/* Place the marks against their shared edge. The drawings are 8px apart while the
+   two 44px tap areas meet without overlapping. A lone action uses the outer axis. */
+body.is-phone .buba-screen-row.is-aligned .mod-right > .mod-priority:has(+ .mod-assignee) {
+  justify-content: flex-end;
+  padding-inline-end: var(--buba-gap);
+}
+body.is-phone .buba-screen-tools > .buba-screen-link,
+body.is-phone .buba-screen-row.is-aligned .mod-right > .buba-screen-col:last-child {
+  justify-content: flex-start;
+  padding-inline-start: var(--buba-gap);
+}
+.buba-screen-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px var(--buba-screen-body-inset) 32px;
+}
+
+.buba-screen-row:hover {
+  --buba-base-row-fill: var(--background-modifier-hover);
+  background-color: var(--background-modifier-hover);
+}
+.buba-screen-row {
+  gap: var(--buba-gap-pair);
+}
+body:not(.is-phone) .buba-screen-row {
+  padding-inline: var(--buba-screen-row-inset);
+}
+.buba-screen-row.is-aligned > .buba-base-list-props {
+  column-gap: var(--buba-gap-pair);
+  margin-inline-end: 0;
+}
+.buba-screen-row.is-aligned .buba-screen-col.mod-number {
+  --buba-base-list-w: var(--buba-screen-number-width, 0px);
+  display: block;
+  height: auto;
+  text-overflow: ellipsis;
+}
+.buba-screen-number-sample {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+}
+.buba-screen-body.is-number-hidden .buba-screen-row .buba-screen-col.mod-number,
+.buba-screen-body.is-project-hidden .buba-screen-row .buba-screen-col.mod-project,
+.buba-screen-body.is-due-hidden .buba-screen-row .buba-screen-col.mod-due,
+.buba-screen-body.is-assignee-hidden .buba-screen-row .buba-screen-col.mod-assignee {
+  display: none;
+}
+body.is-phone .buba-screen-row {
+  gap: var(--buba-gap);
+  padding-inline: var(--buba-gap);
+  height: var(--buba-touch);
+}
+body.is-phone .buba-screen-row .buba-screen-col:is(.mod-number, .mod-project, .mod-due) {
+  display: none;
+}
+body.is-phone .buba-screen-row.is-aligned > .buba-base-list-props {
+  height: 100%;
+  column-gap: 0;
+}
+body.is-phone .buba-screen-row.is-aligned > .buba-base-list-props.mod-right {
+  display: flex;
+  order: 3;
+}
+body.is-phone .buba-screen-row .mod-right .buba-base-status-label {
+  display: none;
+}
+body.is-phone .buba-screen-row .mod-assignee .buba-base-avatar.is-empty {
+  width: var(--buba-person);
+  height: var(--buba-person);
+}
+body.is-phone .buba-screen-row.is-aligned .buba-base-list-props > .buba-screen-col,
+body.is-phone
+  .buba-screen-body.is-marks-only
+  .buba-screen-row.is-aligned
+  .buba-base-list-props
+  > .buba-screen-col.mod-word {
+  flex: 0 0 var(--buba-touch);
+  width: var(--buba-touch);
+  max-width: var(--buba-touch);
+  height: var(--buba-touch);
+  justify-content: center;
+}
+/* Align the mark with the phone list's status track. Keep the full touch area on the gutter side. */
+body.is-phone .buba-screen-body {
+  padding-inline-start: 0;
+}
+body.is-phone .buba-screen-row .buba-screen-col.mod-status,
+body.is-phone .buba-screen-group-status {
+  box-sizing: border-box;
+  padding-inline-start: calc(var(--buba-touch) - var(--buba-phone-status-track));
+}
+body.is-phone .buba-screen-row .buba-base-list-title {
+  align-items: center;
+  gap: var(--buba-gap-pair);
+}
+/* The shared title's gap already spaces its blocked mark on the phone. */
+body.is-phone .buba-screen-row .buba-base-title > .buba-base-blocked {
+  margin-inline-start: 0;
+}
+body.is-phone .buba-screen-context {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--buba-size-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--buba-text-quiet);
+}
+body.is-phone .buba-screen-row .buba-base-comment-badge {
+  display: none;
+}
+@container buba-task-screen (max-width: 370px) {
+  body.is-phone .buba-screen-row .mod-priority + .buba-screen-col.mod-assignee {
+    display: none;
+  }
+  body.is-phone .buba-screen-row.is-aligned .mod-right > .mod-priority:has(+ .mod-assignee) {
+    justify-content: flex-start;
+    padding-inline-start: var(--buba-gap);
+  }
+}
+.buba-screen {
+  container: buba-task-screen / inline-size;
+}
+.buba-screen-number {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  color: var(--buba-text-quiet);
+  font-size: var(--buba-size);
+}
+
+/* A group of «My tasks»: the head of a group of the list of Bases — the status mark, the name, the number. */
+.buba-screen-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 40px;
+  padding: 8px 12px 0;
+  font-size: var(--buba-size);
+  font-weight: var(--buba-weight-name);
+}
+/* VirtualList updates data-index even on reused elements. Only the first list item has no group separator. */
+body:not(.is-phone) .buba-screen-group[data-index='0'] {
+  height: var(--buba-base-row-h);
+  padding-block-start: 0;
+}
+.buba-screen-group-status {
+  display: inline-flex;
+  justify-content: center;
+  width: var(--buba-hit);
+}
+body.is-phone .buba-screen-group {
+  gap: var(--buba-gap);
+  padding-inline: var(--buba-gap);
+}
+body.is-phone .buba-screen-group-status {
+  width: var(--buba-touch);
+}
+body.is-phone .buba-screen-group-count {
+  margin-inline-start: calc(var(--buba-gap-pair) - var(--buba-gap));
+  font-size: var(--buba-size-small);
+}
+.buba-screen-group-count {
+  color: var(--buba-text-quiet);
+  font-weight: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Nothing to show: a quiet line in the middle; with no base with the role, «Turn the role on» under it. */
+.buba-screen-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 32px 16px;
+  text-align: center;
+}
+.buba-screen-empty.is-hidden {
+  display: none;
+}
+.buba-screen-empty-text {
+  color: var(--buba-text-quiet);
+}
+.buba-screen-empty-hint {
+  max-width: 360px;
+  color: var(--buba-text-faint);
+  font-size: var(--buba-size);
+}
+
+button.buba-text-button.buba-screen-enable-role {
+  height: var(--buba-button-foot);
+}
+body.is-phone button.buba-text-button.buba-screen-enable-role {
+  min-height: var(--buba-touch);
+}
+/* Saved property order is also reading order. Wrap whole values to further lines and
+   let the virtual list measure those rows, including when the split changes width. */
+.buba-screen-body .buba-screen-row.is-configured {
+  height: auto;
+  min-height: var(--buba-base-row-h);
+  flex-wrap: wrap;
+  align-content: center;
+  row-gap: 0;
+}
+.buba-screen-body .buba-screen-row.is-configured > .buba-base-list-title {
+  order: 0;
+  flex: 1 1 15ch;
+  min-width: min(15ch, 100%);
+}
+.buba-screen-row.is-configured .buba-screen-field {
+  max-width: min(22ch, 100%);
+  flex: 0 0 auto;
+}
+.buba-screen-row.is-configured .buba-screen-field[data-type='relation'] {
+  width: min(15ch, 100%);
+}
+.buba-screen-row.is-configured .buba-base-status-label {
+  display: none;
+}
+body.is-phone .buba-screen-body .buba-screen-row.is-configured,
+body.is-phone .buba-screen-row.is-configured :is(.buba-screen-field, .buba-base-list-title) {
+  min-height: var(--buba-touch);
+}
+body.is-phone .buba-screen-row.is-configured .buba-screen-field.is-editable {
+  min-width: var(--buba-touch);
+}
+
+/* Keep the properties following the title together when they need a second line.
+   The title can then occupy the first line up to the trailing inset. */
+.buba-screen-trailing {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  width: max-content;
+  max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  column-gap: inherit;
+  margin-inline-start: auto;
+}
+.buba-screen-trailing:empty {
+  display: none;
+}

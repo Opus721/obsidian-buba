@@ -1,0 +1,13 @@
+/*                                                                                                      */
+.buba-rule {
+  flex: none;
+  height: var(--buba-hairline-width);
+  margin: var(--buba-gap) calc(-1 * var(--buba-pad));
+  background-color: var(--buba-hairline);
+}
+
+/* Match the space from a picker heading to the upper edge of its padded window. */
+.buba-window-head + .buba-rule,
+.buba-base-pop-head + .buba-rule {
+  margin-block-start: var(--buba-pad);
+}

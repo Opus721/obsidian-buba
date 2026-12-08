@@ -1,38 +1,18 @@
-/* "All tags" (tag-list.ts): rows use Obsidian's tree classes, like folders in the Buba tree. Our own parts:
-   the icon cell before the name (a Lucide `tags` icon in the group's color for a group, a color circle for a
-   tag, a grey circle for a tag without color), the exclusive-group icon before the count, the count column
-   and, on phones, disabling the WebKit callout and text selection on long press of a row, which opens the
-   group or tag menu as on tiles (src/assets/mobile/mobile.css). Values are Obsidian variables plus fixed
-   layout numbers.
-
-   Row geometry is shared with the folder tree (tree.css): text line height `--buba-tree-line`, icon → name
-   gap `--buba-tree-gap`, text and plus offsets. Tag-specific numbers:
-   - `--buba-tag-dot` is the tag circle (same size as panel tags, tags-rating.css), `--buba-tag-cell` the
-     width of its cell, `--buba-tag-dot-x` / `-y` the circle offsets;
-   - `--buba-tag-group-y` is the vertical offset of the group icon, `--buba-tag-mark-y` of the exclusive-group
-     mark. */
+/* Leaves start on their level's icon rail. Group icons and arrows, row height and the count column
+   follow the folder tree. Phone rows retain their long-press menu. */
 .buba-tag-tree {
-  --buba-tag-dot: var(--buba-style-tag-dot, 9px);
-  --buba-tag-cell: 14px;
   --buba-tag-dot-x: 0px;
-  --buba-tag-dot-y: 0px;
   --buba-tag-group-y: 0px;
-  --buba-tag-mark-y: 0px;
 }
 
-.is-phone .buba-tag-tree {
-  --buba-tag-cell: 18px;
-}
-
-/* The tag search above the list: below its underline the same gap as Obsidian's above it (4px, measured
-   27.10), so the line has room on both sides and does not stick to the first tag (owner, 27.10 22:37). */
+/*                                                                                                      
+                                                                                                        */
 .buba-tree .tree-item-children > .search-input-container {
   margin-bottom: var(--size-4-1);
 }
 
 /* Icon cell as for folders: one first name line tall, the icon offset from its top and left edge by half the
-   difference rounded down. Width matches a folder icon ("New tag" and groups); a tag gets its own circle
-   cell. */
+   difference rounded down. Width matches a folder icon ("New tag" and groups); a tag keeps an empty cell. */
 .buba-tag-tree .buba-tag-cell {
   display: flex;
   flex: none;
@@ -45,8 +25,55 @@
   --icon-size: round(var(--icon-xs), 1px);
 }
 
-.buba-tag-tree .buba-tag-cell:not(.mod-group):not(.mod-new) {
-  width: var(--buba-tag-cell);
+/* A leaf starts on this level’s icon rail. Groups and the create row retain their icon. */
+.buba-tag-tree .tree-item-self[data-tag] > .buba-tag-cell {
+  display: none;
+}
+
+/* The chip label draws its own ellipsis. Clip only horizontally at the name rail so the extra
+   pixel below the line, including the selected contour, is actually painted. */
+body .buba-tree .buba-tag-tree .tree-item-self[data-tag] > .tree-item-inner {
+  overflow-x: clip;
+  overflow-y: visible;
+}
+
+/* Give descenders one extra pixel of paint below the original line box. The negative margin returns
+   that pixel to the row; the bottom padding preserves the original text baseline. */
+.buba-tag-tree .buba-chip.buba-tag-tree-chip {
+  vertical-align: top;
+  height: calc(var(--buba-tree-line) + 1px);
+  padding-bottom: 1px;
+  margin-bottom: -1px;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+/* With one-line names disabled, the label wraps just as the tree's plain names do. */
+body:not(.buba-tree-name-one-line) .buba-tag-tree .buba-chip.buba-tag-tree-chip {
+  height: auto;
+  min-height: calc(var(--buba-tree-line) + 1px);
+  white-space: normal;
+}
+body:not(.buba-tree-name-one-line) .buba-tag-tree-chip > .buba-chip__label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Leaf selection stays visible on the chip even under the pointer. Drag feedback belongs to the row. */
+body:not(.is-grabbing)
+  .buba-tree
+  .buba-tag-tree
+  .tree-item-self[data-tag]:not(.is-being-dragged-over):is(:hover, .is-active, .is-selected) {
+  background-color: transparent;
+}
+.buba-tag-tree .tree-item-self[data-tag]:is(.is-active, .is-selected) .buba-tag-tree-chip {
+  outline: var(--buba-hairline-width) solid currentColor;
+  outline-offset: calc(-1 * var(--buba-hairline-width));
+}
+@media (hover: hover) {
+  .buba-tag-tree .tree-item-self[data-tag]:hover .buba-chip__label {
+    text-decoration: underline;
+  }
 }
 
 .buba-tag-tree .buba-tag-cell > svg {
@@ -55,24 +82,14 @@
   margin-left: round(down, calc(50% - var(--icon-size) / 2), 1px);
 }
 
-/* Tag circle centered in its cell; the circle's own margin (src/assets/color/dot.css) is not needed here. */
-.buba-tag-tree .buba-tag-cell > .buba-color-dot {
-  width: var(--buba-tag-dot);
-  height: var(--buba-tag-dot);
-  margin: 0;
-  margin-top: round(down, calc((var(--buba-tree-line) - var(--buba-tag-dot)) / 2), 1px);
-  margin-left: round(down, calc(50% - var(--buba-tag-dot) / 2), 1px);
-  translate: var(--buba-tag-dot-x) var(--buba-tag-dot-y);
-}
-
 /* The "New tag" plus shares its offset with the "New folder" plus (tree.css). */
 .buba-tag-tree .buba-tag-cell > svg.lucide-plus {
   translate: 0 var(--buba-tree-plus-y);
 }
 
-/* A tag without color gets a grey circle (`tagDot`, src/assets/color/dot.ts): a share of the theme text color
+/* A tag without color gets a grey circle (`tagDot`, src/platform/color/dot.ts): a share of the theme text color
    over the sidebar background, so colorless rows and tags do not fade out. One rule for every place a tag
-   circle appears (tree, panel tags, tag picker), since plugin styles end up in one file. dot.css has no
+   circle appears (tag picker), since plugin styles end up in one file. dot.css has no
    numbers of its own. */
 .buba-color-dot.mod-default {
   --buba-color: color-mix(
@@ -120,25 +137,25 @@
   translate: 0 var(--buba-tree-new-text-y);
 }
 
-/* Exclusive-group mark in its own row-height cell, like the icon cell, before the count column; the gap to
-   the count is Obsidian's count block padding (.tree-item-flair-outer). */
+/* Passive mark; its cell has a fixed width so the count keeps the same rail as other rows. Align
+   to the first text line, including the tree's text offset. */
 .buba-tag-tree .buba-tag-group-mark {
   display: flex;
   flex: none;
   align-self: flex-start;
-  align-items: flex-start;
-  justify-content: flex-start;
-  width: round(var(--icon-xs), 1px);
+  align-items: center;
+  justify-content: center;
+  width: var(--buba-icon);
   height: var(--buba-tree-line);
   color: var(--icon-color);
-  --icon-size: round(var(--icon-xs), 1px);
+  translate: 0 var(--buba-tag-text-y);
+  --icon-size: var(--buba-icon-small);
 }
 
 .buba-tag-tree .buba-tag-group-mark > svg {
   flex: none;
-  margin-top: round(down, calc((var(--buba-tree-line) - var(--icon-size)) / 2), 1px);
-  margin-left: round(down, calc(50% - var(--icon-size) / 2), 1px);
-  translate: 0 var(--buba-tag-mark-y);
+  width: var(--buba-icon-small);
+  height: var(--buba-icon-small);
 }
 
 /* Count as a column of three equal-width digits, right-aligned, so the exclusive mark to its left does not
@@ -160,6 +177,19 @@
    Obsidian's tree row color. The plus sits in the same icon cell and the name lines up with the tags. */
 .buba-tag-tree .buba-tag-new .tree-item-self:not(:hover) {
   color: var(--text-muted);
+}
+
+/*                                                                                                                    
+                                                       */
+.buba-tree-section-body .search-input-container input {
+  border-color: transparent;
+  border-radius: var(--buba-radius);
+  background-color: var(--buba-field);
+  box-shadow: none;
+}
+.buba-tree-section-body .search-input-container input:is(:hover, :focus, :focus-visible) {
+  border-color: transparent;
+  box-shadow: none;
 }
 
 /* "Tree" settings (Settings → Buba) for "All tags" use the same `body` classes as folders (tree.css): tag and
@@ -199,12 +229,12 @@ body.theme-dark.buba-tree-arrow-color
 
 body.theme-light.buba-tree-name-tag
   .buba-tag-tree
-  .tree-item.mod-tag-color:not(.mod-low-contrast-light)
+  .tree-item.buba-tag-group.mod-tag-color:not(.mod-low-contrast-light)
   > .tree-item-self
   > .tree-item-inner,
 body.theme-dark.buba-tree-name-tag
   .buba-tag-tree
-  .tree-item.mod-tag-color:not(.mod-low-contrast-dark)
+  .tree-item.buba-tag-group.mod-tag-color:not(.mod-low-contrast-dark)
   > .tree-item-self
   > .tree-item-inner {
   color: var(--buba-color);

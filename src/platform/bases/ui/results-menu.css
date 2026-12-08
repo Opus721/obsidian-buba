@@ -1,0 +1,31 @@
+.buba-base-results-label {
+  padding: var(--buba-gap) var(--buba-pad);
+  color: var(--buba-text);
+  font-size: var(--buba-size);
+}
+
+.buba-base-results > .buba-base-picker-input {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.buba-base-results > .buba-base-picker-input.mod-error {
+  color: var(--text-error);
+}
+
+.buba-base-results .buba-menu-row[aria-disabled='true'] {
+  color: var(--buba-text-faint);
+  pointer-events: none;
+}
+
+.buba-base-results .buba-menu-row[aria-disabled='true'] > .buba-menu-row-icon {
+  color: inherit;
+}
+
+.buba-base-results .buba-menu-row.mod-destructive {
+  color: var(--text-error);
+}
+
+.buba-base-results.mod-sheet .buba-menu-row {
+  min-height: 48px;
+}

@@ -1,0 +1,217 @@
+/* The relation picker's own tools beside the search (E2): the filter of the rows offered and the window's settings.
+   The search keeps the row; the filter is accent-colored while it narrows the rows. */
+.buba-base-rel-picker .buba-base-picker-head {
+  flex-wrap: nowrap;
+}
+.buba-base-rel-picker .buba-base-picker-input {
+  width: auto;
+  min-width: 0;
+}
+.buba-base-rel-tool {
+  flex: none;
+}
+/* The same 14px SVG viewport in every desktop search action. Native button padding
+   must not squeeze the sort or group paths inside their 22px hit box. */
+.buba-base-rel-picker:not(.mod-sheet) .buba-base-picker-head > button.buba-base-rel-tool {
+  box-sizing: border-box;
+  padding: 0;
+}
+.buba-base-rel-picker:not(.mod-sheet) .buba-base-rel-tool > svg {
+  flex: none;
+  width: var(--buba-icon-small);
+  height: var(--buba-icon-small);
+}
+.buba-base-rel-tool.is-active {
+  color: var(--interactive-accent);
+}
+/* Keep the grips in the tab order while their row is idle. */
+body:not(.is-phone) .buba-base-pop .buba-base-rel-side .buba-base-sort-row > [role='slider'] {
+  visibility: visible;
+  opacity: 0;
+}
+body:not(.is-phone)
+  .buba-base-pop
+  .buba-base-rel-side
+  .buba-base-sort-row:is(:hover, :focus-within, .is-sorting)
+  > [role='slider'] {
+  opacity: 1;
+}
+/* The title opens the file; the rest of an offered row keeps the picker's selection gesture. */
+.buba-base-rel-picker .buba-base-picker-row.is-option > .buba-base-rel {
+  flex-grow: 0;
+}
+/* The picker row paints the hover in both sections. Its link and add/remove button keep their own actions. */
+body:not(.is-mobile) .buba-base-rel-picker:not(.mod-sheet) .buba-base-picker-row > .buba-base-rel:hover {
+  box-shadow: none;
+}
+.buba-base-rel-picker .buba-base-picker-choice > .buba-base-rel-props {
+  margin-inline: auto 0;
+}
+.buba-base-rel-picker .buba-base-picker-choice > .buba-base-rel-props + button.buba-base-more {
+  margin-inline: 0;
+}
+.buba-base-rel-picker .buba-base-picker-choice:not(:has(> .buba-base-rel-props)) > button.buba-base-more {
+  margin-inline-start: auto;
+}
+body.is-mobile .buba-base-rel-picker .buba-base-picker-row > button.buba-base-menu-action {
+  opacity: 1;
+  pointer-events: auto;
+  visibility: visible;
+}
+
+/* Keep the title and the 44px action outside the optional scroll strip. */
+.buba-base-rel-picker.mod-sheet .buba-base-picker-row > .buba-base-rel {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+.buba-base-rel-picker.mod-sheet .buba-base-picker-choice {
+  align-items: flex-start;
+  gap: var(--buba-gap);
+  /* Keep the link's hit area inside this row when the browser rounds its fractional position. */
+  overflow-y: clip;
+}
+/* Keep the painted link and its full-height touch area centered within the choice. */
+.buba-base-rel-picker.mod-sheet .buba-base-picker-choice > .buba-base-rel {
+  margin-block: max(0px, calc((var(--buba-choice-height) - var(--buba-relation-height)) / 2));
+}
+.buba-base-rel-picker.mod-sheet .buba-base-picker-choice > .buba-base-rel[role='link'] {
+  position: relative;
+  min-width: min(var(--buba-touch), 100%);
+  overflow: visible;
+}
+.buba-base-rel-picker.mod-sheet .buba-base-picker-choice > .buba-base-rel[role='link']::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  height: var(--buba-choice-height);
+  inset-inline: calc(-1 * var(--buba-hairline-width));
+  transform: translateY(-50%);
+}
+.buba-base-rel-picker.mod-sheet .buba-base-picker-choice > .buba-base-rel-props {
+  align-items: flex-start;
+  gap: var(--buba-gap-pair);
+}
+/* Leave the action's own inset free for taps. Keep the gap after the title and any move warning. */
+.buba-base-rel-picker.mod-sheet .buba-base-picker-choice:has(> .buba-base-rel-props) {
+  gap: 0;
+  & > :is(.buba-base-rel, .buba-base-rel-away) {
+    margin-inline-end: var(--buba-gap);
+  }
+}
+/* Values use the list's type-specific components. The picker owns the columns and the hit areas. */
+.buba-base-rel-picker :is(.buba-base-rel-prop, .buba-screen-number) {
+  color: var(--buba-text-quiet);
+  font-variant-numeric: tabular-nums;
+}
+/* The first visible value takes the spare space before it. On overflow the margin collapses to zero,
+   so scrolling still starts at the first value and reaches the last one. */
+.buba-base-rel-picker.mod-sheet .buba-base-rel-props > .buba-base-rel-prop:first-child {
+  margin-inline-start: auto;
+}
+.buba-base-rel-picker.mod-sheet .buba-base-picker-choice > .buba-base-rel-props > .buba-base-rel-prop {
+  min-height: var(--buba-choice-height);
+}
+.buba-base-rel-picker .buba-base-picker-row:has(> .buba-base-rel-away) > .buba-base-rel {
+  max-width: 50%;
+}
+/* Keep short titles whole and long titles within their share of the row. The property strip
+   yields any extra space the title and the fixed action need. */
+.buba-base-rel-picker
+  .buba-base-picker-row:has(> .buba-base-rel-props > :not(.is-empty-column))
+  > .buba-base-rel {
+  flex-shrink: 0;
+  max-width: 44%;
+}
+/*                                                                                            
+                                                                                          */
+.buba-base-rel-picker:not(.mod-sheet)
+  .buba-base-picker-choice:has(> .buba-base-rel-props > :not(.is-empty-column)) {
+  display: grid;
+  grid-template-columns:
+    [title] minmax(0, var(--buba-rel-title-column, 44%))
+    var(--buba-rel-warning-column,)
+    [properties] minmax(0, 1fr)
+    var(--buba-rel-action-column,);
+
+  & > .buba-base-rel {
+    grid-column: title;
+    justify-self: start;
+    max-width: 100%;
+  }
+  & > .buba-base-rel-away {
+    grid-column: warning;
+  }
+  & > .buba-base-rel-props {
+    grid-column: properties;
+    margin-inline: 0;
+
+    /* Keep fitted columns against the action, and let overflow begin at the first column. */
+    & > :nth-child(1 of :not(.is-empty-column)) {
+      margin-inline-start: auto;
+    }
+  }
+  & > button.buba-base-more {
+    grid-column: action;
+  }
+}
+.buba-base-rel-picker:not(.mod-sheet)
+  .buba-base-picker-choice:has(> .buba-base-rel-props > :not(.is-empty-column)):has(> .buba-base-rel-away) {
+  --buba-rel-title-column: 32%;
+  --buba-rel-warning-column: [warning] minmax(0, calc(12% - var(--buba-gap-pair)));
+}
+.buba-base-rel-picker:not(.mod-sheet)
+  .buba-base-picker-choice:has(> .buba-base-rel-props > :not(.is-empty-column)):has(> button.buba-base-more) {
+  --buba-rel-action-column: [action] max-content;
+}
+.buba-base-rel-picker.mod-sheet
+  .buba-base-picker-row:has(> .buba-base-rel-away + .buba-base-rel-props)
+  > .buba-base-rel {
+  max-width: 32%;
+}
+/* The link, its warning and the add/remove action have independent targets. */
+.buba-base-rel-away {
+  flex: 0 3 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  cursor: help;
+}
+.buba-base-rel-away:focus-visible {
+  outline: var(--buba-hairline-width) solid var(--buba-focus);
+  outline-offset: calc(-1 * var(--buba-hairline-width));
+}
+.buba-base-rel-picker.mod-sheet .buba-base-rel-away {
+  box-sizing: border-box;
+  align-self: stretch;
+  min-width: min(var(--buba-touch), 50%);
+  font-size: var(--font-ui-medium);
+  line-height: 1.3;
+  padding-block: max(0px, calc((var(--buba-choice-height) - 1lh) / 2));
+}
+.buba-base-rel-picker.mod-sheet .buba-base-rel-away:has(+ .buba-base-rel-props) {
+  max-width: 40%;
+}
+.buba-base-rel-move-details .buba-base-pop-hint {
+  color: var(--buba-text);
+  overflow-wrap: anywhere;
+}
+.buba-base-rel-move-details.mod-sheet .buba-base-pop-hint {
+  font-size: var(--font-ui-medium);
+  line-height: 1.3;
+}
+.buba-base-rel-picker.mod-sheet .buba-base-rel-body .buba-base-pop-hint {
+  font-size: var(--font-ui-medium);
+  line-height: 1.3;
+}
+/* The count is one compact interactive value even when the same property holds many links. */
+.buba-base .buba-text-button.buba-relation-count,
+.buba-base-metadata-panel .buba-text-button.buba-relation-count {
+  height: auto;
+  min-width: 0;
+  padding: 0 var(--buba-gap);
+  font: inherit;
+  gap: var(--buba-gap);
+}

@@ -1,0 +1,93 @@
+/*                                                                                                                
+                                                                                                                
+                                                          */
+.buba-tab,
+button.buba-tab {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--buba-tab-gap);
+  height: var(--buba-tab);
+  padding: 0 var(--buba-tab-text-side);
+  border-radius: var(--buba-radius-pill);
+  box-shadow: inset 0 0 0 var(--buba-hairline-width) var(--buba-hairline);
+  font-size: var(--buba-size);
+  color: var(--buba-text-quiet);
+  white-space: nowrap;
+  cursor: var(--cursor);
+}
+/* Native buttons use the same tab styling, including inside Buba dialogs. */
+button.buba-tab {
+  appearance: none;
+  justify-content: flex-start;
+  border: 0;
+  background-color: transparent;
+}
+button.buba-tab:focus-visible:not(.buba-quiet-focus) {
+  outline: var(--buba-hairline-width) solid var(--buba-focus);
+  outline-offset: calc(-1 * var(--buba-hairline-width));
+}
+.buba-tab.has-icon,
+button.buba-tab:where(.has-icon) {
+  padding-inline-start: var(--buba-tab-icon-side);
+}
+.buba-tab:hover,
+button.buba-tab:hover {
+  background-color: var(--buba-pill-hover);
+}
+.buba-tab.is-active,
+button.buba-tab.is-active {
+  background-color: var(--buba-pill-on);
+  color: var(--buba-text);
+  font-weight: var(--buba-weight-name);
+}
+.buba-tab-icon {
+  display: inline-grid;
+  place-items: center;
+  width: var(--buba-icon);
+  height: var(--buba-icon);
+  --icon-size: var(--buba-icon);
+}
+.buba-tab-icon svg {
+  width: var(--buba-icon);
+  height: var(--buba-icon);
+}
+.buba-tab-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/*                                                                                                                            
+                                                                                                                    
+                                                                                                                  
+                                                                                                                 
+                                                                                                                     */
+.buba-pill-icon-tabs {
+  gap: var(--buba-gap);
+}
+.buba-pill-icon-tab.clickable-icon {
+  box-sizing: border-box;
+  height: var(--buba-hit);
+  padding-block: 0;
+  padding-inline: calc((var(--buba-hit-bar) - var(--buba-icon)) / 2);
+  border-radius: var(--buba-radius-pill);
+  background-color: transparent;
+  color: var(--buba-text-quiet);
+  --icon-size: var(--buba-icon);
+}
+.buba-pill-icon-tab.clickable-icon:hover {
+  background-color: transparent;
+  color: var(--buba-text);
+}
+.buba-pill-icon-tab.clickable-icon.is-active,
+.buba-pill-icon-tab.clickable-icon.is-active:hover {
+  padding-inline: var(--buba-tab-icon-side) var(--buba-tab-text-side);
+  background-color: var(--buba-pill-on);
+  box-shadow: inset 0 0 0 var(--buba-hairline-width) var(--buba-hairline);
+  color: var(--buba-text);
+}
+.buba-pill-icon-tab-label {
+  font-size: var(--buba-size);
+  font-weight: var(--buba-weight-name);
+}

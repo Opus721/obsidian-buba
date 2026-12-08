@@ -13,11 +13,13 @@ import {
   Keymap,
   Menu,
   Notice,
+  Platform,
   TFolder,
   type App,
   type Events,
   type Plugin,
   type TAbstractFile,
+  type WorkspaceLeaf,
 } from 'obsidian';
 import { availablePath } from '../../core/actions/import-names.ts';
 import { ROOT } from '../../core/actions/new-folder.ts';
@@ -26,22 +28,41 @@ import { GRID_MENU, TILE_MENU } from '../../core/layout/grid-events.ts';
 import { normalizeGridViewState } from '../../core/layout/view-state.ts';
 import { isTypingTarget } from '../../core/tags/keys.ts';
 import { inBatch } from '../../platform/files/batch.ts';
-import { recordCreated } from '../../platform/files/undo.ts';
+import type { CreateOp } from '../../core/actions/undo.ts';
+import { copyWithHistory, undoHistory } from '../../platform/files/undo.ts';
 import { ownTitle } from '../../platform/menu-title.ts';
 import { settingsOf } from '../../platform/settings.ts';
+import { desktopDiskPath, diskPath } from '../../platform/disk-path.ts';
+import { ClipboardUnavailable, writeClipboardText } from '../../platform/clipboard.ts';
 import type { BubaAssets } from '../api.ts';
 import { onGridEvent, type GridLeafView } from '../grid/selection.ts';
 import { openNewFolder } from '../tree/create-folder.ts';
 import { addNewFileItems } from './new-file.ts';
 
-/** Vault paths of the last copied tiles. */
-let copied: readonly string[] = [];
+/** Vault objects survive native renames. A replacement at the old path is a different object. */
+let copied: readonly TAbstractFile[] = [];
 
-/** Remembers `paths` for the next paste. */
-export function copyTiles(paths: readonly string[]): void {
-  if (!paths.length) return;
-  copied = [...paths];
-  new Notice(t('tilesCopied', { count: paths.length }));
+/** Remembers the selection at copy time, including when invoked from a tile menu. */
+export function copyTiles(files: readonly TAbstractFile[]): void {
+  if (!files.length) return;
+  copied = [...files];
+  new Notice(t('tilesCopied', { count: files.length }));
+}
+
+/** Copies this menu's immutable path snapshot as one plain-text Clipboard API write. */
+async function copyPaths(app: App, paths: readonly string[], targetWindow?: Window): Promise<void> {
+  try {
+    const resolved = paths.map((path) =>
+      Platform.isDesktopApp ? desktopDiskPath(app, path) : diskPath(app, path),
+    );
+    if (resolved.some((path) => path === null || /[\r\n]/.test(path)))
+      throw new Error('A full single-line file path is unavailable');
+    await writeClipboardText(resolved.join('\n'), targetWindow);
+    new Notice(t('pathsCopied', { count: paths.length }));
+  } catch (error) {
+    // A denied Clipboard API can include its argument in an exception: never log or display that content.
+    new Notice(t(error instanceof ClipboardUnavailable ? 'clipboardUnavailable' : 'pathsCopyFailed'));
+  }
 }
 
 /** The folder a grid shows: a vault folder or the root; "All files" and module sources have none. */
@@ -72,32 +93,41 @@ export async function copyInto(app: App, files: readonly TAbstractFile[], folder
   if (!target) return 0;
   const taken = new Set(target.children.map((child) => child.path.toLowerCase()));
   const fit = files.filter((file) => !inside(folder, file));
-  const made: string[] = [];
+  const made: CreateOp[] = [];
   const failed: string[] = [];
+  let missing = 0;
   await inBatch(fit.length, async () => {
     for (const file of fit) {
+      if (app.vault.getAbstractFileByPath(file.path) !== file) {
+        missing++;
+        continue;
+      }
+      if (inside(folder, file)) continue; // An earlier copy may have yielded to a folder move.
       const to = freePath(folder, file, (path) => taken.has(path.toLowerCase()));
       taken.add(to.toLowerCase());
       try {
-        made.push((await app.vault.copy(file, to)).path);
+        made.push(await copyWithHistory(app, file, to));
       } catch (error) {
         console.error('Buba: copy not created', file.path, error);
         failed.push(file.name);
       }
     }
   });
-  recordCreated(app, 'copy', folder === ROOT ? app.vault.getName() : folder, made);
+  undoHistory(app).push({
+    kind: 'create',
+    what: 'copy',
+    place: folder === ROOT ? app.vault.getName() : folder,
+    ops: made,
+  });
+  if (missing) new Notice(t('pasteSourceMissing', { count: missing }));
   if (failed.length) new Notice(t('pasteFailed', { failed: failed.length, count: fit.length }));
   return made.length;
 }
 
 /** Pastes the copied tiles into `folder`; tiles deleted since are skipped. */
 export async function pasteInto(app: App, folder: string): Promise<void> {
-  const files = copied
-    .map((path) => app.vault.getAbstractFileByPath(path))
-    .filter((file): file is TAbstractFile => file !== null);
-  if (!files.length) return;
-  const done = await copyInto(app, files, folder);
+  if (!copied.length) return;
+  const done = await copyInto(app, copied, folder);
   if (done)
     new Notice(t('tilesPasted', { folder: folder === ROOT ? app.vault.getName() : folder, count: done }));
 }
@@ -107,12 +137,15 @@ export function registerClipboard(plugin: Plugin, assets: BubaAssets): void {
   const { workspace } = app;
   const grids = (): GridLeafView[] =>
     assets.gridViews().filter((view): view is GridLeafView => view instanceof ItemView);
-  const selected = (view: GridLeafView): string[] => view.selectedPaths?.() ?? [];
+  const selected = (view: GridLeafView): TAbstractFile[] =>
+    (view.selectedPaths?.() ?? [])
+      .map((path) => app.vault.getAbstractFileByPath(path))
+      .filter((file): file is TAbstractFile => file !== null);
 
   // "Copy" for the tiles of the menu, in the group of "Make a copy".
   plugin.registerEvent(
     (workspace as Events).on(TILE_MENU, (...data: unknown[]) => {
-      const [menu, files] = data as [Menu, unknown];
+      const [menu, files, , leaf] = data as [Menu, unknown, unknown, WorkspaceLeaf | undefined];
       if (!Array.isArray(files) || !files.length) return;
       const paths = (files as TAbstractFile[]).map((file) => file.path);
       menu.addItem((item) =>
@@ -120,7 +153,15 @@ export function registerClipboard(plugin: Plugin, assets: BubaAssets): void {
           .setTitle(ownTitle(t('copyItem')))
           .setIcon('clipboard-copy')
           .setSection('buba-file')
-          .onClick(() => copyTiles(paths)),
+          .onClick(() => copyTiles(files)),
+      );
+      const targetWindow = leaf?.view?.containerEl?.ownerDocument?.defaultView ?? undefined;
+      menu.addItem((item) =>
+        item
+          .setTitle(ownTitle(t(paths.length === 1 ? 'copyPathItem' : 'copyPathsItem')))
+          .setIcon('copy')
+          .setSection('buba-file')
+          .onClick(() => void copyPaths(app, paths, targetWindow)),
       );
     }),
   );
@@ -195,9 +236,9 @@ export function registerClipboard(plugin: Plugin, assets: BubaAssets): void {
     icon: 'clipboard-copy',
     checkCallback: (checking) => {
       const view = active();
-      const paths = view ? selected(view) : [];
-      if (!paths.length) return false;
-      if (!checking) copyTiles(paths);
+      const files = view ? selected(view) : [];
+      if (!files.length) return false;
+      if (!checking) copyTiles(files);
       return true;
     },
   });

@@ -1,0 +1,37 @@
+/*                                                                                                                       
+                                                                                                       */
+.buba-person-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(7, var(--buba-row));
+  grid-auto-rows: var(--buba-row);
+  padding-block: var(--buba-gap);
+}
+.buba-person-icon-cell {
+  display: grid;
+  place-items: center;
+  border-radius: var(--buba-radius);
+  cursor: var(--cursor);
+}
+.buba-person-icon-cell:hover,
+.buba-person-icon-cell.is-active {
+  background-color: var(--buba-hover);
+}
+.buba-person-icon {
+  --buba-base-pill: var(--text-faint);
+  --buba-person-glyph: var(--buba-person-glyph-talk);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--buba-person-talk);
+  height: var(--buba-person-talk);
+  border-radius: 50%;
+  background-color: var(--buba-base-pill);
+  font-size: var(--buba-size);
+  font-weight: var(--font-semibold);
+}
+.buba-person-icon.is-agent {
+  border-radius: var(--buba-person-agent);
+}
+.buba-person-icon-colors {
+  padding-block: var(--buba-gap);
+}

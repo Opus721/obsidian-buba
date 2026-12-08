@@ -1,12 +1,12 @@
-// Tile mark for "has comments", with no text or count; a second mark when some comment is not done
-// (`commentMarks` in core). Only the requested path is read; redraws reuse the cached answer until that path
-// changes in storage. Selection marks use a different key.
+//                                                                                                              
+// tile's corner. Only the requested path is read; redraws reuse the cached answer until that path changes in
+// storage. Selection marks use a different key.
 import type { Plugin } from 'obsidian';
-import type { BubaStorage } from '../../core/storage/types.ts';
-import { commentMarks } from '../../core/tags/comment-marks.ts';
+import { tileMarks } from '../../core/marks/mark.ts';
+import type { BubaStorage, FileMarks } from '../../core/storage/types.ts';
 import type { BubaAssets, BubaGridView } from '../api.ts';
 
-type CommentStorage = Pick<BubaStorage, 'get' | 'onChange'>;
+type CommentStorage = Pick<BubaStorage, 'get' | 'onChange'> & Partial<Pick<FileMarks, 'mark'>>;
 const KEY = 'comments';
 
 export function registerCommentMarks(
@@ -36,7 +36,7 @@ export function registerCommentMarks(
     const found = current();
     let answer = answers.get(path);
     if (answer === undefined) {
-      answer = commentMarks(found?.get(path).comments ?? []);
+      answer = tileMarks(found?.get(path).comments ?? [], found?.mark?.(path) ?? null);
       answers.set(path, answer);
     }
     return answer;

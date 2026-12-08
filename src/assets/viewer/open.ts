@@ -18,6 +18,7 @@ import {
   type TFile,
 } from 'obsidian';
 import { t } from '../../core/i18n/dict/viewer.ts';
+import { provideQuickLook } from '../../platform/files/quick-look.ts';
 import { settingsOf } from '../../platform/settings.ts';
 import type { BubaAssets } from '../api.ts';
 import { onGridEvent, type GridLeafView } from '../grid/selection.ts';
@@ -73,11 +74,11 @@ export function registerViewerOpen(plugin: Plugin, assets: BubaAssets): void {
     else show(view, path);
   });
 
-  // The middle button opens a file tile in a new tab, as Obsidian's file explorer: a video too, in Obsidian's
-  // own view (word of the owner 28.10 17:24); a file with no view goes to its default app, as there. A picture
-  // opens in the viewer, as a double click: Obsidian's image view does not zoom (word of the owner 28.10 18:10).
-  // The press is cancelled, or Windows starts middle-button autoscroll and no `auxclick` follows. Folder tiles:
-  // grid/view.ts.
+  //                                                                                                          
+  //                                                                                                           
+  //                                                                                                             
+  //                                                                                                            
+  //              
   const middle = (path: string | null): TFile | null => {
     const file = path === null ? null : vault.getFileByPath(path);
     const opens =
@@ -130,6 +131,17 @@ export function registerViewerOpen(plugin: Plugin, assets: BubaAssets): void {
     bound.clear();
     current?.close();
   });
+
+  // Other modules (a base's row page) show files in the viewer through the platform; a file Obsidian opens
+  // itself (a note, a PDF) is left to them, as a double click in the grid leaves it to Obsidian.
+  plugin.register(
+    provideQuickLook((app, paths, index) => {
+      const file = vault.getFileByPath(paths[index] ?? '');
+      if (!file || opensInObsidian(file)) return false;
+      openViewer(app, [...paths], index);
+      return true;
+    }),
+  );
 
   plugin.addCommand({
     id: 'quick-look',

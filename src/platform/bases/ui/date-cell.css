@@ -1,0 +1,240 @@
+/* The date window of a cell (date-cell.ts, E5): the date and its time side by side on top, the active pair (where the
+   next day picked goes) marked by the accent, the month (date-picker.css) and the rows below. */
+.buba-date-cell {
+  padding: var(--size-4-2);
+}
+.buba-date-cell-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-1);
+  margin-bottom: var(--size-4-2);
+}
+.buba-date-cell-pair {
+  display: flex;
+  gap: var(--size-4-1);
+}
+/* Separate surfaces, without a vertical separator or accent frame. */
+.buba-date-cell-pair.is-active input {
+  background-color: var(--buba-hover);
+}
+.buba-date-cell-pair input {
+  min-width: 0;
+  height: 30px;
+  padding: 0 var(--size-4-2);
+  border: none;
+  border-radius: var(--radius-s);
+  background-color: var(--buba-field);
+  box-shadow: none;
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-small);
+}
+.buba-date-cell-pair input:focus {
+  box-shadow: none;
+}
+.buba-date-cell-day {
+  flex: 1;
+  width: 0;
+}
+.buba-date-cell-clock {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+.buba-date-cell-time {
+  flex: none;
+  width: 72px;
+  text-align: center;
+}
+.buba-date-cell-pair input.is-invalid {
+  color: var(--text-error);
+}
+.buba-date-cell-rows {
+  margin-top: var(--size-4-2);
+  padding-top: var(--size-4-1);
+  border-top: 1px solid var(--background-modifier-border);
+}
+.buba-date-cell-rows .checkbox-container {
+  margin-left: auto;
+  pointer-events: none;
+}
+.buba-date-cell.mod-sheet .buba-date-cell-pair input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  border-radius: var(--buba-radius);
+  font-size: var(--font-ui-medium);
+}
+.buba-date-cell.mod-sheet .buba-date-cell-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--size-4-2);
+}
+.buba-date-cell-boundary {
+  display: none;
+}
+body.is-phone .buba-date-cell.mod-sheet .buba-date-cell-fields.has-range-labels {
+  gap: var(--size-4-3);
+}
+body.is-phone .buba-date-cell.mod-sheet .has-range-labels .buba-date-cell-pair {
+  row-gap: var(--size-4-1);
+}
+body.is-phone .buba-date-cell.mod-sheet .has-range-labels .buba-date-cell-boundary {
+  display: block;
+  grid-column: 1 / -1;
+  padding-inline: var(--size-4-2);
+  color: var(--text-muted);
+  font-size: var(--font-ui-medium);
+  line-height: 1.3;
+}
+.buba-date-cell-clock.is-mobile {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--buba-touch);
+  grid-template-rows: var(--buba-touch);
+  width: calc(3 * var(--buba-touch));
+  border-radius: var(--buba-radius);
+  background-color: var(--buba-field);
+}
+.buba-date-cell-pair.is-active .buba-date-cell-clock.is-mobile {
+  background-color: var(--buba-hover);
+}
+.buba-date-cell-pair .buba-date-cell-clock.is-mobile input {
+  grid-area: 1 / 1 / 2 / -1;
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--buba-touch);
+  padding-inline: var(--size-4-1) calc(var(--buba-touch) + var(--size-4-1));
+  background-color: transparent;
+}
+.buba-date-cell-pair .buba-date-cell-clock.is-mobile.has-time input {
+  grid-column: 1;
+  padding-inline: var(--size-4-1);
+}
+.buba-date-cell-time[type='time']::-webkit-datetime-edit {
+  font: inherit;
+}
+/* The drawn clock passes presses to the native input. In Blink its own invisible indicator covers the slot. */
+.buba-date-cell-clock.is-mobile .buba-date-cell-time::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  width: var(--buba-touch);
+  height: var(--buba-touch);
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+}
+.buba-date-cell-clock.has-time .buba-date-cell-time::-webkit-calendar-picker-indicator {
+  display: none;
+}
+/* WebKit's empty time control is still a full, directly touchable field. */
+.buba-date-cell.mod-sheet .buba-date-cell-time::-webkit-date-and-time-value {
+  min-height: 1em;
+  text-align: center;
+  font: inherit;
+}
+/* Blank only the native time text, leaving the system picker button and its hit area intact. */
+.buba-date-cell-time.is-empty::-webkit-datetime-edit {
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+.buba-date-cell-time.is-empty::-webkit-date-and-time-value {
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+/* Blink paints ASCII hyphens in incomplete segments. This blank glyph keeps their 0.4em advance
+   in the Windows interface font. The clock uses the adjacent date's type for everything else. */
+@font-face {
+  font-family: 'Buba Blank Hyphen';
+  src: url('data:font/woff2;base64,d09GMgABAAAAAAFUAAoAAAAAAvAAAAELAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAABmAANAoYNgE2AiQDCAsGAAQgBYFbBzAbVgJgnoWxsyNZT2HEhZryt3geumLvz0zHdYCsddJxcigBr0EWyKSJFEi8ujk1JVM1RA1FFuTCz8PlxUOY/9RM647bIcHo8yjW9sO3a8ABJRJI5tlBDhZwgCFkZxMMxSZxAkX7f1HNmNGMxlIQ7rYYDPViCnnhE4DzvKBi2xtsa87RNMEwoY9ZABTQEDTMABoILUtZ1HsHgvDt6yfX/M/X+ge/N/fUoeuoCggLGBmZbnShiGFLUDQBSICbFn1gECsIKOasCKiWbAtoVhAwa8m2Km1BHDpLsFh1i9Wut7k16SzQ3u0Nf3/G9P9TtchMfICcUY8OuDb1DEYLZfmQvkYSILIgYiikLFwRGgAAAA==')
+    format('woff2');
+  font-display: block;
+  unicode-range: U+002D;
+}
+.buba-date-cell-time[type='time']:invalid::-webkit-datetime-edit {
+  font-family: 'Buba Blank Hyphen', var(--font-interface);
+}
+.buba-date-clock-icon,
+.buba-date-clock-clear {
+  --icon-size: var(--buba-icon);
+  grid-area: 1 / -2 / 2 / -1;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--buba-touch);
+  height: var(--buba-touch);
+  margin: 0;
+  padding: 0;
+  color: var(--text-muted);
+}
+.buba-date-clock-icon {
+  pointer-events: none;
+}
+.buba-date-clock-clear.clickable-icon {
+  /* The clear mark occupies a smaller share of its viewBox than the clock outline. */
+  --icon-size: calc(var(--buba-icon) + var(--size-4-1));
+  padding: 0;
+  border: none;
+  background-color: transparent;
+  box-shadow: none;
+}
+.buba-date-clock-icon svg,
+.buba-date-clock-clear svg {
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+.buba-date-clock-icon[hidden],
+.buba-date-clock-clear[hidden],
+.buba-date-cell-clock input[hidden],
+.buba-date-cell-time-hint[hidden] {
+  display: none;
+}
+.buba-date-cell-time-hint {
+  padding: 0 var(--size-4-1) var(--size-4-1);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.buba-date-cell-clock.is-fallback {
+  grid-template-columns: repeat(3, var(--buba-touch));
+}
+.buba-date-cell-clock.is-fallback select {
+  grid-row: 1;
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--buba-touch);
+  min-width: 0;
+}
+.buba-date-clock-hour {
+  grid-column: 1;
+}
+.buba-date-clock-minute {
+  grid-column: 2;
+}
+/* In the fallback the empty slot is part of the native minute select. */
+.buba-date-cell-clock.is-fallback:not(.has-time) .buba-date-clock-minute {
+  grid-column: 2 / -1;
+  appearance: none;
+  background-image: none;
+}
+
+/* Date text only. Conditional row and card fills, stripes and selections remain intact. */
+.buba-base-date-value.is-overdue {
+  color: color-mix(in srgb, var(--text-error) 65%, var(--text-normal));
+}
+.buba-base-date-value.is-today {
+  color: var(--color-yellow);
+}
+.buba-base-date-value.is-tomorrow {
+  color: var(--color-green);
+}
+.theme-light .buba-base-date-value.is-overdue {
+  color: color-mix(in srgb, var(--text-error) 78%, var(--text-normal));
+}
+.theme-light .buba-base-date-value.is-today {
+  color: color-mix(in srgb, var(--color-yellow) 48%, var(--text-normal));
+}
+.theme-light .buba-base-date-value.is-tomorrow {
+  color: color-mix(in srgb, var(--color-green) 54%, var(--text-normal));
+}

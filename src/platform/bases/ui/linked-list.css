@@ -1,0 +1,161 @@
+/* Linked lists reuse task screen columns, scoped independently of the page's property layout. */
+.buba-linked-list {
+  min-width: 0;
+  width: 100%;
+}
+.buba-linked-scroll {
+  max-height: min(420px, 60vh);
+  overflow-y: auto;
+}
+.buba-linked-list:not(.has-status) .mod-status,
+.buba-linked-list.is-number-hidden .mod-number {
+  display: none;
+}
+.buba-linked-pop .buba-linked-list {
+  min-height: 32px;
+}
+.buba-linked-row .buba-base-list-title {
+  flex: 1;
+  min-width: 0;
+}
+.buba-relation-page {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  width: 100%;
+}
+.buba-relation-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--buba-gap-pair);
+  width: 100%;
+}
+.buba-relation-chips > .buba-base-rel {
+  max-width: 100%;
+  min-width: 0;
+}
+.buba-relation-chips > .buba-base-rel > .buba-base-rel-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.buba-relation-chips > [hidden] {
+  display: none;
+}
+.buba-relation-chips > .buba-linked-all {
+  flex: none;
+}
+body.is-phone .buba-linked-all {
+  min-height: var(--buba-touch);
+}
+body.is-phone .buba-linked-row .buba-base-list-title {
+  min-width: 0;
+}
+
+/* The Lucide plus paints 16 units of its 24-unit viewBox (including its stroke). Give the
+   preceding value the same trailing inset as that plus, so both distances to the ellipsis match. */
+.is-project-milestone {
+  --buba-milestone-hit: var(--buba-hit-bar);
+  --buba-milestone-inset: calc((var(--buba-milestone-hit) - var(--buba-icon) * 2 / 3) / 2);
+}
+body.is-phone .is-project-milestone {
+  --buba-milestone-hit: var(--buba-touch);
+}
+.buba-relation-page.is-project-milestone {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--buba-gap);
+}
+.is-empty-project-milestone > .buba-base-empty {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.is-project-milestone .buba-milestone-controls {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  padding-inline-start: clamp(
+    0px,
+    calc(100% - 2 * var(--buba-milestone-hit) - var(--buba-gap) - var(--buba-row)),
+    max(0px, calc(var(--buba-milestone-inset) - var(--buba-gap)))
+  );
+}
+.is-project-milestone .buba-milestone-controls > button {
+  display: inline-grid;
+  place-items: center;
+  width: var(--buba-milestone-hit);
+  min-height: var(--buba-hit);
+  padding: 0;
+  --icon-size: var(--buba-icon);
+}
+body.is-phone .is-project-milestone .buba-milestone-controls > button {
+  min-height: var(--buba-touch);
+}
+.is-project-milestone .buba-chip-row.buba-relation-chips {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+.is-project-milestone .buba-relation-chips > button.buba-chip-count.mod-more {
+  flex-shrink: 1;
+  min-width: 0;
+  padding-inline: 0;
+}
+.is-project-milestone .buba-chip-count-n {
+  padding-inline: var(--buba-relation-pad);
+}
+/* Outrank the shared chip's inline-flex declaration regardless of stylesheet bundle order. */
+.is-project-milestone .buba-relation-chips > .buba-base-rel.is-folded {
+  display: none;
+}
+.is-project-milestone .buba-relation-chips > .buba-base-rel:first-child {
+  max-width: var(--buba-phone-first-chip, 100%);
+}
+.buba-relation-page.has-milestone-list {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) max-content;
+  align-items: start;
+  justify-content: start;
+}
+.has-milestone-list > .buba-milestone-controls {
+  grid-area: 1 / 2;
+  min-height: var(--buba-row);
+}
+.has-milestone-list > .buba-linked-all {
+  grid-column: 1;
+  justify-self: start;
+}
+
+.buba-subitems-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--buba-gap);
+  padding: var(--buba-gap) var(--buba-gap);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.buba-subitems-summary button[hidden],
+.buba-subitems-pop .hide-child-status .mod-status,
+.buba-subitems-pop .hide-child-number .mod-number {
+  display: none;
+}
+.buba-subitems-pop .buba-linked-row > .buba-base-rel-prop {
+  flex: 0 1 100px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.buba-subitems-pop .buba-linked-row > .buba-base-rel-prop.has-preview-date {
+  flex-basis: auto;
+}
+.buba-subitems-pop .buba-linked-row .buba-base-list-title {
+  min-width: min(35%, 180px);
+}
+.buba-subitems-pop .buba-base-rel-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}

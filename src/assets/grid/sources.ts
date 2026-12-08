@@ -6,7 +6,7 @@ import { nameOf, ROOT } from '../../platform/files/file-index.ts';
 import { vaultFileIndex } from '../../platform/files/vault-index.ts';
 import type { BubaAssets, FolderSource } from '../api.ts';
 import { placeViewsOf } from './place-views.ts';
-import { renamesOf } from './view.ts';
+import { renamesOf } from '../../platform/files/folder-renames.ts';
 
 export function registerGridSources(plugin: Plugin, assets: BubaAssets): void {
   const index = vaultFileIndex(plugin);

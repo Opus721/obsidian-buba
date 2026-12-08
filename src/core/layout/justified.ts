@@ -26,9 +26,16 @@ function aspectAt(aspects: readonly number[], index: number): number {
   return positive(value) ? value : 1;
 }
 
+/* 
+                                                                                                               
+                                                                                                                 
+                                                            
+ */
+export type LastRow = 'target' | 'previous';
+
 /**
  * Justified layout. A full row is stretched to exactly the width and is at most twice the target height; the
- * last incomplete row has the target height and is not stretched. An image wider than the grid at the target
+ * last incomplete row has the target height (or the row before's, `last`) and is not stretched. An image wider than the grid at the target
  * height gets its own row at full width, no taller than the target; the row before it is stretched if that
  * keeps it within twice the target, otherwise it stays incomplete at the target height. Tile order is kept.
  * Each index in `breaks` starts a new row, and the open row before it is closed by the same rule as a row
@@ -40,6 +47,7 @@ export function justifiedRows(
   targetHeight: number,
   gap: number,
   breaks: readonly number[] = [],
+  last: LastRow = 'target',
 ): Row[] {
   const rows: Row[] = [];
   if (!positive(width) || !positive(targetHeight)) return rows;
@@ -101,7 +109,11 @@ export function justifiedRows(
       close(index + 1, withIt);
     }
   }
-  if (start < aspects.length) close(aspects.length, targetHeight);
+  if (start < aspects.length) {
+    const before = rows.at(-1)?.height ?? 0;
+    const fits = before > 0 && fitHeight(aspects.length, sum) >= before;
+    close(aspects.length, last === 'previous' && fits ? before : targetHeight);
+  }
   return rows;
 }
 
@@ -184,8 +196,9 @@ export function heldRows(
   breaks: readonly number[],
   holds: readonly number[],
   row: HeldRow | null,
+  last: LastRow = 'target',
 ): { readonly rows: Row[]; readonly held: boolean } {
-  const free = justifiedRows(aspects, width, targetHeight, gap, breaks);
+  const free = justifiedRows(aspects, width, targetHeight, gap, breaks, last);
   if (holds.length === 0 && !row) return { rows: free, held: false };
   let shown = aspects;
   if (row) {
@@ -193,7 +206,7 @@ export function heldRows(
     copy.splice(row.start, row.aspects.length, ...row.aspects);
     shown = copy;
   }
-  const rows = justifiedRows(shown, width, targetHeight, gap, [...breaks, ...holds]);
+  const rows = justifiedRows(shown, width, targetHeight, gap, [...breaks, ...holds], last);
   return sameRows(rows, free) ? { rows: free, held: false } : { rows, held: true };
 }
 

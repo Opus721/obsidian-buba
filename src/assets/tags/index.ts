@@ -17,6 +17,7 @@ import type { BubaAssets } from '../api.ts';
 import { registerInspector } from '../inspector/index.ts';
 import { registerCopyTags } from './copy.ts';
 import { registerCommentMarks } from './comment-marks.ts';
+import { registerMarks } from './marks.ts';
 import { openTagPicker } from './picker.ts';
 import { registerRenameTag } from './rename.ts';
 import { registerSelectionActions } from './selection.ts';
@@ -59,6 +60,7 @@ export function registerTags(plugin: Plugin, assets: BubaAssets): void {
   registerTagSources(plugin, assets, () => storageOf(plugin));
   registerTagList(plugin, assets, () => storageOf(plugin));
   registerSelectionActions(plugin, assets);
+  registerMarks(plugin, assets);
 }
 
 /**

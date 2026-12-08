@@ -14,7 +14,7 @@ import { t } from '../core/i18n/dict/generation.ts';
 import { formatDateTime } from '../core/inspector/date.ts';
 import { GENERATION_SECTION, type PanelSection } from '../core/inspector/events.ts';
 import type { Passport } from '../core/storage/passport.ts';
-import { iconButton } from '../platform/icon-button.ts';
+import { iconButton } from '../platform/ui/icon-button.ts';
 import { obsidianLanguage } from '../platform/locale.ts';
 import { refLocator } from '../platform/passport-write.ts';
 import { passportStorage } from '../platform/passports.ts';

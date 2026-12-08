@@ -1,0 +1,44 @@
+/* Cell selection is separate from the input and from the view's current row. */
+body:not(.is-phone)
+  .workspace-leaf.mod-active
+  .buba-base.is-cursor-active.has-cursor
+  .buba-base-cell.has-focus {
+  --buba-accent-cell: var(--interactive-accent);
+}
+body:not(.is-phone)
+  .workspace-leaf.mod-active
+  .buba-base.is-cursor-active.has-cursor
+  .buba-base-row
+  > .buba-base-cell.has-focus:not(.is-editing, .is-title-editing):not(:has(.buba-base-input))::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: var(--buba-hairline-width) solid var(--buba-accent-cell);
+  pointer-events: none;
+}
+body:not(.is-phone)
+  .workspace-leaf.mod-active
+  .buba-base.has-cursor.is-kbd:focus
+  .buba-base-body
+  > :is(.buba-base-row, .buba-base-list-row).has-focus:not(:has(.is-editing, .is-title-editing)) {
+  --buba-base-row-fill: var(--background-modifier-hover);
+  background-color: var(--background-modifier-hover);
+}
+/* A rectangle of cells (Shift+arrows): the fill of Obsidian's own selected cells, laid over the row's fill. */
+body:not(.is-phone)
+  .workspace-leaf.mod-active
+  .buba-base.has-cursor:focus
+  .buba-base-row
+  > .buba-base-cell.is-in-range {
+  background-image: linear-gradient(
+    var(--bases-table-cell-background-selected, var(--table-selection)),
+    var(--bases-table-cell-background-selected, var(--table-selection))
+  );
+}
+/* Keys move the cursor: the row under a still pointer is not lit as well, else two rows look «current». */
+.buba-base.is-kbd
+  .buba-base-body
+  > :is(.buba-base-row, .buba-base-list-row):not(.is-selected, .has-tint.mod-background):hover {
+  --buba-base-row-fill: transparent;
+  background-color: transparent;
+}

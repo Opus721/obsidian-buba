@@ -20,17 +20,41 @@ export const ERRORS = {
   'bad-tag': 'Tag is empty',
   'bad-rating': 'Rating must be a whole number from 0 to 5',
   'bad-text': 'Text is empty',
+  'too-long': 'Text is too long',
   'no-comment': 'The file has no comment with this id',
+  'no-thread': 'The file has no open thread with this id',
+  'bad-mark': 'Mark must be one of red, orange, yellow, green, blue, purple, grey or none',
+  'no-work': 'The file has no work note with this id',
+  'bad-work': 'The work note is refused',
   'not-a-canvas': 'This is not a .canvas board',
   'too-many': 'Too many cards in one call',
   'not-folder-or-canvas': 'Only a folder or a .canvas board can be opened',
   'not-applied': "Obsidian didn't open what was asked",
   'no-storage': "Storage of tags, ratings and comments didn't open",
+  'no-trash': 'The vault deletes files for good; commands delete only to a trash',
   'bad-json': 'Not a JSON object',
   invalid: 'The passport is refused',
   'too-large': 'The passport is too large',
   'ref-not-found': 'References are not in the vault; save them as vault files first',
-  'not-in-inbox': 'The request must be a .json file in __buba-data/inbox',
+  'not-in-inbox': 'The request must be a .json or .json.tmp file directly in __buba-data/inbox',
+  'no-base': 'No such base',
+  'no-row': 'No such row',
+  'no-field': 'The base has no such field',
+  ambiguous: 'More than one matches',
+  'bad-value': 'The value does not fit the field',
+  'read-only': 'The field is not written by commands',
+  'not-tracker': 'The base has no tracker field for this, as a Tasks base has',
+  cancelled: 'The task is cancelled',
+  'base-busy': 'The base is being moved from the prototype; try again after it finishes',
+  locked: 'The base is locked: commands do not change it',
+  //                                                                                                    
+  forbidden: 'The role may not do this',
+  stale: 'The row changed after the version given',
+  taken: 'The task is in work by another role',
+  'text-anchor': 'The piece of text is not in the page exactly once',
+  'secret-like': 'The text looks like a key',
+  'not-author': 'Only its author edits a comment',
+  'idem-mismatch': 'The operation key was used with another input',
   internal: 'Internal Buba error',
 } as const;
 
@@ -50,6 +74,13 @@ export class CliError extends Error {
     this.code = code;
     this.data = data;
   }
+}
+
+/** The same refusal with more fields next to `error` (e.g. that the vault was still being indexed). */
+export function withFields(error: CliError, data: Fields): CliError {
+  const out = new CliError(error.code, undefined, { ...error.data, ...data });
+  out.message = error.message;
+  return out;
 }
 
 /** Success: `ok` and `vault` come first and data fields cannot override them. */

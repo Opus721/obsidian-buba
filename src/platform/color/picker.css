@@ -1,0 +1,356 @@
+/* A color modal also opens from a Bases popover; its controls stay above that picker. */
+.modal-container.buba-color-picker-host {
+  z-index: calc(var(--layer-menu) + 1);
+}
+
+/*                                                                                                                 
+                                                                                                                               
+                                                                                                                  
+                                                                                                                
+                                                                                                               
+                                                                                                                      
+                                                                                                                   
+                                                                                                              
+                                */
+.buba-color-modal {
+  --buba-cw-swatch: var(--buba-swatch);
+  --buba-cw-cell: var(--buba-swatch);
+  --buba-cw-gap: var(--buba-gap-pair);
+  --buba-cw-off: round(down, calc((var(--buba-cw-cell) - var(--buba-cw-swatch)) / 2), 1px);
+  --buba-swatch-size: var(--buba-cw-swatch);
+  --buba-swatch-cell: var(--buba-cw-cell);
+}
+
+.is-phone .buba-color-modal {
+  --buba-cw-swatch: 20px;
+  --buba-cw-cell: var(--buba-swatch);
+  --buba-cw-gap: var(--size-4-3);
+}
+
+/*                                                                                                              
+                             
+                                                                                                                     
+                                               */
+body:not(.is-phone) .buba-color-modal.modal {
+  width: fit-content;
+  min-width: 0;
+  padding: var(--buba-pad);
+  border: var(--buba-hairline-width) solid var(--buba-hairline);
+  border-radius: var(--buba-radius-pop);
+}
+
+body:not(.is-phone) .buba-color-modal.modal > .modal-header,
+body:not(.is-phone) .buba-color-modal.modal > .modal-close-button,
+body:not(.is-phone) .buba-color-modal.modal > .modal-header-button {
+  display: none;
+}
+
+body:not(.is-phone) .buba-color-modal .buba-color-head {
+  contain: inline-size;
+}
+
+body:not(.is-phone) .buba-color-modal .buba-color-rows .buba-color-row {
+  contain: inline-size;
+}
+
+body:not(.is-phone) .buba-color-modal .buba-color-group.mod-palette > .buba-color-row {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: var(--buba-swatch-cell);
+}
+
+/* Phone: Obsidian's sheet (`mod-lg`) with its own head; the padding is on the header and content. The title is
+   centered across the header width (Obsidian's `.is-phone .modal-title` has `max-width: 70vw` and `auto` margins:
+   without lifting the limit the box hugs the left). The text does not run under the close button. */
+.is-phone .buba-color-modal.modal {
+  padding: 0;
+}
+
+.is-phone .buba-color-modal .buba-color-content {
+  padding: 0 var(--size-4-4) var(--size-4-4);
+}
+
+.is-phone .buba-color-modal .modal-title {
+  flex: auto;
+  min-width: 0;
+  max-width: none;
+  margin-inline: 0;
+  padding-inline: calc(var(--buba-nav-size) - var(--size-4-2));
+}
+
+.is-phone .buba-color-modal.modal > .modal-header {
+  min-height: 0;
+  padding: var(--size-4-6) var(--size-4-5) var(--size-4-4);
+  align-items: flex-end;
+}
+
+/* Room for the selection ring: the window scrolls its content and would clip the ring of the top row; the content
+   is raised by the same amount, so the rows stay in place. */
+.buba-color-modal .modal-content.buba-color-content {
+  padding-top: calc(var(--size-2-2) + max(0px, -1 * var(--buba-cw-off)));
+  margin-top: calc(-1 * (var(--size-2-2) + max(0px, -1 * var(--buba-cw-off))));
+}
+
+/*                                                                                                                  
+                                                                                            */
+.buba-color-content,
+.buba-color-rows,
+.buba-color-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.buba-color-rows:empty {
+  display: none;
+}
+
+/*                                                              */
+.buba-color-group.mod-custom {
+  margin-top: var(--buba-gap-group);
+}
+
+.buba-color-hint {
+  padding-inline: var(--buba-pad);
+  font-size: var(--buba-size-small);
+  color: var(--buba-text-quiet);
+}
+
+.buba-color-hint:empty {
+  display: none;
+}
+
+/* Dots in a grid of equal cells, so wrapping on a narrow phone stays even; 4 above and below, the row's 8 at the
+   sides, so a dot's edge stands on the title's text. */
+.buba-color-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, var(--buba-swatch-cell));
+  gap: var(--buba-cw-gap);
+  padding-block: calc(var(--buba-gap) + max(0px, -1 * var(--buba-cw-off)));
+  padding-inline: calc(var(--buba-pad) + max(0px, -1 * var(--buba-cw-off))) var(--buba-pad);
+}
+
+.buba-color-swatch {
+  --buba-color: transparent;
+  --buba-swatch-edge: 0 0 transparent;
+  --buba-ring: var(--buba-color);
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  width: var(--buba-swatch-cell);
+  height: var(--buba-swatch-cell);
+  color: var(--buba-text-quiet);
+  cursor: var(--cursor);
+}
+
+.buba-color-swatch::before {
+  content: '';
+  flex: none;
+  width: var(--buba-swatch-size);
+  height: var(--buba-swatch-size);
+  margin-top: var(--buba-cw-off);
+  margin-left: var(--buba-cw-off);
+  border-radius: 50%;
+  background-color: var(--buba-color);
+  box-shadow: var(--buba-swatch-edge);
+}
+
+/* A color hard to see on the theme background gets Obsidian's thin border, and its selection ring uses the focus
+   border instead of its own color. */
+.theme-light .buba-color-swatch.mod-low-contrast-light,
+.theme-dark .buba-color-swatch.mod-low-contrast-dark,
+.buba-color-swatch.mod-none {
+  --buba-swatch-edge: inset 0 0 0 var(--border-width) var(--background-modifier-border);
+  --buba-ring: var(--background-modifier-border-focus);
+}
+
+/*                                                                                                                   
+                                                                                                                 */
+.buba-color-swatch.is-active::before {
+  box-shadow:
+    var(--buba-swatch-edge),
+    0 0 0 var(--size-2-1) var(--modal-background),
+    0 0 0 var(--size-2-2) var(--buba-ring);
+}
+
+/* "No color" is the `ban` icon, a dot's size. */
+.buba-color-swatch.mod-none::before {
+  display: none;
+}
+
+.buba-color-swatch.mod-none .svg-icon {
+  --icon-size: var(--buba-swatch-size);
+  width: var(--buba-swatch-size);
+  height: var(--buba-swatch-size);
+  margin-top: var(--buba-cw-off);
+  margin-left: var(--buba-cw-off);
+}
+
+.buba-color-swatch.mod-none.is-active .svg-icon {
+  color: var(--buba-text);
+}
+
+@media (hover: hover) {
+  .buba-color-swatch:not(.is-active):hover::before {
+    box-shadow:
+      var(--buba-swatch-edge),
+      0 0 0 var(--size-2-1) var(--background-modifier-border-hover);
+  }
+
+  .buba-color-swatch.mod-none:hover .svg-icon {
+    color: var(--buba-text);
+  }
+}
+
+.buba-color-swatch:focus-visible {
+  outline: none;
+}
+
+.buba-color-swatch:focus-visible::before {
+  box-shadow:
+    var(--buba-swatch-edge),
+    0 0 0 var(--size-2-1) var(--background-modifier-border-focus);
+}
+
+.buba-color-opener:focus:not(:focus-visible) {
+  outline: none;
+  box-shadow: none;
+}
+.buba-color-opener:focus-visible {
+  outline: var(--buba-hairline-width) solid var(--buba-focus);
+  outline-offset: calc(-1 * var(--buba-hairline-width));
+  box-shadow: none;
+}
+.buba-color-opener .buba-menu-row-mark {
+  pointer-events: none;
+}
+
+.buba-color-hidden {
+  display: none;
+}
+
+/* Opened beside what is colored (picker.ts `near`): the window stands there, nothing behind is dimmed. */
+.modal-container.buba-color-anchored .modal-bg {
+  opacity: 0;
+}
+
+.modal-container.buba-color-anchored .buba-color-modal {
+  position: fixed;
+  left: var(--buba-color-left);
+  top: var(--buba-color-top);
+  margin: 0;
+}
+
+/* The second window (computer) and the phone's inside part: the custom color's row over the color field. */
+.buba-color-second,
+.buba-color-inside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--buba-gap);
+}
+
+.buba-color-second.buba-color-hidden,
+.buba-color-inside.buba-color-hidden {
+  display: none;
+}
+
+.buba-color-second .buba-color-spectrum,
+.buba-color-inside .buba-color-spectrum {
+  padding: var(--buba-gap) var(--buba-pad) var(--buba-pad);
+}
+
+/* The custom color's row: a row of the window, 32 high — its dot, "HEX", the field, "Copy", "Pin". Nothing shrinks
+   except the field. */
+.buba-color-custom {
+  display: flex;
+  align-items: center;
+  gap: var(--buba-gap-pair);
+  height: var(--buba-row);
+  padding-inline: var(--buba-pad);
+}
+
+.buba-color-custom .buba-color-well,
+.buba-color-custom .buba-color-hex,
+.buba-color-custom .buba-color-round {
+  flex: none;
+}
+
+/* The custom color's dot shows the color of the field and of the color field below. */
+.buba-color-custom .buba-color-well {
+  width: var(--buba-hit);
+  height: var(--buba-hit);
+  border-radius: 50%;
+  background-color: var(--buba-color);
+  box-shadow: inset 0 0 0 var(--border-width) var(--background-modifier-border);
+}
+
+.buba-color-custom .buba-color-hex {
+  font-size: var(--buba-size-small);
+  color: var(--buba-text-quiet);
+}
+
+/*                                                                                                     */
+.buba-color-custom input[type='text'] {
+  flex: auto;
+  width: 9ch;
+  min-width: 9ch;
+  height: var(--buba-hit);
+  padding-block: 0;
+  padding-inline: var(--buba-pad);
+  border: 0;
+  border-radius: var(--buba-radius);
+  background-color: var(--buba-field);
+  box-shadow: none;
+  font-family: var(--font-monospace);
+}
+
+.buba-color-custom input[type='text']:hover,
+.buba-color-custom input[type='text']:focus,
+.buba-color-custom input[type='text']:focus-visible {
+  border: 0;
+  background-color: var(--buba-field);
+  box-shadow: none;
+}
+
+/*                                                                                                                
+                                                           */
+.buba-color-custom .buba-color-round {
+  display: inline-grid;
+  place-items: center;
+  width: var(--buba-hit);
+  height: var(--buba-hit);
+  min-height: 0;
+  padding: 0;
+  --icon-size: var(--buba-icon);
+}
+
+/* The phone's close button is the same round button as in the viewer (`--buba-nav-*`, viewer.css): no outline,
+   shadow or iOS button edge. */
+.is-phone .buba-color-modal.modal > .modal-header-button,
+.is-phone .buba-color-modal.modal > .modal-close-button {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: var(--buba-nav-size);
+  height: var(--buba-nav-size);
+  padding: 0;
+  border: 0;
+  background: var(--buba-nav-bg);
+  color: var(--icon-color);
+}
+
+.is-phone .buba-color-modal.modal > .modal-header-button:not(:focus-visible),
+.is-phone .buba-color-modal.modal > .modal-close-button:not(:focus-visible) {
+  box-shadow: none;
+}
+
+.is-phone .buba-color-modal.modal > .modal-header-button::after,
+.is-phone .buba-color-modal.modal > .modal-close-button::after {
+  display: none;
+}
+
+.is-phone .buba-color-modal.modal > .modal-header-button > svg,
+.is-phone .buba-color-modal.modal > .modal-close-button > svg {
+  width: var(--buba-nav-icon);
+  height: var(--buba-nav-icon);
+}

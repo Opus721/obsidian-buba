@@ -1,11 +1,12 @@
 /* "File type" (type-filter.ts): the checkbox window and the caption above the grid. A window row looks like a
-   row of the Bases properties list (`.bases-toolbar-menu-item`: padding, gap, hover highlight); Obsidian
-   styles every `input[type=checkbox]` itself. Row and close button sizes are variables in the two rules below
+   row of the Bases properties list (`.bases-toolbar-menu-item`: padding, gap, hover highlight) and uses Buba's
+   shared checkbox drawing. Row and close button sizes are variables in the two rules below
    (desktop; phone in `.is-phone`, an iPad gets desktop values); any other literal numbers must be on the test
    allow-list. Rows have whole-pixel heights, checkbox and text sit whole
    pixels below the row top. `--buba-win-x` is our own, not from the color window: window modules do not
    depend on each other. */
 .buba-types-modal {
+  --buba-tw-width: 360px;
   --buba-tw-pad-y: 3px;
   --buba-tw-pad-x: 2px;
   --buba-tw-gap: 8px;
@@ -59,6 +60,21 @@
   margin-bottom: var(--size-4-2);
 }
 
+/*                                                                                      */
+.buba-types-modal .search-input-container input,
+.buba-types-modal .search-input-container input:hover {
+  border: 0;
+  border-radius: var(--buba-radius);
+  background-color: var(--buba-field);
+  box-shadow: none;
+}
+
+.buba-types-modal .search-input-container input:focus,
+.buba-types-modal .search-input-container input:focus-visible {
+  border: 0;
+  box-shadow: none;
+}
+
 .buba-types-modal .buba-types {
   min-height: 0;
   overflow-y: auto;
@@ -77,7 +93,7 @@
   gap: var(--buba-tw-gap);
   padding: var(--size-2-2) var(--size-2-3);
   line-height: var(--buba-tw-line);
-  border-radius: var(--radius-s);
+  border-radius: var(--buba-radius);
   cursor: var(--cursor);
 }
 
@@ -86,8 +102,8 @@
   --buba-tw-line: round(calc(var(--line-height-normal) * 1em), 1px);
 }
 
-/* Rows keep their height in a long list: the list scrolls rather than squeezing them, which put the text
-   off its row and the line against the types (word of the owner 28.10 08:40). */
+/*                                                                                                       
+                                                                               */
 .buba-types-row {
   flex-shrink: 0;
   padding: var(--buba-tw-pad-y) var(--buba-tw-pad-x);
@@ -204,20 +220,6 @@
   margin-inline-end: 0;
 }
 
-/* "All types" is separated from the types by a line, like an Obsidian menu section: the gap around the line
-   is equal above and below, like `.menu-separator`, measured to the text. The text is shifted by
-   `--buba-tw-text-y`: above the line it is |text-y| farther from it, below closer; so the bottom padding of
-   "All types" is `size-2-2 + pad-y` minus two shifts, and the text distance above = below =
-   `size-2-2 + pad-y + text-y` for any window values. */
-.buba-types-row.mod-all {
-  margin-bottom: var(--size-2-2);
-  padding-bottom: calc(
-    var(--size-2-2) + var(--buba-tw-pad-y) + var(--buba-tw-text-y) + var(--buba-tw-text-y)
-  );
-  border-bottom: var(--border-width) solid var(--background-modifier-border);
-  border-radius: 0;
-}
-
 .buba-types-name {
   min-width: 0;
   overflow: hidden;
@@ -225,10 +227,10 @@
   white-space: nowrap;
 }
 
-/* File counts on the right in tabular digits, so the column is even. */
+/*                                                                                                    */
 .buba-types-count {
   margin-inline-start: auto;
-  color: var(--text-muted);
+  color: var(--buba-text-quiet);
   font-size: var(--font-ui-small);
   font-variant-numeric: tabular-nums;
 }
@@ -293,14 +295,161 @@
   white-space: pre;
 }
 
+/*                                                                        */
 .buba-types-keep {
   margin-bottom: var(--size-4-2);
-  padding-bottom: var(--size-4-2);
-  border-bottom: var(--border-width) solid var(--background-modifier-border);
   border-radius: 0;
 }
 
 .buba-types-keep .checkbox-container {
   flex: none;
   margin-inline-start: auto;
+}
+
+/*                                                                                             
+                                                                                                                    
+                                         */
+.buba-types-head {
+  flex: none;
+  padding-inline: var(--buba-tw-pad-x);
+}
+
+/*                                                        */
+.buba-types-circles {
+  flex: none;
+  padding-inline: var(--buba-tw-pad-x);
+}
+.buba-types-circles.has-following-row {
+  margin-block-end: var(--buba-gap-pair);
+}
+
+/*                                                                                                                  
+                                                                                                                     
+                                                                                    */
+body:not(.is-phone) .modal.buba-types-modal {
+  width: var(--buba-tw-width);
+}
+body:not(.is-phone) .buba-types-modal .modal-content {
+  font-size: var(--buba-size);
+}
+body:not(.is-phone) .buba-types-modal .buba-types-row {
+  align-items: center;
+  min-height: var(--buba-row);
+  padding: 0 var(--buba-pad);
+  line-height: normal;
+}
+body:not(.is-phone) .buba-types-modal .buba-types-row > input[type='checkbox'] {
+  --checkbox-size: var(--buba-check);
+  flex: none;
+  width: var(--checkbox-size);
+  height: var(--checkbox-size);
+  margin: 0;
+}
+body:not(.is-phone) .buba-types-modal .buba-types-row > :is(.buba-types-name, .buba-types-count) {
+  top: 0;
+  margin-top: 0;
+}
+body:not(.is-phone) .buba-types-modal .buba-types-count {
+  font-size: var(--buba-size);
+}
+body:not(.is-phone) .buba-types-modal :is(.buba-types-head, .buba-types-circles, .buba-types-keep) {
+  padding-inline: var(--buba-pad);
+}
+
+/* Keep tag names within the space between the native checkbox and the count. */
+.buba-types-row > .buba-types-tag {
+  min-width: 0;
+  align-self: center;
+}
+.buba-types-row:has(> .buba-types-tag) > .buba-types-count {
+  flex: none;
+}
+@media (hover: hover) {
+  .buba-types-row:has(> .buba-types-tag):hover {
+    background-color: transparent;
+  }
+  .buba-types-row:hover > .buba-types-tag .buba-chip__label {
+    text-decoration: underline;
+  }
+}
+.buba-types-stars {
+  display: flex;
+  align-self: center;
+  color: var(--buba-text);
+}
+.buba-types-star {
+  display: flex;
+  --icon-size: var(--buba-icon);
+}
+.buba-types-star svg {
+  width: var(--buba-icon);
+  height: var(--buba-icon);
+  fill: currentColor;
+}
+.buba-types-row > .buba-types-name.is-hidden {
+  display: none;
+}
+.buba-types-row > .buba-types-stars + .buba-types-name.is-hidden + .buba-types-count {
+  margin-inline-start: auto;
+}
+
+/*                                                                                                                     
+                                                                                                                    
+                                                                                                                     
+                                                                                                                     
+                                                                                     */
+/* Obsidian sets the dimming's opacity inline: its colour is what goes. */
+.modal-container.buba-types-picker > .modal-bg {
+  background-color: transparent;
+}
+body:not(.is-phone) .modal.buba-types-modal.is-picker {
+  --buba-tw-width: 320px;
+  position: fixed;
+  left: var(--buba-types-left, 50%);
+  top: var(--buba-types-top, 8px);
+  margin: 0;
+  max-height: calc(100vh - 2 * var(--buba-pad));
+  padding: var(--buba-pad);
+  border: var(--buba-hairline-width) solid var(--buba-hairline);
+  border-radius: var(--buba-radius-pop);
+  box-shadow: var(--shadow-l);
+}
+.modal.buba-types-modal.is-picker > :is(.modal-close-button, .modal-header-button) {
+  display: none;
+}
+/* The head keeps its 32 when a long list fills the window to its limit: the list scrolls, the head does not shrink. */
+.modal.buba-types-modal.is-picker .modal-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: var(--buba-row);
+  margin: 0;
+  padding: 0 var(--buba-pad);
+}
+.modal.buba-types-modal.is-picker .modal-title {
+  flex: auto;
+  margin: 0;
+  text-align: start;
+  font-size: var(--buba-size);
+  font-weight: var(--buba-weight-title);
+  line-height: normal;
+}
+.modal.buba-types-modal.is-picker .buba-types-keep {
+  align-items: center;
+  min-height: var(--buba-row);
+  margin-bottom: 0;
+  padding-block: 0;
+}
+.modal.buba-types-modal.is-picker .buba-types-keep > span {
+  margin-top: 0;
+}
+.modal.buba-types-modal.is-picker .search-input-container {
+  margin-bottom: 0;
+}
+.modal.buba-types-modal.is-picker .search-input-container input {
+  height: var(--buba-row);
+}
+/* The first group stands 16 under the field, as groups stand apart: the switch and the field are a group of their own. */
+.modal.buba-types-modal.is-picker .buba-types-head.mod-first {
+  margin-top: var(--buba-gap-group);
 }

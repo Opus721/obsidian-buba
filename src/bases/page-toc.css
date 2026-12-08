@@ -1,0 +1,96 @@
+/* The page's contents at its right edge (page-toc.ts, E9): bars, one per heading, shorter the deeper; the heading
+   being read is the text color, the others faint. On hover the list of headings opens over the bars. */
+.buba-base-page.has-toc {
+  position: relative;
+}
+.buba-page-toc {
+  position: absolute;
+  top: 96px;
+  right: 12px;
+  z-index: 2;
+}
+.buba-page-toc-bars {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px 4px;
+  max-height: 60vh;
+  overflow: hidden;
+}
+.buba-page-toc-bar {
+  flex: none;
+  width: calc(16px - var(--buba-toc-depth, 0) * 3px);
+  height: 2px;
+  border-radius: 1px;
+  background-color: var(--background-modifier-border-hover);
+}
+.buba-page-toc-bar.is-current {
+  background-color: var(--text-normal);
+}
+/*                                                                                                                
+                                                                   */
+.buba-page-toc-pop {
+  display: none;
+  position: absolute;
+  top: 0;
+  right: 0;
+  box-sizing: border-box;
+  /*                                                                                                            */
+  width: 240px;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: var(--buba-pad);
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--buba-radius-plate);
+  background-color: var(--background-primary);
+  box-shadow: var(--shadow-s);
+}
+.buba-page-toc:hover .buba-page-toc-pop {
+  display: block;
+}
+/* A heading's row: 28 high, text 13, quiet; nesting is an indent of 12 a level and thin vertical lines under the
+   parents' text, as in the folder tree — no «H1, H2». A long heading ends in an ellipsis. */
+.buba-page-toc-row {
+  --buba-toc-indent: var(--size-4-3);
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: calc(var(--buba-row) - var(--size-2-2));
+  padding-inline: calc(var(--buba-pad) + var(--buba-toc-depth, 0) * var(--buba-toc-indent)) var(--buba-pad);
+  border-radius: var(--buba-radius);
+  color: var(--buba-text-quiet);
+  font-size: var(--buba-size);
+  white-space: nowrap;
+  cursor: var(--cursor);
+}
+.buba-page-toc-row-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The lines: one under each parent's text start, the row's full height, so the rows of a level join into one line. */
+.buba-page-toc-row::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: var(--buba-pad);
+  width: calc(var(--buba-toc-depth, 0) * var(--buba-toc-indent));
+  background-image: linear-gradient(
+    to right,
+    var(--background-modifier-border) var(--border-width),
+    transparent var(--border-width)
+  );
+  background-size: var(--buba-toc-indent) 100%;
+  background-repeat: repeat-x;
+  pointer-events: none;
+}
+.buba-page-toc-row:hover {
+  background-color: var(--buba-hover);
+  color: var(--buba-text);
+}
+/*                                                                                                         */
+.buba-page-toc-row.is-current {
+  color: var(--buba-text);
+  font-weight: var(--buba-weight-name);
+}

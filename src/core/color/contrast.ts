@@ -71,3 +71,50 @@ export function lowContrastThemes(value: unknown): Theme[] {
     return hex !== null && contrast(hex, THEME_BACKGROUND[theme]) < LOW_CONTRAST;
   });
 }
+
+// Chips also appear on inspector/secondary surfaces. These conservative grounds cover the
+// measured default-theme inspector fills (about #f6f6f6 / #272727), as well as Bases' primary.
+const OPTION_SURFACES: Readonly<Record<Theme, readonly HexColor[]>> = {
+  light: [THEME_BACKGROUND.light, '#f6f6f6'],
+  dark: [THEME_BACKGROUND.dark, '#282828'],
+};
+
+/** Keep as much of the tag's color in its small label as is readable on every tinted chip.
+ * The neutral lettering and backgrounds here are Obsidian's default colors, as for the tag-dot check above.
+ * Custom themes still supply their own text and background through CSS. */
+const labelTones = new Map<string, Readonly<Partial<Record<Theme, number>>>>();
+export function readableOptionTones(value: unknown): Readonly<Partial<Record<Theme, number>>> {
+  if (!isColorValue(value)) return {};
+  const known = labelTones.get(value);
+  if (known) return known;
+  const weights: Partial<Record<Theme, number>> = {};
+  for (const theme of THEMES) {
+    const tone = themeHex(value, theme)!;
+    const dark = theme === 'dark';
+    const backgrounds = OPTION_SURFACES[theme].map((surface) => mix(tone, surface, dark ? 18 : 16));
+    const text = dark ? '#dadada' : '#222222';
+    const initial = dark ? 100 : 65;
+    let weight = initial;
+    while (
+      weight > 0 &&
+      backgrounds.some((background) => contrast(mix(tone, text, weight), background) < 4.5)
+    )
+      weight -= 5;
+    if (weight !== initial) weights[theme] = weight;
+  }
+  if (labelTones.size >= 256) labelTones.clear();
+  labelTones.set(value, weights);
+  return weights;
+}
+
+function mix(foreground: HexColor, background: HexColor, percent: number): HexColor {
+  let result = '#';
+  for (const index of [1, 3, 5]) {
+    const fg = parseInt(foreground.slice(index, index + 2), 16);
+    const bg = parseInt(background.slice(index, index + 2), 16);
+    result += Math.round((fg * percent + bg * (100 - percent)) / 100)
+      .toString(16)
+      .padStart(2, '0');
+  }
+  return result as HexColor;
+}

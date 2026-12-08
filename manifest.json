@@ -1,9 +1,9 @@
 {
   "id": "buba",
   "name": "Buba",
-  "version": "1.2.1",
+  "version": "1.7.0",
   "minAppVersion": "1.13.1",
-  "description": "Manage assets in plain folders: a grid of previews, tags, rating and comments for any file, a quick viewer and drag to canvas.",
+  "description": "Organize vault files with previews, tags, ratings, comments, and canvas cards. Manage tasks, projects, and milestones in Bases on desktop and mobile.",
   "author": "Opus721",
   "isDesktopOnly": false
 }

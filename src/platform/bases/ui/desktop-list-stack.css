@@ -1,0 +1,502 @@
+/* One timeline for the row. The title, actions and fields stay in normal flex layout at every
+   intermediate width, including while the pointer holds the animation. */
+@property --buba-list-reveal {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+.buba-base-list-row[data-stack] {
+  --buba-list-count-radius: calc(var(--buba-relation-height) / 2);
+  --buba-list-reveal: 0;
+  --buba-list-reveal-target: 0;
+  --buba-row-transitions:
+    background-color var(--buba-row-state-duration) var(--buba-ease), --buba-list-reveal 150ms ease-out;
+}
+.buba-base-list-title-actions {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--buba-gap-pair);
+  margin-inline-start: var(--buba-gap-pair);
+}
+.buba-base-list-title-actions:has(> .buba-base-open:only-child) {
+  margin-inline-start: 0;
+}
+.buba-base-list-title-actions > .buba-base-open.mod-list:not(:only-child) {
+  margin-inline-start: 0;
+}
+
+body:not(.is-phone) .buba-base-list-row:not(.is-aligned) > .buba-base-list-props {
+  column-gap: 4px;
+}
+.buba-base-list-row.is-aligned[data-stack] > .buba-base-list-props.mod-right {
+  display: flex;
+  flex: none;
+  order: 3;
+  align-items: center;
+  justify-content: flex-end;
+  overflow: visible;
+  gap: 4px;
+}
+.buba-base-list-row.is-aligned[data-stack] > .mod-right:empty {
+  display: none;
+}
+/* The right group is one flex container. Its values and pencil actions follow the saved property order. */
+.buba-base-list-row.is-aligned[data-stack] > .buba-base-list-props.mod-right > .buba-base-list-prop {
+  order: 0;
+}
+body:not(.is-phone) .buba-base-list-row.is-aligned[data-stack] > .buba-base-list-title {
+  min-width: 0;
+}
+body:not(.is-phone)
+  .buba-base-list
+  .buba-base-list-row.is-aligned
+  .mod-right
+  > .buba-stack-field:not(.buba-base-empty-action) {
+  display: flex;
+  flex: none;
+  width: var(--buba-moving-slot, var(--buba-slot-width, max-content));
+  min-width: 0;
+  max-width: none;
+  /* A read-only ID and an editable field paint the same 24px surface at the same
+     cross-axis origin inside the 26px strip. Editability only owns the hit behavior. */
+  align-self: stretch;
+  height: var(--buba-relation-height);
+  padding: 0;
+  gap: 0;
+  position: relative;
+  justify-content: flex-start;
+  /* The property's paint and pointer hits end at its moving edges. Values inside
+     a single group can still slide underneath their own +N. */
+  overflow: clip visible;
+
+  &:is(.is-editing, .is-held) {
+    overflow: visible;
+  }
+}
+.buba-stack-slot {
+  display: inline-flex;
+  flex: none;
+  width: var(--buba-field-width, max-content);
+  min-width: 0;
+}
+.buba-stack-surface {
+  display: inline-flex;
+  position: relative;
+  box-sizing: border-box;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  width: var(--buba-field-width, max-content);
+  height: 24px;
+  padding-inline: 8px;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: var(--buba-size-small);
+  line-height: 1;
+  border: var(--buba-hairline-width) solid var(--buba-hairline);
+  border-radius: var(--buba-radius-pill);
+  background-color: var(--background-primary);
+  background-image: linear-gradient(
+    var(--buba-base-row-fill, transparent),
+    var(--buba-base-row-fill, transparent)
+  );
+}
+.buba-stack-surface > * {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.buba-stack-field.is-stack-fixed .buba-stack-surface {
+  justify-content: center;
+  border: none;
+  background: transparent;
+  padding-inline: 0;
+}
+.buba-stack-field.is-stack-fixed .buba-base-people {
+  flex: none;
+}
+.buba-base-empty-relation-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--buba-hit);
+  height: var(--buba-hit);
+  color: var(--text-muted);
+  opacity: 0;
+}
+.buba-base-list-row:hover .buba-base-empty-relation-icon,
+.is-empty-relation:focus-within .buba-base-empty-relation-icon {
+  opacity: 1;
+}
+.buba-base-empty-relation-icon svg {
+  width: var(--buba-icon-small);
+  height: var(--buba-icon-small);
+}
+.buba-stack-field .buba-stack-surface > .buba-base-date-short {
+  display: inline-block;
+  position: absolute;
+  visibility: hidden;
+  width: max-content;
+}
+.is-stack-short-date .buba-stack-surface .buba-base-date-full {
+  display: none;
+}
+.is-stack-short-date .buba-stack-surface > .buba-base-date-short {
+  position: static;
+  visibility: visible;
+}
+.buba-base-list-row.is-aligned .buba-stack-field > .buba-base-pills.buba-chip-row {
+  display: inline-flex;
+  flex-flow: row nowrap;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: flex-start;
+  flex: none;
+  width: var(--buba-field-width, max-content);
+  min-width: 0;
+  overflow: clip;
+  gap: 4px;
+}
+.buba-base-list-row.is-aligned
+  .buba-stack-field
+  :is(.buba-chip-row, .buba-list-chip-prefix)
+  > :is(.buba-base-rel, .buba-base-pill) {
+  flex: none;
+  width: max-content;
+  min-width: 0;
+  max-width: none;
+}
+.buba-base-list-row.is-aligned
+  .buba-stack-field
+  > .buba-chip-row
+  > :is(.buba-base-rel, .buba-base-pill):only-child {
+  max-width: 100%;
+}
+:is(.buba-base-list-row, .buba-base-rel-picker)
+  .buba-stack-field
+  :is(.buba-chip-row, .buba-list-chip-prefix)
+  > .buba-base-pill:not(.buba-option-chip) {
+  box-sizing: border-box;
+  height: 24px;
+  padding-inline: 8px;
+  gap: 4px;
+  border: var(--buba-hairline-width) solid var(--buba-hairline);
+  background:
+    linear-gradient(var(--buba-base-row-fill, transparent), var(--buba-base-row-fill, transparent)),
+    var(--background-primary);
+}
+:is(.buba-base-list-row, .buba-base-rel-picker)
+  .buba-stack-field
+  :is(.buba-chip-row, .buba-list-chip-prefix)
+  > .buba-base-pill:not(.buba-option-chip)::before {
+  content: '';
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--buba-base-pill, var(--text-faint));
+}
+.buba-base-list-row.is-aligned[data-stack]
+  .buba-stack-field.is-field-icon
+  > :is(.buba-stack-slot, .buba-chip-row),
+.buba-base-list-row[data-stack] .is-field-icon.mod-word .buba-base-status-label {
+  display: none;
+}
+.buba-base-list-row[data-stack] .is-field-icon > .buba-base-list-compact-marker {
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+}
+.buba-base-list-row.is-aligned[data-stack] .buba-stack-field.is-field-icon.mod-word > .buba-stack-slot {
+  display: inline-flex;
+}
+.buba-base-list-row[data-stack] .is-field-icon.mod-word .buba-stack-surface {
+  justify-content: center;
+  padding: 0;
+  border: none;
+}
+.buba-base-list-row.has-metadata-overflow > .buba-base-metadata-overflow {
+  display: inline-flex;
+}
+body:not(.is-phone)
+  .buba-base-list
+  .buba-base-list-row.is-aligned
+  .mod-right
+  > .buba-stack-field.is-metadata-hidden:not(.buba-base-empty-action) {
+  display: none;
+}
+.buba-base-list-row[data-stack] .buba-stack-field.is-editing {
+  z-index: 2;
+}
+.buba-stack-surface:focus-visible,
+.buba-stack-field > .buba-chip-row:focus-visible {
+  outline: var(--buba-hairline-width) solid var(--buba-focus);
+  outline-offset: -2px;
+}
+
+.buba-base-list-row.is-aligned[data-stack]
+  .buba-stack-field:is(.has-single-relation, .has-single-option).is-field-icon
+  > .buba-chip-row {
+  display: inline-flex;
+}
+.buba-base-list-row[data-stack]
+  :is(.has-single-relation, .has-single-option).is-field-icon
+  > .buba-base-list-compact-marker {
+  display: none;
+}
+.buba-base-list-row[data-stack] .has-single-relation.is-field-icon .buba-base-rel {
+  --buba-relation-icon: var(--buba-compact-field-icon);
+  width: 100%;
+  justify-content: center;
+  padding-inline: 0;
+}
+.buba-base-list-row[data-stack] .has-single-relation.is-field-icon .buba-base-rel-icon.is-emoji {
+  --buba-base-icon-size: var(--buba-relation-icon);
+}
+.buba-base-list-row[data-stack] .has-single-relation.is-field-icon .buba-base-rel-text {
+  display: none;
+}
+.buba-base-list-row.is-aligned .buba-stack-field :is(.buba-chip-row, .buba-list-chip-prefix) > .is-folded {
+  display: none;
+}
+
+.buba-base-list-row.is-aligned .buba-stack-field > .buba-chip-row:has(> :only-child) {
+  max-width: var(--buba-field-width, 100%);
+}
+.buba-base-list-row.is-aligned > .mod-left > .is-leading-relation {
+  justify-content: flex-start;
+  padding: 0;
+}
+
+/* The outer slot and the painted value use the same progress. The rail grows leftward as a
+   group and the title yields naturally. The last date/person and the ellipsis stay anchored. */
+.buba-base-list-row[data-stack] .mod-right > .can-reveal-field {
+  --buba-moving-slot: calc(
+    var(--buba-slot-width) + var(--buba-list-reveal) * (var(--buba-reveal-width) - var(--buba-slot-width))
+  );
+  --buba-moving-value: calc(
+    var(--buba-field-width) + var(--buba-list-reveal) * (var(--buba-reveal-ink) - var(--buba-field-width))
+  );
+}
+.buba-base-list-row[data-stack] .mod-right > .can-reveal-field > :is(.buba-stack-slot, .buba-chip-row) {
+  position: relative;
+  width: var(--buba-moving-value);
+  max-width: var(--buba-moving-value);
+  border-radius: var(--buba-radius-pill);
+}
+.buba-base-list-row[data-stack] .can-reveal-field .buba-stack-surface {
+  width: 100%;
+}
+.buba-base-list-row[data-stack].is-holding-reveal {
+  --buba-row-transitions: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .buba-base-list-row[data-stack] {
+    --buba-row-transitions: none;
+  }
+}
+.buba-base-list-row[data-stack] .buba-stack-field > .buba-chip-row > .buba-chip-count.mod-more {
+  width: var(--buba-list-count-width);
+  justify-content: center;
+  height: 24px;
+  padding: 0;
+  background-color: var(--background-primary);
+  border: var(--buba-hairline-width) solid var(--buba-hairline);
+}
+.buba-base-list-row[data-stack] .is-field-icon > .buba-base-list-compact-marker,
+.buba-base-list-row[data-stack] .is-field-icon.mod-word .buba-stack-surface {
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  border: var(--buba-hairline-width) solid var(--buba-hairline);
+  border-radius: 50%;
+  background-color: var(--background-primary);
+}
+.buba-base-list-row[data-stack] .is-field-icon > .buba-base-list-compact-marker:not(.mod-standard-mark) {
+  --icon-size: var(--buba-compact-field-icon);
+}
+.buba-base-list-row[data-stack] .is-field-icon > .buba-base-list-compact-marker.is-emoji {
+  font-size: var(--buba-compact-field-icon);
+}
+.buba-base-list-row[data-stack] .is-field-icon > .buba-base-list-compact-marker:not(.mod-standard-mark) svg {
+  width: var(--buba-compact-field-icon);
+  height: var(--buba-compact-field-icon);
+}
+.buba-base-list-row[data-stack] .can-reveal-field.has-single-relation.is-field-icon .buba-base-rel-text,
+.buba-base-list-row[data-stack] .can-reveal-field.is-field-icon.mod-word .buba-base-status-label {
+  display: var(--buba-reveal-text, none);
+}
+.buba-base-list-row[data-stack] .is-field-icon > .buba-base-list-compact-marker {
+  position: relative;
+}
+.buba-base-list-row.is-aligned[data-stack]
+  .has-single-option.is-field-icon
+  > .buba-chip-row
+  > .buba-base-pill:not(.buba-option-chip) {
+  width: 100%;
+  justify-content: center;
+  padding-inline: 0;
+}
+.buba-base-list-row[data-stack]
+  .has-single-option.is-field-icon
+  .buba-base-pill:not(.buba-option-chip)
+  > .buba-base-pill-text {
+  display: none;
+}
+.buba-base-list-row[data-stack]
+  .can-reveal-field.has-single-option.is-field-icon
+  .buba-base-pill:not(.buba-option-chip)
+  > .buba-base-pill-text {
+  display: var(--buba-reveal-text, none);
+}
+
+.buba-base-list-row.is-aligned[data-stack]
+  .can-reveal-field
+  > .buba-chip-row
+  > .buba-list-chip-prefix
+  > .is-folded.can-unfold {
+  display: var(--buba-reveal-chip, none);
+}
+.buba-base-list-row[data-stack] .buba-chip-expanded-count {
+  display: none;
+}
+.buba-base-list-row[data-stack] .has-reveal-count > .buba-chip-expanded-count {
+  display: var(--buba-reveal-chip, none);
+}
+.buba-base-list-row[data-stack] .has-reveal-count > .buba-chip-count-n {
+  display: var(--buba-rest-count, inline);
+}
+
+.buba-base-list-row[data-stack] > .mod-right > .buba-base-empty-action.is-metadata-hidden {
+  display: none;
+}
+
+/* Keep the field's outer clip. Inside the field, let a moving value paint beneath its
+   own opaque counter, up to its center line, so only the rounded button hides the text. */
+.buba-base-list-row.is-aligned[data-stack] .mod-right > .buba-stack-field > .buba-chip-row.has-list-prefix {
+  container-name: buba-list-prefix;
+  width: 100%;
+  max-width: 100%;
+  gap: 0;
+  overflow: clip;
+}
+.buba-base-list-row .buba-list-chip-prefix {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  gap: var(--buba-gap);
+  clip-path: inset(0 calc(-1 * var(--buba-list-count-radius)) 0 0);
+}
+.buba-base-list-row .has-list-prefix > .buba-chip-count {
+  position: relative;
+}
+/* Use the same progress that sets this field's width, in both directions. In
+   particular, keep +1 beside a retracting first value until it is fully hidden. */
+@container buba-list-prefix not style(--buba-list-reveal: 0) {
+  .can-reveal-field > .has-list-prefix > :is(.buba-list-chip-prefix, .has-reveal-count) {
+    --buba-reveal-chip: inline-flex;
+    --buba-rest-count: none;
+  }
+}
+.buba-base-list-row[data-stack]
+  .can-reveal-field:has(> .buba-base-list-compact-marker:focus-visible)
+  .buba-stack-surface {
+  outline: var(--buba-hairline-width) solid var(--buba-focus);
+  outline-offset: -2px;
+}
+
+/* Both thresholds use the same reveal progress as the actual track, including a held
+   press and the return slide. Keep the original chip, picker target and accessible name. */
+.buba-base-list-row[data-stack] .buba-option-chip.has-compact-option-face {
+  --buba-face-dot: clamp(0, round(up, var(--buba-option-text-at) - var(--buba-list-reveal), 1), 1);
+  --buba-face-hidden: clamp(0, round(up, var(--buba-option-dot-at) - var(--buba-list-reveal), 1), 1);
+  position: relative;
+  clip-path: inset(
+    0 calc((100% - 24px) * var(--buba-face-dot) + 24px * var(--buba-face-hidden)) 0 0 round
+      var(--buba-radius-pill)
+  );
+}
+.buba-base-list-row[data-stack] .has-compact-option-face > .buba-chip__label {
+  opacity: calc(1 - var(--buba-face-dot));
+}
+.buba-base-list-row[data-stack] .has-compact-option-face::after {
+  content: '';
+  position: absolute;
+  inset-inline-start: calc((24px - var(--buba-dot-size)) / 2);
+  width: var(--buba-dot-size);
+  height: var(--buba-dot-size);
+  border-radius: 50%;
+  background-color: var(--buba-base-pill);
+  opacity: var(--buba-face-dot);
+  pointer-events: none;
+}
+
+/* Hover follows the visible right-hand group. Keyboard focus reveals only its own controls. */
+.buba-base-list-row[data-stack='stack']:not(.is-expanded, .mod-phone):is(
+    .is-holding-right-reveal,
+    :where(
+      :not(.is-holding-reveal):is(
+        .is-revealing-right,
+        :has(
+          > .mod-right
+            > .buba-stack-field:not(.is-metadata-hidden, .buba-base-empty-action, .is-editing)
+            :focus-visible,
+          > .buba-base-metadata-overflow:focus-visible
+        )
+      )
+    )
+  ) {
+  --buba-list-reveal: 1;
+  --buba-list-reveal-target: 1;
+
+  & .mod-right > .can-reveal-field {
+    --buba-reveal-text: inline;
+    --buba-active-width: var(--buba-moving-value);
+  }
+
+  &.fades-title-words .buba-base-title-text {
+    text-overflow: clip;
+    mask-image: linear-gradient(to right, var(--text-normal) calc(100% - var(--buba-gap-group)), transparent);
+  }
+
+  & .can-reveal-field.has-single-relation.is-field-icon .buba-base-rel {
+    --buba-relation-icon: inherit;
+    justify-content: flex-start;
+    padding-inline: var(--buba-relation-pad);
+  }
+
+  &
+    .buba-stack-field.can-reveal-field.is-field-icon:not(.has-single-relation, .has-single-option, .mod-word)
+    > .buba-stack-slot {
+    position: absolute;
+    inset-inline-start: 0;
+    display: inline-flex;
+    padding-inline-start: 0;
+    background: var(--background-primary);
+    box-sizing: border-box;
+  }
+
+  & .can-reveal-field.is-field-icon.mod-word .buba-stack-surface {
+    width: var(--buba-active-width);
+    border-radius: var(--buba-radius-pill);
+  }
+
+  &
+    .buba-stack-field.has-single-option.is-field-icon.can-reveal-field
+    > .buba-chip-row
+    > .buba-base-pill:not(.buba-option-chip) {
+    justify-content: flex-start;
+    padding-inline: var(--buba-relation-pad);
+  }
+
+  &
+    .can-reveal-field.is-field-icon:not(.has-single-option, .has-single-relation, .mod-word)
+    > .buba-base-list-compact-marker {
+    opacity: 0;
+    pointer-events: none;
+  }
+}

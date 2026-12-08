@@ -122,15 +122,22 @@ export function countTypes(
  * selected types, how many files are shown and how many the place has. More
  * than three types: "PSD, JPG, PNG +2". If nothing is shown, it says so.
  */
-export function typeCaption(selected: ReadonlySet<string>, shown: number, total: number): TypeCaption {
-  const labels = [...selected].sort(compareTypes).map(typeLabel);
+export function typeCaption(
+  selected: ReadonlySet<string>,
+  shown: number,
+  total: number,
+  more: readonly string[] = [],
+): TypeCaption {
+  const labels = [...[...selected].sort(compareTypes).map(typeLabel), ...more];
   const names =
     labels.length > NAMES_SHOWN
       ? `${labels.slice(0, NAMES_SHOWN).join(', ')} +${labels.length - NAMES_SHOWN}`
       : labels.join(', ');
   const tally = t('typeTally', { shown, total });
   if (shown > 0) return { names, tally, tail: '' };
-  // One type or several picks one of two phrases, not a plural form: the explanation has no number.
+  // One type or several picks one of two phrases, not a plural form: the explanation has no number. A filter of the
+  // modules' sections is no «type»: its own phrase.
+  if (more.length) return { names, tally, tail: t('noFilesFiltered') };
   return { names, tally, tail: t(labels.length === 1 ? 'noFilesOfType' : 'noFilesOfTypes') };
 }
 

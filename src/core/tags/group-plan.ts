@@ -133,10 +133,10 @@ export function moveConflicts(
     );
 }
 
-/**
- * Tags of an exclusive group that files would have together after tags move into it: a file shows one of
- * them, and the user picks which (word of the owner 27.10). `tags` are the names after the move, by name;
- * `kept` is the one that would show without a choice, the moved tag written last; `paths` are the files.
+/* 
+                                                                                                         
+                                                                                                          
+                                                                                                         
  */
 export interface MoveChoice {
   tags: string[];

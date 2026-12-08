@@ -13,8 +13,9 @@ export const SELECTION_CHANGE = 'buba:selection-change';
 
 /**
  * Restore the selection from a tab history step. Sent by the grid view from `setEphemeralState`
- * (src/assets/grid/view.ts) with the view, paths and the anchor tile or `null`; the selection module applies
- * it. An event rather than a view field: a new view gets its ephemeral state before `layout-change`, which is
+ * (src/assets/grid/view.ts) with the view, paths and the anchor tile or `null`, and on a phone also from
+ * `setState` on a history step with an empty list, so the step comes back without a selection; the selection
+ * module applies it. An event rather than a view field: a new view gets its ephemeral state before `layout-change`, which is
  * where the selection module attaches to views.
  */
 export const SELECTION_RESTORE = 'buba:selection-restore';

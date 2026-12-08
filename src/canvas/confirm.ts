@@ -4,6 +4,7 @@
 // answers a drop the user has just made, like Obsidian's "Delete file".
 import { ButtonComponent, Modal, type App } from 'obsidian';
 import { t } from '../core/i18n/dict/canvas.ts';
+import { markBubaModal } from '../platform/ui/buba-modal.ts';
 
 /** Asks whether to add `count` cards: confirm gives `true`; Cancel, the close button and Esc give `false`. */
 export function confirmCards(app: App, count: number): Promise<boolean> {
@@ -18,6 +19,7 @@ class ConfirmCardsModal extends Modal {
 
   constructor(app: App, count: number, done: (put: boolean) => void) {
     super(app);
+    markBubaModal(this);
     this.#count = count;
     this.#done = done;
   }

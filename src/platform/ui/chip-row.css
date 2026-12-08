@@ -1,0 +1,149 @@
+/*                                                                                                              
+                                                                                                                     
+                                                                                                                    
+                                           */
+.buba-chip-row {
+  --buba-fit-ring-shadow:
+    0 0 0 var(--buba-fit-ring) var(--buba-base-row-fill, transparent),
+    0 0 0 var(--buba-fit-ring) var(--buba-fit-ground);
+  flex-wrap: nowrap;
+}
+.buba-chip-row.is-overlap > :is(.buba-base-pill, .buba-base-rel) {
+  background:
+    linear-gradient(var(--buba-base-pill-bg), var(--buba-base-pill-bg)),
+    linear-gradient(var(--buba-base-row-fill, transparent), var(--buba-base-row-fill, transparent)),
+    var(--buba-fit-ground);
+  box-shadow: var(--buba-fit-ring-shadow);
+}
+.buba-chip-row > .is-folded {
+  display: none;
+}
+/* The counter: a chip of the same height and shape — up to three dots of the chips' colours, each over the one
+   before by 4 (a step of 6), and the number. */
+.buba-chip-count {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--buba-gap);
+  box-sizing: border-box;
+  height: var(--buba-chip);
+  padding: 0 var(--buba-pad);
+  border-radius: var(--buba-radius-pill);
+  background-color: var(--buba-pill-on);
+  color: var(--buba-text-quiet);
+  font-size: var(--buba-size-small);
+  font-variant-numeric: tabular-nums;
+  cursor: var(--cursor);
+}
+.buba-chip-count.is-hidden {
+  display: none;
+}
+.buba-chip-count.mod-more .buba-chip-dots {
+  display: none;
+}
+.buba-chip-dots {
+  display: inline-flex;
+  align-items: center;
+}
+.buba-chip-dot {
+  --buba-base-pill: var(--text-faint);
+  flex: none;
+  width: var(--buba-dot-size);
+  height: var(--buba-dot-size);
+  border-radius: 50%;
+  background-color: var(--buba-base-pill);
+}
+.buba-chip-dots > .buba-chip-dot + .buba-chip-dot {
+  margin-inline-start: calc(var(--buba-fit-dot-step) - var(--buba-dot-size));
+}
+
+/*                                                                                                                
+                                                                           */
+.buba-hover-list {
+  position: fixed;
+  left: var(--buba-hover-left, 0);
+  top: var(--buba-hover-top, 0);
+  z-index: var(--layer-tooltip);
+  min-width: var(--buba-hover-width);
+  max-width: calc(100vw - 16px);
+  padding: var(--buba-gap);
+  border: var(--buba-hairline-width) solid var(--buba-hairline);
+  border-radius: var(--buba-radius-pop);
+  background-color: var(--background-primary);
+  box-shadow: var(--shadow-l);
+  pointer-events: none;
+}
+.buba-hover-list-row {
+  display: flex;
+  align-items: center;
+  gap: var(--buba-gap-pair);
+  height: var(--buba-hover-row);
+  padding: 0 var(--buba-pad);
+  font-size: var(--buba-size);
+  color: var(--buba-text);
+}
+.buba-hover-list-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button.buba-chip-count {
+  border: none;
+  box-shadow: none;
+  padding: 0 var(--buba-pad);
+  height: var(--buba-chip);
+  border-radius: var(--buba-radius-pill);
+  background-color: var(--buba-pill-on);
+  color: var(--buba-text-quiet);
+}
+.buba-values-trigger:focus-visible {
+  outline: var(--buba-hairline-width) solid var(--background-modifier-border-focus);
+  outline-offset: -1px;
+}
+.buba-hover-list.is-open {
+  inset: var(--buba-hover-top, 0) auto auto var(--buba-hover-left, 0);
+  margin: 0;
+  pointer-events: auto;
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+}
+.buba-hover-list.is-open .buba-hover-list-row {
+  height: auto;
+  min-height: var(--buba-hover-row);
+}
+.buba-hover-list.is-open .buba-hover-list-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Row-page relations use up to two lines before the complete-list control. */
+.buba-chip-row.mod-two-lines {
+  flex-wrap: wrap;
+}
+/* Only a task-list field needs a common outline to distinguish neighboring fields.
+   Tables, board cards and page previews retain their individually styled links. */
+:is(.buba-base-list-row, .buba-base-rel-prop) .buba-relation-group:not(.is-count) {
+  height: var(--buba-relation-height, 24px);
+  padding: 0;
+  border-radius: var(--buba-radius-pill);
+  background:
+    linear-gradient(var(--buba-base-row-fill, transparent), var(--buba-base-row-fill, transparent)),
+    var(--buba-relation-group-fill);
+  box-shadow: inset 0 0 0 1px var(--buba-hairline);
+}
+:is(.buba-base-list-row, .buba-base-rel-prop) .buba-chip-row.buba-relation-group > .buba-base-rel,
+.buba-base-list-row .buba-relation-group > .buba-list-chip-prefix > .buba-base-rel {
+  background-color: var(--buba-relation-value-fill);
+  background-image: linear-gradient(
+    var(--buba-base-row-fill, transparent),
+    var(--buba-base-row-fill, transparent)
+  );
+  box-shadow: none;
+}
+.buba-chip-row.buba-relation-chips {
+  position: relative;
+  isolation: isolate;
+  gap: var(--buba-gap);
+}

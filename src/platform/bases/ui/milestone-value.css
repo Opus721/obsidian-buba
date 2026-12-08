@@ -1,0 +1,41 @@
+/* Placement only: relation links, counts and the shared icon button keep their native look. */
+.buba-milestone-value {
+  display: flex;
+  align-items: center;
+  gap: var(--buba-gap);
+  min-width: 0;
+  width: 100%;
+}
+.buba-milestone-links {
+  flex: 1;
+  min-width: 0;
+}
+.buba-milestone-count {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.buba-milestone-value > button {
+  flex: none;
+}
+body.is-phone .buba-milestone-value > button {
+  min-width: var(--buba-touch);
+  min-height: var(--buba-touch);
+}
+
+.buba-milestone-choices,
+.buba-milestone-choices > .buba-base-picker-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  row-gap: var(--buba-gap);
+}
+.buba-milestone-choice > .buba-base-pop-value {
+  min-width: 0;
+}
+.buba-milestone-choice > button.buba-base-more {
+  visibility: visible;
+}
+body:not(.is-phone) .buba-milestone-choice:not(:hover, :focus-within) > button.buba-base-more {
+  opacity: 0;
+  pointer-events: none;
+}

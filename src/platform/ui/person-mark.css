@@ -1,0 +1,46 @@
+/*                                                                                                                
+                                                                                                            */
+.buba-person-glyph {
+  flex: none;
+  width: var(--buba-person-glyph);
+  height: var(--buba-person-glyph);
+}
+.buba-person-letter {
+  text-box: trim-both cap alphabetic;
+}
+.buba-person-letter.has-ink-mask {
+  width: 100%;
+  height: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-indent: 200%;
+  background: currentColor;
+  mask: var(--buba-initial-mask) center / 2em 2em no-repeat;
+}
+:is(.buba-base-avatar, .buba-cmsg-avatar, .buba-person-icon):not(.is-me) {
+  color: var(--buba-person-ink);
+}
+:is(.buba-base-avatar, .buba-cmsg-avatar, .buba-person-icon).is-me {
+  background-color: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+:is(.buba-cmsg-avatar, body.is-phone .buba-ribbon-line .buba-base-avatar) {
+  width: var(--buba-person-talk);
+  height: var(--buba-person-talk);
+  font-size: var(--buba-size-small);
+  font-weight: var(--font-semibold);
+  line-height: 1;
+}
+:is(.buba-cmsg-avatar, body.is-phone .buba-ribbon-line .buba-base-avatar) .buba-person-glyph {
+  width: var(--buba-person-glyph-talk);
+  height: var(--buba-person-glyph-talk);
+}
+
+/* Only actual avatars have an alternate label. Raw previews in the icon chooser keep their drawings. */
+.buba-person-letter-alt,
+.buba-people-letters .buba-person-mark > .buba-person-glyph {
+  display: none;
+}
+.buba-people-letters .buba-person-mark > .buba-person-letter-alt {
+  display: inline;
+}

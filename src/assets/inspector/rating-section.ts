@@ -5,7 +5,7 @@ import { Notice, setIcon, type Plugin } from 'obsidian';
 import { t } from '../../core/i18n/dict/inspector.ts';
 import type { BubaStorage, Rating } from '../../core/storage/types.ts';
 import { summarize, toggleRating } from '../../core/tags/summary.ts';
-import { iconButton } from '../../platform/icon-button.ts';
+import { iconButton } from '../../platform/ui/icon-button.ts';
 import type { InspectorSection } from './sections.ts';
 import { storageSection } from './tags-section.ts';
 import './tags-rating.css';

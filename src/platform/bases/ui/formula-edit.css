@@ -1,0 +1,13 @@
+/* A formula's editor over its cell (formula-edit.ts): the expression in the code font, «Save» at the right. */
+.buba-base-formula-input {
+  width: 100%;
+  min-height: 72px;
+  resize: vertical;
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-small);
+}
+.buba-base-formula-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: 4px 2px 2px;
+}

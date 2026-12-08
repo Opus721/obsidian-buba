@@ -1,0 +1,134 @@
+.buba-base-page-bar > .buba-mine-draft-source.buba-base-page-tab {
+  flex-shrink: 1;
+  min-inline-size: 0;
+}
+.buba-mine-draft-source > .buba-tab-icon {
+  flex: none;
+}
+.buba-base-page-bar > span.buba-mine-draft-source.is-active {
+  background: transparent;
+  box-shadow: none;
+  cursor: default;
+}
+
+/* Equal action slots and safe-area insets keep the destination at the center of the screen. */
+body.is-phone .buba-mine-draft-phone-bar {
+  display: grid;
+  grid-template-columns: var(--buba-touch) minmax(0, 1fr) var(--buba-touch);
+  gap: 0 var(--buba-gap-pair);
+  --buba-draft-safe-left: var(--safe-area-inset-left, 0px);
+  --buba-draft-safe-right: var(--safe-area-inset-right, 0px);
+  padding-left: calc(var(--size-4-4) + max(0px, var(--buba-draft-safe-right) - var(--buba-draft-safe-left)));
+  padding-right: calc(var(--size-4-4) + max(0px, var(--buba-draft-safe-left) - var(--buba-draft-safe-right)));
+}
+body.is-phone .buba-mine-draft-phone-bar > .buba-base-page-btn {
+  margin-inline: 0;
+}
+body.is-phone .buba-mine-draft-phone-bar > .buba-mine-draft-source {
+  justify-self: center;
+  max-inline-size: 100%;
+  block-size: auto;
+  padding-block: var(--buba-gap);
+}
+body.is-phone .buba-mine-draft-phone-bar > .buba-mine-draft-create {
+  border-radius: 50%;
+  padding: 0;
+}
+body.is-phone .buba-mine-draft-phone-bar > .buba-mine-draft-create:disabled {
+  opacity: 0.4;
+}
+body.is-phone .buba-mine-draft-phone-bar > .buba-mine-draft-error {
+  grid-column: 1 / -1;
+  padding-block: var(--buba-gap) 0;
+}
+
+.buba-mine-draft-source-text {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, max-content);
+  min-inline-size: 0;
+  align-items: baseline;
+  gap: var(--buba-gap);
+}
+.buba-mine-draft-source-name,
+.buba-mine-draft-source-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.buba-mine-draft-source-detail {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+body.is-phone .buba-mine-draft-source-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+}
+body.is-phone .buba-mine-draft-source-text > span {
+  max-inline-size: 100%;
+  line-height: 1.25;
+}
+.buba-mine-draft .buba-base-page-propsblock:empty,
+.buba-mine-draft-template:empty,
+.buba-mine-draft-error:empty {
+  display: none;
+}
+.buba-mine-draft .buba-base-page-icon-box {
+  cursor: default;
+  pointer-events: none;
+}
+.buba-mine-draft :is(.buba-base-page-heading, .buba-base-page-propsblock).is-awaiting-fields:empty {
+  display: block;
+}
+.buba-mine-draft :is(.buba-base-page-props, .buba-base-page-proplist)[hidden] {
+  display: none;
+}
+.buba-mine-draft textarea.buba-base-page-text {
+  display: block;
+  padding: 0;
+  color: var(--text-normal);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  resize: none;
+  field-sizing: content;
+  line-height: var(--line-height-normal);
+}
+.buba-mine-draft-template {
+  max-width: var(--buba-page-rail);
+  margin-inline: var(--buba-page-rail-inset);
+  margin-block: var(--buba-gap);
+}
+.buba-mine-draft-template-name {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.buba-mine-draft-template-body {
+  margin-block-start: var(--buba-gap);
+  font-family: var(--font-text);
+  font-size: var(--font-text-size);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.buba-mine-draft-footer {
+  flex: none;
+  padding: var(--buba-gap-group);
+}
+.buba-mine-draft-footer .buba-foot-row {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--buba-gap);
+}
+body.is-mobile .buba-mine-draft-footer button.buba-text-button.mod-foot {
+  padding-block-end: 4px;
+}
+.buba-mine-draft-error {
+  color: var(--text-error);
+  padding-block-end: var(--buba-gap);
+}
+/* The phone's header stays outside the scrolling page. The keyboard helper reserves only the covered body area. */
+body.is-phone .buba-mine-draft .buba-base-page-main {
+  overscroll-behavior: contain;
+}

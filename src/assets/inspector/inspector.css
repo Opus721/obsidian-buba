@@ -7,9 +7,10 @@
    Label-value rows use design values; the phone has its own (`.is-phone`, not `.is-mobile`: an iPad gets the
    desktop values):
    - `--buba-row-h`: row height, the square of Buba's medium icon button ("Copy path"), 24 / 30
-     (src/platform/icon-button.css);
+     (src/platform/ui/icon-button.css);
    - `--buba-row-gap`: gap between rows. */
 .buba-inspector {
+  scrollbar-gutter: stable;
   --buba-label-width: 7em;
   --buba-button-height: var(--touch-size-xxs, 24px);
   --buba-row-h: var(--buba-icon-button-medium-box);
@@ -20,12 +21,16 @@
   --buba-button-height: var(--touch-size-xs, 30px);
 }
 
-/* Sections as equal strips: 12 px above the line and 12 px below; a hidden section (`hide()`) takes no space.
-   */
+/*                                                                                                                 
+                   */
 .buba-inspector-section + .buba-inspector-section {
-  margin-top: var(--size-4-3);
-  padding-top: var(--size-4-3);
-  border-top: var(--border-width) solid var(--background-modifier-border);
+  margin-top: var(--buba-gap-section);
+}
+
+/* A section's title is Buba's group title (tags-section.ts `panelTitle`): a row of 24 with the text at its bottom,
+   8 to what follows. */
+.buba-inspector .buba-group-title.buba-storage-heading {
+  margin: 0 0 var(--buba-gap-pair);
 }
 
 /* Preview: height at most the section width; a tall image is fitted whole into a centered square, a wide one
@@ -77,6 +82,10 @@
   );
   padding-top: round(down, calc(var(--buba-name-free) / 2), 1px);
   padding-bottom: calc(var(--buba-name-free) - round(down, calc(var(--buba-name-free) / 2), 1px));
+}
+
+.buba-inspector-name textarea.has-name-overflow {
+  overflow-y: auto;
 }
 
 .buba-inspector-ext {
@@ -137,12 +146,14 @@
   margin-top: var(--size-4-2);
 }
 
+/*                                                        */
 .buba-inspector-label {
-  color: var(--text-muted);
+  color: var(--buba-text-quiet);
   line-height: round(calc(var(--line-height-tight) * 1em), 1px);
 }
 
 .buba-inspector-value {
+  color: var(--buba-text);
   overflow-wrap: anywhere;
   user-select: text;
   line-height: round(calc(var(--line-height-tight) * 1em), 1px);
@@ -207,4 +218,26 @@
 /* Panel tag text: a whole-pixel line height; positioning is in tags-rating.css. */
 .buba-text-center {
   line-height: round(calc(var(--line-height-tight) * 1em), 1px);
+}
+
+/*                                                                                                                   
+                                                                                                                */
+.buba-inspector-name textarea,
+.buba-link input {
+  border-color: transparent;
+  /*                                                                                          */
+  border-radius: var(--buba-radius);
+  background-color: var(--buba-field);
+  box-shadow: none;
+}
+.buba-inspector-name textarea:is(:hover, :focus, :focus-visible),
+.buba-link input:is(:hover, :focus, :focus-visible) {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+/*                                                                                                              
+                                                         */
+.buba-inspector-section[data-section='buba-file'] + .buba-inspector-section[data-section='buba-resolution'] {
+  margin-top: var(--buba-row-gap);
 }

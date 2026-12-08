@@ -1,0 +1,19 @@
+/* Obsidian's confirmation dialog of the record interface (confirm.ts). */
+
+/* The delete and clean-up confirmations: the list of what goes. */
+.buba-section-confirm-list {
+  max-height: 40vh;
+  overflow-y: auto;
+  margin-block: var(--size-4-2);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+/* The confirmation's buttons: no border and no outline (owner's rule); the keyboard focus ring is Obsidian's. */
+.modal.buba-section-confirm .modal-button-container button {
+  border: 0;
+}
+
+.modal.buba-section-confirm .modal-button-container button:not(:focus-visible) {
+  box-shadow: none;
+}

@@ -1,0 +1,105 @@
+/* File thumbnails from Buba's device previews (files.ts `renderThumb`): the picture fills the tile; until the
+   preview is ready (or when the device makes none) the file's icon stands in its place. A video shows a play
+   mark, a PDF or a PSD its extension, in the corner. */
+.buba-base-thumb.is-preview,
+.buba-base-page-file.is-preview,
+.buba-base-card-cover.is-preview {
+  position: relative;
+}
+.buba-base-thumb-picture {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--text-faint);
+}
+.buba-base-thumb.is-preview:not(.has-preview) .buba-base-thumb-picture {
+  min-width: 26px;
+}
+.buba-base-thumb-picture img {
+  display: block;
+  height: 100%;
+  width: auto;
+  object-fit: cover;
+}
+.buba-base-page-file .buba-base-thumb-picture,
+.buba-base-card-cover .buba-base-thumb-picture {
+  width: 100%;
+}
+.buba-base-page-file .buba-base-thumb-picture img,
+.buba-base-card-cover .buba-base-thumb-picture img {
+  width: 100%;
+  aspect-ratio: auto !important;
+}
+/* A PDF's first page is mostly white: on the page's «Files» it stands inset on the tile's ground, as the other
+   tiles do, so its edges show on a light theme too (RI-8). No outline. */
+.buba-base-page-file.is-preview[data-ext='pdf'] .buba-base-thumb-picture {
+  box-sizing: border-box;
+  padding: 6px;
+}
+.buba-base-page-file.is-preview[data-ext='pdf'] .buba-base-thumb-picture img {
+  height: 100%;
+  object-fit: contain;
+}
+.buba-base-thumb-badge {
+  position: absolute;
+  inset-inline-end: 2px;
+  bottom: 2px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 3px;
+  border-radius: 3px;
+  background-color: rgb(0 0 0 / 0.55);
+  color: white;
+  font-size: 9px;
+  font-weight: var(--font-semibold);
+  line-height: 14px;
+}
+.buba-base-thumb-badge.mod-play {
+  padding: 1px;
+}
+.buba-base-thumb-badge svg {
+  width: 10px;
+  height: 10px;
+  fill: currentColor;
+}
+/* A table cell's thumbnail is 26 px high: the badge only where there is room for it. */
+.buba-base-thumb .buba-base-thumb-badge:not(.mod-play) {
+  display: none;
+}
+.buba-base-thumb .buba-base-thumb-badge.mod-play {
+  inset-inline-end: 1px;
+  bottom: 1px;
+}
+.buba-base-thumb .buba-base-thumb-badge svg {
+  width: 8px;
+  height: 8px;
+}
+
+/*                                                                                                       
+                                                                   */
+.buba-base-clip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  color: var(--buba-text-quiet);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-normal);
+  font-variant-numeric: tabular-nums;
+}
+.buba-base-clip svg {
+  width: 14px;
+  height: 14px;
+}
+/*                                                                                                                    
+                                                                                                      */
+.buba-base-clip-icon {
+  display: inline-flex;
+}
+.buba-base-clip > span:last-child {
+  text-box: trim-both cap alphabetic;
+}
+.buba-base-page.is-drop {
+  box-shadow: 0 0 0 2px var(--interactive-accent) inset;
+}

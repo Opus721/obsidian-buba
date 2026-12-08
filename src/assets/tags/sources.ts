@@ -14,14 +14,18 @@ import {
   untaggedSourcePaths,
   type UntaggedSource,
 } from '../../core/tags/sources.ts';
-import { pathsVersionOf } from '../../platform/files/file-index.ts';
+import { changedPathsOf, pathsVersionOf } from '../../platform/files/file-index.ts';
 import { vaultFileIndex } from '../../platform/files/vault-index.ts';
-import type { AddedTag, BubaAssets, GridSource } from '../api.ts';
+import { TAGS_SECTION, type AddedTag, type BubaAssets, type GridSource } from '../api.ts';
 
 type SourceStorage = Pick<BubaStorage, 'get' | 'filesWithTag' | 'untagged' | 'onChange' | 'addTags'> &
   Partial<Pick<TagQueries, 'groupFiles'>>;
 
 const UNTAGGED: UntaggedSource = { kind: 'untagged' };
+/** More paths not files in one index change (folders moved, made, gone) are counted anew rather than by difference. */
+const MAX_FOLDERS_BY_DIFFERENCE = 16;
+/** More paths in one storage change (a whole journal read again) are counted anew rather than by difference. */
+const MAX_PATHS_BY_DIFFERENCE = 2_000;
 
 /**
  * Storage is looked up on every request: the plugin's `storage` field may appear after registration, and
@@ -58,9 +62,83 @@ export function registerTagSources(
       unfollow();
       followed = found;
       answers.clear();
-      unfollow = found?.onChange(changed) ?? (() => {});
+      bare = null;
+      unfollow =
+        found?.onChange((paths) => {
+          bareFollowsStorage(paths);
+          changed();
+        }) ?? (() => {});
     }
     return found;
+  };
+
+  /* 
+                                                                                                                    
+                                                                                                                   
+                                                                                                                   
+                                                                                                                
+                                                                                          
+   */
+  let bare: { version: number | null; files: Set<string> } | null = null;
+  const hasFile = (path: string): boolean | null => {
+    const has = (index as { hasFile?: (path: string) => boolean }).hasFile;
+    return typeof has === 'function' ? has.call(index, path) : null;
+  };
+  /** Sets each of `paths` that is a file of the index by whether it has tags now; the others are dropped. */
+  const recheck = (files: Set<string>, paths: readonly string[], store: SourceStorage): void => {
+    const present = paths.filter((path) => hasFile(path) === true);
+    const untagged = new Set(untaggedSourcePaths(present, store));
+    for (const path of paths) {
+      if (untagged.has(path)) files.add(path);
+      else files.delete(path);
+    }
+  };
+  const bareFiles = (): Set<string> => {
+    const store = current();
+    const version = pathsVersionOf(index);
+    if (!bare || (version !== null && bare.version !== version)) {
+      const paths = index.allFiles().map((record) => record.path);
+      bare = { version, files: new Set(untaggedSourcePaths(paths, store)) };
+    }
+    return bare.files;
+  };
+  /** The index changed its path set from `was` to `version`: the paths it names are looked at again. */
+  const bareFollowsIndex = (was: number | null, version: number | null): void => {
+    if (!bare || (version !== null && bare.version === version)) return;
+    const paths = changedPathsOf(index);
+    const store = followed;
+    if (version === null || bare.version !== was || !paths || !store || hasFile('') === null) {
+      bare = null;
+      return;
+    }
+    const files = bare.files;
+    // Not a file now: a file gone, or a folder gone or added — a folder gone takes the files under it.
+    const others = [...paths].filter((path) => !hasFile(path));
+    if (others.length > MAX_FOLDERS_BY_DIFFERENCE) {
+      bare = null;
+      return;
+    }
+    for (const path of others) {
+      files.delete(path);
+      const under = `${path}/`;
+      for (const file of files) if (file.startsWith(under)) files.delete(file);
+    }
+    recheck(
+      files,
+      [...paths].filter((path) => hasFile(path)),
+      store,
+    );
+    bare.version = version;
+  };
+  /** Storage changed the tags of `paths` (a whole journal read names every path: recounted). */
+  const bareFollowsStorage = (paths: readonly string[]): void => {
+    if (!bare) return;
+    const store = followed;
+    if (!store || paths.length > MAX_PATHS_BY_DIFFERENCE || hasFile('') === null) {
+      bare = null;
+      return;
+    }
+    recheck(bare.files, paths, store);
   };
   plugin.register(() => unfollow());
   current();
@@ -83,6 +161,7 @@ export function registerTagSources(
     index.onChange(() => {
       const version = pathsVersionOf(index);
       if (version !== null && version === seen) return;
+      bareFollowsIndex(seen, version);
       seen = version;
       files = null;
       changed();
@@ -99,7 +178,8 @@ export function registerTagSources(
     if (!found) answers.set(key, (found = run()));
     return [...found];
   };
-  const untagged = () => answer('untagged', () => untaggedSourcePaths(indexed().paths, current()));
+  /** A copy: the grid mutates its array. */
+  const untagged = (): string[] => [...bareFiles()];
   /** "File exists" check against index paths; the set is taken once per request. */
   const existing = (): ((path: string) => boolean) => {
     const { known } = indexed();
@@ -140,9 +220,10 @@ export function registerTagSources(
     assets.registerTreeItem({
       id: UNTAGGED.kind,
       title: sourceTitle(UNTAGGED),
+      section: TAGS_SECTION,
       icon: 'eraser',
       source: UNTAGGED,
-      count: () => untagged().length,
+      count: () => bareFiles().size,
       onChange,
     }),
   );

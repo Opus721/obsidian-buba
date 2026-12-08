@@ -18,6 +18,7 @@ import { registerFollow, type PanelFollow } from './follow.ts';
 import { linkSection } from './link-section.ts';
 import { copyPathButton } from './path-copy.ts';
 import { previewSections } from './preview-section.ts';
+import { markSection } from './mark-section.ts';
 import { ratingSection } from './rating-section.ts';
 import { SectionRegistry, type InspectorSection } from './sections.ts';
 import { tagsSection } from './tags-section.ts';
@@ -86,6 +87,7 @@ export function registerInspector(plugin: Plugin, assets: BubaAssets): void {
   registerInspectorSection(plugin, commentsSection(plugin));
   registerInspectorSection(plugin, tagsSection(plugin, assets, follow));
   registerInspectorSection(plugin, ratingSection(plugin));
+  registerInspectorSection(plugin, markSection(plugin));
   registerInspectorSection(plugin, linkSection(plugin));
   registerInspectorSection(plugin, boardsSection(plugin));
   // When "Date format" or "Time format" changes, an open panel redraws its dates at once; other settings do

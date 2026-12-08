@@ -24,8 +24,10 @@ import {
 } from '@tanstack/virtual-core';
 import { colorCss } from '../../core/color/value.ts';
 import { t } from '../../core/i18n/dict/grid.ts';
+import { t as tm } from '../../core/i18n/dict/marks.ts';
 import { formatFamily, formatInk, formatLabel } from '../../core/format/family.ts';
 import { badgeFits, type Size } from '../../core/layout/badge.ts';
+import { markCss, markName, tileCount, tileMark } from '../../core/marks/mark.ts';
 import { heldRow, heldRows, keptBreaks, rowAt, type HeldRow, type Row } from '../../core/layout/justified.ts';
 import { revealOffset } from '../../core/layout/reveal.ts';
 import { uniformGrid } from '../../core/layout/uniform.ts';
@@ -125,6 +127,13 @@ const USER_SCROLL = ['wheel', 'pointerdown', 'keydown'] as const;
  * touch events; TanStack Virtual waits the same (`_iosJustTouchEnded`).
  */
 const TOUCH_TAIL = 150;
+/* 
+                                                                                                                      
+                                                                                                                   
+                                                                                                                     
+ */
+const PREVIEW_QUIET_MS = 120;
+const PREVIEW_MAX_MS = 400;
 
 /** Row layout: the row count, a row's picture height and its tiles from left to right. */
 interface Model {
@@ -263,8 +272,10 @@ interface Parts {
   readonly badges: HTMLElement;
   readonly badge: HTMLElement;
   readonly name: HTMLElement;
-  /** Created once, when the tile first gets a comment. */
+  /*                                                                                                          */
   comment?: HTMLElement;
+  /** The number of open messages in the badge. */
+  count?: HTMLElement;
   folder: boolean;
   iconId: string;
   /**
@@ -328,10 +339,10 @@ const DOC_ASPECT = 0.8;
 
 /** A card place: offset from the center and down into the folder, % of the tile, and tilt, degrees. */
 type CardPlace = readonly [number, number, number];
-/**
- * Places of 1, 2 and 3 cards, back to front: at rest a loose stack inside the folder, on hover a fan, both a
- * little uneven (word of the owner 25.10). The right card stands higher, so it shows above the raised right
- * part of the front (word of the owner 26.10).
+/* 
+                                                                                                             
+                                                                                                            
+                                               
  */
 const CARD_REST: readonly (readonly CardPlace[])[] = [
   [],
@@ -346,8 +357,8 @@ const CARD_REST: readonly (readonly CardPlace[])[] = [
     [-1, 15.5, -2],
   ],
 ];
-// The fan stays inside the tile: a card fits 49 % and tilts up to 10°, so its center is at most 19 % off the
-// middle (word of the owner 26.10: files never stick out past the folder).
+//                                                                                                           
+//                                                                         
 const CARD_FAN: readonly (readonly CardPlace[])[] = [
   [],
   [[0, -6, -2]],
@@ -412,6 +423,23 @@ const NO_MARKS: readonly string[] = [];
 
 /** A value usable in classList: a non-empty string without spaces. */
 const isClass = (value: unknown): value is string => typeof value === 'string' && /^\S+$/.test(value);
+
+/** How many times, and how far apart, tiles are painted again while the plugin's styles are not loaded yet. */
+const UNSTYLED_RETRIES = 20;
+const UNSTYLED_WAIT_MS = 150;
+
+/**
+ * What stands before the format in a tile's corner, as its measures are kept (`#measureBadges`): nothing, the
+ * mark's dot, or the comment icon with a number of one, two or three characters («99+»).
+ */
+const BADGE_LEADS = ['', 'dot', '0', '1', '2', '3'] as const;
+type BadgeLead = (typeof BADGE_LEADS)[number];
+function badgeLead(marks: readonly string[]): BadgeLead {
+  const count = tileCount(marks);
+  if (count) return String(Math.min(count.length, 3)) as BadgeLead;
+  if (marks.includes('has-comment')) return '0';
+  return tileMark(marks) ? 'dot' : '';
+}
 
 /**
  * Where to scroll after a new layout: to the top, keep as is, bring the row of the tile with this index to
@@ -558,6 +586,9 @@ export class TileGrid {
   #indexByPath: Map<string, number> | null = null;
   /** A justified recalculation for arrived previews waits for the frame. */
   #reflowFrame = 0;
+  /** Arrived previews wait for their batch (`#reflowSoon`): the timer, and when the first of them came (0 — none). */
+  #previewTimer = 0;
+  #previewsFrom = 0;
   /**
    * The body is scrolling: a scroll event came, and its end (`isScrolling` false in the virtualizer) has not
    * yet.
@@ -614,6 +645,8 @@ export class TileGrid {
    * measurement.
    */
   readonly #badges = new Map<string, BadgeSize>();
+  /** Repaints asked for while the plugin's styles were not there yet (`#measureBadges`). */
+  #unstyledRetries = 0;
   /** The layout waits for the body to show, and where to scroll then; `null` means the layout is fresh. */
   #pending: Scroll | null = null;
   /** The tile whose top is held while width and look change; a user scroll clears it. */
@@ -960,6 +993,7 @@ export class TileGrid {
     this.#excerpts.want([], this);
     if (this.#reflowFrame) this.#scroller.win.cancelAnimationFrame(this.#reflowFrame);
     this.#reflowFrame = 0;
+    this.#dropPreviewBatch();
     this.#waiting = null;
     this.#scroller.removeEventListener('touchstart', this.#touchStart);
     this.#scroller.removeEventListener('touchend', this.#touchEnd);
@@ -1129,11 +1163,13 @@ export class TileGrid {
     const unshown =
       !byPreview &&
       (shownOf !== null || fallenOf !== null) &&
-      (this.#reflowWaits || this.#reflowFrame !== 0) &&
+      (this.#reflowWaits || this.#reflowFrame !== 0 || this.#previewTimer !== 0) &&
       this.#unshown.size > 0;
     if (!unshown) {
       this.#reflowWaits = false; // the layout takes all arrived aspects, nothing waits for scroll end
       this.#unshown.clear();
+      // …nor for the batch of previews: they are laid out now.
+      this.#dropPreviewBatch();
     }
     // New content also keeps the rows above the row under the mouse, if the shown layout kept them.
     let keep = shownOf
@@ -1159,8 +1195,10 @@ export class TileGrid {
     }
     // The row under the mouse stays as shown; proportions that arrived for it and the rows before it wait for
     // the mouse to leave.
+    //                                                                                              
+    const last = Platform.isPhone ? 'previous' : 'target';
     const hold = () =>
-      heldRows(aspects, width, size, GAP, keep?.breaks ?? [], keep?.holds ?? [], keep?.row ?? null);
+      heldRows(aspects, width, size, GAP, keep?.breaks ?? [], keep?.holds ?? [], keep?.row ?? null, last);
     let justified = layout === 'justified' ? hold() : null;
     // If the place of the row under the mouse needs a scroll above the folder start, the rows above it are
     // kept as shown too: otherwise scrolling has no room to give and the row under the mouse would move up.
@@ -1249,35 +1287,56 @@ export class TileGrid {
     const probes = new Map<string, { thumb: HTMLElement; group: HTMLElement }>();
     const formats = new Set(['', ...[...shown.keys()].map((index) => formatOf(this.#items[index]!))]);
     for (const format of formats) {
-      for (const comment of [false, true]) {
-        if (format === '' && !comment) continue;
-        const key = `${format}:${comment}`;
+      for (const lead of BADGE_LEADS) {
+        if (format === '' && lead === '') continue;
+        const key = `${format}:${lead}`;
         if (this.#badges.has(key) || probes.has(key)) continue;
         const thumb = this.#sizer.createDiv({ cls: 'buba-tile-thumb buba-tile-probe' });
         thumb.style.width = `${this.#width}px`;
         const group = thumb.createDiv({ cls: 'buba-tile-badges' });
-        if (comment) group.createSpan({ cls: 'buba-tile-comment' });
+        // The corner badge as wide as it is drawn: a dot, or the comment icon with as many digits as its number.
+        if (lead !== '') {
+          const badge = group.createSpan({ cls: 'buba-tile-comment' + (lead === 'dot' ? ' mod-dot' : '') });
+          badge.createSpan({ cls: 'buba-tile-comment-icon' });
+          badge.createSpan({ cls: 'buba-tile-count', text: '9'.repeat(Number(lead) || 0) });
+        }
         group.createSpan({ cls: 'buba-tile-badge', text: format });
         probes.set(key, { thumb, group });
       }
     }
     if (probes.size === 0) return;
+    // A plugin turned off and on again (an update) draws its tiles before Obsidian has put its styles back: the
+    // badges measured unstyled never fitted, and every format badge stayed hidden until the view was reopened (live
+    // pass 11.11). Such a measurement is not remembered; the tiles are painted again a little later.
+    let unstyled = false;
     for (const [key, { thumb, group }] of probes) {
+      // A test's stand-in DOM has no window: its probes count as styled.
+      const view = group.ownerDocument?.defaultView;
+      if (view && view.getComputedStyle(group).position !== 'absolute') {
+        unstyled = true;
+        continue;
+      }
       const box = thumb.getBoundingClientRect();
       const { width, height, right } = group.getBoundingClientRect();
       if (width > 0) this.#badges.set(key, { width, height, inset: box.right - right });
     }
     for (const { thumb } of probes.values()) thumb.remove();
+    if (unstyled && this.#unstyledRetries < UNSTYLED_RETRIES) {
+      this.#unstyledRetries++;
+      this.#scroller.win.setTimeout(() => {
+        if (this.#scroller.isConnected) this.#paint();
+      }, UNSTYLED_WAIT_MS);
+    }
   }
 
   /** The format badge is shown whole inside the tile picture with its inset, or not at all (`badgeFits`). */
   #fitBadge(el: HTMLElement, item: Tile, place: Place): void {
     const parts = this.#parts.get(el)!;
     const format = parts.format && parts.url === '' && parts.excerpt === '' ? '' : formatOf(item);
-    const comment = parts.marks.includes('has-comment');
-    const size = this.#badges.get(`${format}:${comment}`);
+    const lead = badgeLead(parts.marks);
+    const size = this.#badges.get(`${format}:${lead}`);
     const shown =
-      (format === '' && !comment) ||
+      (format === '' && lead === '') ||
       (size !== undefined && badgeFits({ width: place.width, height: place.thumb }, size, size.inset));
     if (parts.badgeShown === shown) return;
     parts.badgeShown = shown;
@@ -1411,6 +1470,8 @@ export class TileGrid {
     const image = thumb.createEl('img', { cls: 'buba-tile-image', attr: { alt: '' } });
     const text = thumb.createDiv({ cls: 'buba-tile-text' });
     const badges = thumb.createDiv({ cls: 'buba-tile-badges' });
+    //                                                                                                          
+    badges.createSpan({ cls: 'buba-tile-mark-add', attr: { 'aria-label': tm('markChoose') } });
     const badge = badges.createSpan({ cls: 'buba-tile-badge' });
     const name = el.createDiv({ cls: 'buba-tile-name' });
     this.#parts.set(el, {
@@ -1563,8 +1624,8 @@ export class TileGrid {
     const picture = file ? item.path : this.#parts.get(el)!.picture;
     const url = (picture && this.#previews.get(picture)?.url) || '';
     const read = file && excerptable(item.file.ext) ? this.#excerpts.get(item.path) : null;
-    // A note read and found without text (only properties, an embed, empty) shows its name on the same text
-    // card, so every note looks like a note (word of the owner 27.10: some notes were text, some the icon).
+    //                                                                                                      
+    //                                                                                                      
     const title = read === '' && !url;
     const text = title ? stemOf(item.path) : read || '';
     this.#setPreview(el, url, text);
@@ -1626,8 +1687,8 @@ export class TileGrid {
 
   /**
    * The path's preview is ready: a visible tile gets it at once; a different aspect goes into `#aspects`, and
-   * brick rows and columns are recomputed in the next frame, once for everything that arrived in it. On
-   * mobile the shown aspect is kept in `#unshown` until that recompute replaces it.
+   * brick rows and columns are recomputed once for the whole batch of arrivals (`#reflowSoon`). On mobile the
+   * shown aspect is kept in `#unshown` until that recompute replaces it.
    */
   #previewReady(path: string): void {
     const preview = this.#previews.get(path);
@@ -1644,7 +1705,30 @@ export class TileGrid {
     if (this.#aspectsOf !== this.#items || Math.abs(aspect - (this.#aspects[index] ?? 1)) < 1e-6) return;
     if (Platform.isMobile && !this.#unshown.has(path)) this.#unshown.set(path, this.#aspects[index] ?? 1);
     this.#aspects[index] = aspect;
-    this.#reflow();
+    this.#reflowSoon();
+  }
+
+  /**
+   * Arrived previews are recomputed in one batch (`PREVIEW_QUIET_MS`, `PREVIEW_MAX_MS`), then as `#reflow` says: in a
+   * frame, or at the end of a scroll on a phone.
+   */
+  #reflowSoon(): void {
+    const win = this.#scroller.win;
+    const now = win.performance.now();
+    this.#previewsFrom ||= now;
+    if (this.#previewTimer) win.clearTimeout(this.#previewTimer);
+    const wait = Math.min(PREVIEW_QUIET_MS, Math.max(0, this.#previewsFrom + PREVIEW_MAX_MS - now));
+    this.#previewTimer = win.setTimeout(() => {
+      this.#previewTimer = 0;
+      this.#previewsFrom = 0;
+      this.#reflow();
+    }, wait);
+  }
+
+  #dropPreviewBatch(): void {
+    if (this.#previewTimer) this.#scroller.win.clearTimeout(this.#previewTimer);
+    this.#previewTimer = 0;
+    this.#previewsFrom = 0;
   }
 
   /**
@@ -2275,7 +2359,7 @@ export class TileGrid {
     };
     state.stop = startFraming(el, state.frame, {
       box: () =>
-        shownEl()?.querySelector<HTMLElement>(front() ? '.buba-fold-front' : '.buba-fold-back') ?? null,
+        shownEl()?.querySelector<HTMLElement>(front() ? '.buba-tile-image' : '.buba-fold-back') ?? null,
       size: (frame) => coverSize(aspect(), front() ? FRONT_BOX : BACK_BOX, frame.zoom),
       apply: (frame) => {
         state.frame = frame;
@@ -2327,10 +2411,10 @@ export class TileGrid {
     for (const el of this.#shown.values()) this.#average(el, this.#parts.get(el)!);
   }
 
-  /**
-   * Cards take a new place without moving there: only hover moves them (word of the owner 26.10: on entering
-   * a folder the files inside jumped from the last folder's places). `is-settling` turns their transitions
-   * off for two frames, so the new places are drawn as they are.
+  /* 
+                                                                                                             
+                                                                                                           
+                                                                 
    */
   #settleCards(deck: HTMLElement | null): void {
     if (!deck || deck.hasClass('is-settling')) return;
@@ -2424,21 +2508,30 @@ export class TileGrid {
     const next = [...new Set([...this.#marks.values()].flatMap((marks) => marks(path).filter(isClass)))];
     // Folders never get the comment badge, even if an old file at the same path left a log entry.
     if (parts.folder)
-      for (const mark of ['has-comment', 'has-open-comment']) {
-        const at = next.indexOf(mark);
-        if (at >= 0) next.splice(at, 1);
-      }
-    if (next.includes('has-comment') && !parts.comment) {
-      parts.comment = parts.badges.createSpan({
-        cls: 'buba-tile-comment',
-        attr: { role: 'img', 'aria-label': t('hasComment') },
-      });
-      setIcon(parts.comment, 'sticky-note');
-    }
+      for (let at = next.length - 1; at >= 0; at--)
+        if (/^(has-comment|has-open-comment|has-mark|buba-count-|buba-mark-)/.test(next[at]!))
+          next.splice(at, 1);
     const prev = parts.marks;
     if (next.length === prev.length && next.every((each, at) => each === prev[at])) return;
     el.removeClasses([...prev]);
     el.addClasses([...next]);
     parts.marks = next;
+    //                                                                                                          
+    // mark's colour when there is one. Made once, when the tile first needs it; its words follow the marks.
+    const mark = tileMark(next);
+    const count = tileCount(next);
+    const talk = next.includes('has-comment');
+    if ((mark || talk) && !parts.comment) {
+      parts.comment = parts.badges.createSpan({ cls: 'buba-tile-comment', attr: { role: 'img' } });
+      setIcon(parts.comment.createSpan({ cls: 'buba-tile-comment-icon' }), 'message-square');
+      parts.count = parts.comment.createSpan({ cls: 'buba-tile-count' });
+    }
+    if (!parts.comment) return;
+    if (parts.count) parts.count.textContent = count;
+    parts.comment.toggleClass('mod-dot', !!mark && !talk);
+    parts.comment.setCssProps({ '--buba-mark': mark ? markCss(mark) : '' });
+    parts.comment.ariaLabel = [mark ? markName(mark) : '', count ? `${t('hasComment')}: ${count}` : '']
+      .filter(Boolean)
+      .join(' · ');
   }
 }

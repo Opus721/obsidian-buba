@@ -1,0 +1,129 @@
+/* Base choices use the row from Task sources, including the 14px shared Buba check.
+   The same geometry applies to a popover, a native suggestion and either source pane. */
+.buba-base-choice,
+.buba-task-source-groups {
+  --buba-menu-option-line: max(var(--icon-m), round(calc(var(--line-height-tight) * var(--buba-size)), 1px));
+  --buba-choice-row-min: var(--buba-row);
+  --buba-choice-row-pad: max(var(--buba-gap), calc((var(--buba-row) - var(--buba-menu-option-line)) / 2));
+}
+.is-phone :is(.buba-base-choice, .buba-task-source-groups) {
+  --buba-choice-row-min: var(--buba-touch);
+}
+/* Also override Obsidian's suggestion selection and Buba's ordinary dialog button style. */
+body .buba-base-choice.buba-menu-option-lines,
+.buba-modal button.buba-base-choice.buba-menu-option-lines {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--buba-gap-pair);
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: var(--buba-choice-row-min);
+  margin-block: 0;
+  padding: var(--buba-choice-row-pad) var(--buba-pad);
+  border: 0;
+  border-radius: var(--buba-radius);
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--text-normal);
+  font-size: var(--buba-size);
+  font-weight: var(--buba-weight-name);
+  line-height: var(--buba-menu-option-line);
+  text-align: start;
+  cursor: pointer;
+}
+.buba-base-choice-icon,
+.buba-base-choice-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  height: var(--buba-menu-option-line);
+  color: var(--icon-color);
+}
+.buba-base-choice-icon {
+  width: 18px;
+}
+.buba-base-choice-icon svg {
+  width: var(--buba-icon);
+  height: var(--buba-icon);
+}
+.buba-base-choice-mark {
+  width: var(--icon-s);
+}
+.buba-base-choice-mark.mod-remove {
+  width: var(--size-4-5);
+  --icon-size: var(--icon-s);
+}
+.buba-base-choice-text {
+  flex: 1;
+  min-width: 0;
+}
+.buba-base-choice-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.buba-base-choice-path {
+  margin-block-start: var(--buba-gap);
+  color: var(--buba-text-quiet);
+  font-size: var(--buba-size-small);
+  line-height: var(--line-height-tight);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+@media (hover: hover) {
+  body .buba-base-choice.buba-menu-option-lines:hover:not(:disabled, [aria-disabled='true'], .is-disabled),
+  .buba-modal
+    button.buba-base-choice.buba-menu-option-lines:hover:not(
+      :disabled,
+      [aria-disabled='true'],
+      .is-disabled
+    ) {
+    background-color: var(--buba-hover);
+  }
+}
+body .buba-base-choice.buba-menu-option-lines:is(:focus-visible, .is-keyboard-current),
+.buba-base-choice-modal .is-keyboard-navigation .buba-base-choice.is-selected {
+  position: relative;
+  z-index: 2;
+  outline: var(--buba-hairline-width) solid var(--text-muted);
+  outline-offset: calc(-1 * var(--buba-hairline-width));
+}
+.buba-base-choice-box .buba-base-picker-input {
+  margin-bottom: 4px;
+  padding: 4px 6px;
+}
+.buba-base-choice-list {
+  max-height: min(50vh, 420px);
+  overflow-y: auto;
+}
+.buba-base-choice-list,
+.buba-base-choice-modal .prompt-results {
+  scrollbar-gutter: stable;
+}
+/* The contextual sheet owns its viewport limit and scroll. */
+.buba-base-pop.mod-sheet .buba-base-choice-list {
+  max-height: none;
+  overflow-y: visible;
+}
+.buba-base-pop.buba-mine-draft-picker,
+.buba-mine-draft-picker > .buba-base-choice-box {
+  display: flex;
+  flex-direction: column;
+}
+.buba-base-pop.buba-mine-draft-picker {
+  overflow-y: hidden;
+}
+.buba-mine-draft-picker > .buba-base-choice-box {
+  min-block-size: 0;
+}
+.buba-mine-draft-picker .buba-base-picker-input {
+  flex: none;
+}
+.buba-base-pop.buba-mine-draft-picker .buba-base-choice-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: var(--buba-edge);
+}

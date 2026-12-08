@@ -1,0 +1,181 @@
+/*                                                                                                                   
+                                                                                                         */
+.buba-menu-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--buba-gap-pair);
+  height: var(--buba-row);
+  padding: 0 var(--buba-pad);
+  border-radius: var(--buba-radius);
+  font-size: var(--buba-size);
+  color: var(--buba-text);
+  white-space: nowrap;
+  cursor: var(--cursor);
+}
+.buba-menu-row:hover,
+.buba-menu-row:focus-visible,
+.buba-menu-row.is-selected {
+  background-color: var(--buba-hover);
+}
+.buba-menu-row.mod-quiet {
+  color: var(--buba-text-quiet);
+}
+.buba-menu-row.mod-quiet:hover {
+  color: var(--buba-text);
+}
+.buba-menu-row-icon,
+.buba-menu-row-mark,
+.buba-window-head-back {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: var(--buba-icon);
+  height: var(--buba-icon);
+  --icon-size: var(--buba-icon);
+}
+.buba-menu-row-icon {
+  color: var(--text-muted);
+}
+.buba-menu-row-icon svg,
+.buba-menu-row-mark svg,
+.buba-window-head-back svg {
+  width: var(--buba-icon);
+  height: var(--buba-icon);
+}
+.buba-menu-row-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.buba-menu-row-value {
+  flex: 0 1 auto;
+  max-width: 55%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: end;
+  color: var(--buba-text-quiet);
+  font-variant-numeric: tabular-nums;
+}
+.buba-menu-row-mark {
+  color: var(--buba-text-quiet);
+}
+.buba-menu-row-mark.mod-arrow,
+.buba-menu-row-mark.mod-drop {
+  color: var(--buba-text-faint);
+}
+/* Every reorderable row reserves the same grip slot inside the menu. */
+.buba-menu-row-grip {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--buba-icon);
+  height: var(--buba-row);
+  color: var(--buba-text-faint);
+  visibility: hidden;
+  cursor: grab;
+}
+.buba-menu-row-grip svg {
+  width: var(--buba-icon-small);
+  height: var(--buba-icon-small);
+}
+/*                                                                                                   
+                                                                                                    */
+body:not(.is-mobile) .buba-menu-option-lines {
+  --buba-menu-option-line: max(var(--icon-m), round(calc(var(--line-height-tight) * var(--buba-size)), 1px));
+  box-sizing: border-box;
+  align-items: flex-start;
+  height: auto;
+  min-height: var(--buba-row);
+  margin-block: 0;
+  padding-block: max(var(--buba-gap), calc((var(--buba-row) - var(--buba-menu-option-line)) / 2));
+  font-size: var(--buba-size);
+  line-height: var(--buba-menu-option-line);
+}
+body:not(.is-mobile) .buba-menu-option-lines .buba-menu-option-title {
+  display: block;
+  margin-block: 0;
+  font-size: var(--buba-size);
+  line-height: var(--buba-menu-option-line);
+}
+body:not(.is-mobile) .buba-menu-option-lines .buba-menu-option-detail {
+  display: block;
+  margin-block: var(--buba-gap) 0;
+  color: var(--buba-text-quiet);
+  font-size: var(--buba-size-small);
+  line-height: var(--line-height-tight);
+}
+body:not(.is-mobile) .buba-menu-option-lines :is(.buba-menu-option-icon, .buba-menu-option-aux) {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  justify-content: center;
+  height: var(--buba-menu-option-line);
+  line-height: var(--buba-menu-option-line);
+}
+.buba-menu-row:is(:hover, :focus-within, .is-selected) > .buba-menu-row-grip {
+  visibility: visible;
+}
+
+/*                                                                                                                     
+                                        */
+.buba-window-head {
+  display: flex;
+  align-items: center;
+  gap: var(--buba-gap-pair);
+  height: var(--buba-row);
+  padding: 0 var(--buba-pad);
+}
+.buba-window-head-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--buba-size);
+  font-weight: var(--buba-weight-title);
+  color: var(--buba-text);
+}
+.buba-window-head.mod-panel .buba-window-head-title {
+  font-size: var(--buba-size-panel);
+}
+.buba-window-head > button {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: none;
+}
+.buba-window-head > button:focus-visible {
+  outline: var(--buba-hairline-width) solid var(--buba-focus);
+  outline-offset: 2px;
+}
+.buba-window-head-back {
+  color: var(--text-muted);
+  cursor: var(--cursor);
+}
+.buba-window-head > .buba-menu-row-mark.mod-close {
+  cursor: var(--cursor);
+}
+.buba-window-head-back:hover,
+.buba-window-head > .buba-menu-row-mark.mod-close:hover {
+  color: var(--buba-text);
+}
+
+/* The keyboard hint is in the top layer, beyond the scrollable menu's clipping edge. */
+.buba-menu-overflow-hint[popover] {
+  position: fixed;
+  inset: auto;
+  max-width: calc(100vw - 16px);
+  margin: 0;
+  padding: var(--buba-gap) var(--buba-pad);
+  border: var(--buba-hairline-width) solid var(--buba-hairline);
+  border-radius: var(--buba-radius);
+  background: var(--background-primary);
+  color: var(--buba-text);
+  font-size: var(--buba-size);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}

@@ -1,0 +1,49 @@
+/*                                                                                                                      
+                                                                                                                  
+                                                                                                               
+               */
+body:not(.is-phone) .modal.buba-name-modal {
+  width: 360px;
+  max-width: calc(100vw - 2 * var(--size-4-4));
+  padding: var(--size-4-4);
+}
+
+.buba-name-modal .modal-header {
+  margin-bottom: var(--size-4-3);
+}
+
+.buba-name-modal .modal-title {
+  font-size: var(--buba-size);
+  font-weight: var(--buba-weight-title);
+  color: var(--buba-text);
+}
+
+.buba-name-modal .modal-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-4);
+}
+
+.buba-name-modal input.buba-name-field,
+.buba-name-modal input.buba-name-field:hover {
+  width: 100%;
+  height: var(--buba-row);
+  padding-inline: var(--buba-pad);
+  border: 0;
+  border-radius: var(--buba-radius);
+  background-color: var(--buba-field);
+  box-shadow: none;
+  font-size: var(--buba-size);
+}
+
+.buba-name-modal input.buba-name-field:focus,
+.buba-name-modal input.buba-name-field:focus-visible {
+  border: 0;
+  box-shadow: none;
+}
+
+.buba-name-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--buba-gap-pair);
+}

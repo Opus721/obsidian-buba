@@ -22,6 +22,7 @@ import { fontSystem, openFontWindow } from '../../platform/fonts.ts';
 import { ownTitle } from '../../platform/menu-title.ts';
 import type { BubaAssets } from '../api.ts';
 import { TILE_MENU } from './file-menu.ts';
+import { markBubaModal } from '../../platform/ui/buba-modal.ts';
 
 export function registerFontInstall(plugin: Plugin, assets: BubaAssets): void {
   const { app } = plugin;
@@ -81,6 +82,7 @@ class FontHintModal extends Modal {
 
   constructor(app: App, system: FontSystem) {
     super(app);
+    markBubaModal(this);
     this.#system = system;
   }
 

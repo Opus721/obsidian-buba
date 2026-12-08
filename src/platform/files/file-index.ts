@@ -1,5 +1,6 @@
 // Index of vault files by folder, without importing obsidian; vault-index.ts fills it. A file's key is its
 // path from the vault root; the root path is '/'.
+import { PROTOTYPE_DIR } from '../../core/bases/paths.ts';
 import { DATA_DIRS } from '../../core/storage/types.ts';
 
 /** A vault file as the tree and grid show it. */
@@ -18,13 +19,14 @@ export interface FileRecord {
 export const ROOT = '/';
 
 /**
- * Hidden with all their contents: Buba data folders (`__buba-data` and the old `Buba`) and top-level dot
- * folders, which hold Obsidian's config folder whatever its name (`Vault#configDir`).
+ * Hidden with all their contents: Buba data folders (`__buba-data` and the old `Buba`), the data folder of the
+ * "Buba Bases" prototype plugin (`__buba-bases`, moved into `__buba-data/bases` by the bases module, stage 5)
+ * and top-level dot folders, which hold Obsidian's config folder whatever its name (`Vault#configDir`).
  */
 export function isHidden(path: string): boolean {
   const slash = path.indexOf('/');
   const top = slash === -1 ? path : path.slice(0, slash);
-  return top.startsWith('.') || DATA_DIRS.includes(top);
+  return top.startsWith('.') || DATA_DIRS.includes(top) || top === PROTOTYPE_DIR;
 }
 
 export function folderOf(path: string): string {
@@ -71,6 +73,10 @@ export class FileIndex {
   #filled = false;
   /** Depth of listener calls in `#flush`, see `notifying()`. */
   #notifying = 0;
+  /** Paths changed since the last notification; `null` — unknown (filling): anything may have changed. */
+  #touched: Set<string> | null = new Set();
+  /** What the notification running now carries (`changedPaths`). */
+  #told: ReadonlySet<string> | null = null;
 
   /**
    * Puts a record, replacing one with the same path and creating missing folders. The same record again is
@@ -84,7 +90,7 @@ export class FileIndex {
     if (!known) this.#paths += 1;
     this.#files.set(record.path, record);
     this.#ensure(record.folder).files.set(record.path, record);
-    this.#changed();
+    this.#changed(record.path);
   }
 
   /** Same as add: the file's size or dates changed, the path did not. */
@@ -98,7 +104,7 @@ export class FileIndex {
     this.#files.delete(path);
     this.#folders.get(record.folder)?.files.delete(path);
     this.#paths += 1;
-    this.#changed();
+    this.#changed(path);
   }
 
   rename(oldPath: string, record: FileRecord): void {
@@ -112,7 +118,7 @@ export class FileIndex {
     if (isHidden(path) || this.#folders.has(path)) return;
     this.#ensure(path);
     this.#paths += 1;
-    this.#changed();
+    this.#changed(path);
   }
 
   /** Removes a folder with all its subfolders and files. */
@@ -124,7 +130,7 @@ export class FileIndex {
     }
     this.#folders.get(folderOf(path))?.subfolders.delete(path);
     this.#paths += 1;
-    this.#changed();
+    this.#changed(path);
   }
 
   /** Moves a folder with all its contents: nested folders and files get a new path prefix. */
@@ -139,6 +145,11 @@ export class FileIndex {
       for (const folder of folders) this.addFolder(moved(folder));
       for (const file of files) this.add({ ...file, path: moved(file.path), folder: moved(file.folder) });
     });
+  }
+
+  /** Whether a file of this path is in the index (a folder is not a file). */
+  hasFile(path: string): boolean {
+    return this.#files.has(path);
   }
 
   allFiles(): FileRecord[] {
@@ -192,7 +203,7 @@ export class FileIndex {
     if (this.#filled) return;
     this.#filled = true;
     this.#paths += 1;
-    this.#changed();
+    this.#changed(null);
   }
 
   /**
@@ -203,6 +214,16 @@ export class FileIndex {
    */
   notifying(): boolean {
     return this.#notifying > 0;
+  }
+
+  /**
+   * The paths of the change being told now, read inside a listener: files added, edited or gone, folders added or
+   * gone (a folder gone takes its contents with it; a moved folder is its old and new path). `null` — unknown, any
+   * path may have changed (the index was just filled), and outside a notification. A view that shows one folder
+   * passes by a change elsewhere by these (`touchesFolder`).
+   */
+  changedPaths(): ReadonlySet<string> | null {
+    return this.#notifying > 0 ? this.#told : null;
   }
 
   /** The listener is called after every change; returns the unsubscribe call. */
@@ -224,19 +245,25 @@ export class FileIndex {
     }
   }
 
-  #changed(): void {
+  #changed(path: string | null): void {
     this.#dirty = true;
+    if (path === null) this.#touched = null;
+    else this.#touched?.add(path);
     this.#flush();
   }
 
   #flush(): void {
     if (this.#depth > 0 || !this.#dirty) return;
     this.#dirty = false;
+    const told = this.#told;
+    this.#told = this.#touched;
+    this.#touched = new Set();
     this.#notifying += 1;
     try {
       for (const listener of [...this.#listeners]) listener();
     } finally {
       this.#notifying -= 1;
+      this.#told = told;
     }
   }
 
@@ -265,4 +292,43 @@ export class FileIndex {
       for (const file of this.#folders.get(folder)!.files.values()) out.push(file);
     return out;
   }
+}
+
+/**
+ * The paths of the index change being told now (`FileIndex.changedPaths`); `null` — unknown, or an index without
+ * them (test fakes): then every change counts as touching everything.
+ */
+export function changedPathsOf(index: object): ReadonlySet<string> | null {
+  const own = (index as { changedPaths?: unknown }).changedPaths;
+  return typeof own === 'function' ? (own.call(index) as ReadonlySet<string> | null) : null;
+}
+
+/**
+ * What a change of `paths` means for a view of `folder` (with its subfolders when `deep`): `'tiles'` — what it shows
+ * changed (a file or folder right in it, or anywhere under it when deep; the folder itself or one above it moved or
+ * went); `'faces'` — only something deeper, which a subfolder tile's picture may show; `'none'` — elsewhere.
+ * `null` paths are unknown: `'tiles'`.
+ */
+export function touchesFolder(
+  paths: ReadonlySet<string> | null,
+  folder: string,
+  deep: boolean,
+): 'tiles' | 'faces' | 'none' {
+  if (paths === null) return 'tiles';
+  if (folder === ROOT) return deep ? 'tiles' : rootTouch(paths);
+  let faces = false;
+  const inside = `${folder}/`;
+  for (const path of paths) {
+    if (path === folder || folder.startsWith(`${path}/`)) return 'tiles';
+    if (!path.startsWith(inside)) continue;
+    if (deep || path.indexOf('/', inside.length) === -1) return 'tiles';
+    faces = true;
+  }
+  return faces ? 'faces' : 'none';
+}
+
+/** The root without subfolders: a path at the top is a tile; anything deeper only a folder tile's picture. */
+function rootTouch(paths: ReadonlySet<string>): 'tiles' | 'faces' | 'none' {
+  for (const path of paths) if (!path.includes('/')) return 'tiles';
+  return paths.size ? 'faces' : 'none';
 }

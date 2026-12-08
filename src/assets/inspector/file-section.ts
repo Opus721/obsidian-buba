@@ -206,7 +206,7 @@ function fitName(field: HTMLTextAreaElement): void {
   if (!(line > 0)) return;
   const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
   const lines = (): number => Math.max(1, Math.round((field.scrollHeight - padding) / line));
-  field.setCssStyles({ overflowY: 'hidden' });
+  field.removeClass('has-name-overflow');
   field.rows = 1;
   let count = lines();
   field.rows = Math.min(count, NAME_MAX_LINES);
@@ -214,7 +214,7 @@ function fitName(field: HTMLTextAreaElement): void {
     count = lines();
     field.rows = Math.min(count, NAME_MAX_LINES);
   }
-  field.setCssStyles({ overflowY: count > NAME_MAX_LINES ? 'auto' : 'hidden' });
+  field.toggleClass('has-name-overflow', count > NAME_MAX_LINES);
 }
 
 function renderMany(el: HTMLElement, files: readonly TFile[]): void {

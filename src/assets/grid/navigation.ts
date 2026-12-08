@@ -32,9 +32,24 @@ function sameSource(a: GridSourceState | undefined, b: GridSourceState | undefin
   );
 }
 
-/** Folder path parts from the vault root; the root shows the vault name, "All files" is one part. */
-export function crumbs(folder: Folder, vaultName: string): Crumb[] {
+/* 
+                                                                                                                
+                                                                                                               
+                                                                       
+ */
+export function crumbs(folder: Folder, vaultName: string, root: string | null = null): Crumb[] {
   if (folder === null) return [{ label: t('allFiles'), folder: null }];
+  if (root !== null && root !== '/' && (folder === root || folder.startsWith(`${root}/`))) {
+    const slash = root.lastIndexOf('/');
+    const parts: Crumb[] = [{ label: '…', folder: slash === -1 ? '/' : root.slice(0, slash) }];
+    let path = slash === -1 ? '' : root.slice(0, slash);
+    for (const name of folder.slice(path === '' ? 0 : path.length + 1).split('/')) {
+      if (name === '') continue;
+      path = path === '' ? name : `${path}/${name}`;
+      parts.push({ label: name, folder: path });
+    }
+    return parts;
+  }
   const parts: Crumb[] = [{ label: vaultName, folder: '/' }];
   let path = '';
   for (const name of folder.split('/')) {

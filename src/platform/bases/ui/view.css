@@ -1,0 +1,4276 @@
+/* Bases view (src/bases/view.ts): view tabs, the table, cards, the board and the list, ported from the
+   "Buba Bases" prototype. Only Obsidian variables; buttons have no border or outline, only color. */
+
+/* The bases data folder is hidden in the file explorer: rows are worked with in the view and the row page. */
+.nav-folder:has(> .nav-folder-title[data-path='__buba-data/bases']) {
+  display: none;
+}
+
+/* Standalone page title under native breadcrumbs; embeds retain their existing context. */
+.buba-base-document-heading {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--buba-gap-pair);
+  padding: var(--buba-gap-group) var(--buba-pad);
+  min-width: 0;
+}
+.buba-base-document-name {
+  margin: 0;
+  min-width: 0;
+  font-size: var(--h1-size);
+  font-weight: var(--h1-weight);
+  line-height: var(--h1-line-height);
+  overflow-wrap: anywhere;
+  padding-block: max(0px, calc((var(--buba-touch) - 1lh) / 2));
+}
+.buba-base-document-heading .buba-base-document-icon {
+  box-sizing: border-box;
+  align-self: flex-start;
+  flex: none;
+  width: var(--buba-touch);
+  height: var(--buba-touch);
+  padding: var(--buba-gap);
+  --icon-size: var(--h1-size);
+}
+/* The desktop icon's 44 px target already supplies the space between the glyph and the name. */
+body:not(.is-phone) .buba-base-document-heading {
+  gap: 0;
+}
+.buba-base-document-heading .buba-base-document-icon.has-color {
+  color: var(--buba-base-icon);
+}
+.buba-base-document-heading .buba-base-document-icon.is-emoji {
+  font-size: var(--h1-size);
+  line-height: 1;
+}
+/* Header: view tabs and buttons */
+.bases-header.buba-base-header .bases-toolbar .bases-toolbar-views-menu,
+.bases-header.buba-base-header .bases-toolbar .bases-toolbar-new-item-menu {
+  display: none !important;
+}
+/* On the computer, grouping and property visibility are in the view settings. */
+body:not(.is-phone)
+  .bases-header.buba-base-header
+  .bases-toolbar
+  > :is(.bases-toolbar-group-menu, .bases-toolbar-properties-menu) {
+  display: none !important;
+}
+/*                                                                                                            
+                                                                                                          */
+.bases-header.buba-base-header .bases-toolbar .bases-toolbar-results-menu .text-button-icon {
+  display: flex;
+}
+.buba-base-results-icon {
+  display: none;
+}
+.buba-base-header .bases-toolbar-results-menu .buba-base-results-icon {
+  display: block;
+}
+.buba-base-header .bases-toolbar-results-menu .buba-base-results-icon ~ svg {
+  display: none;
+}
+/*                                                                                                                
+                                                                                                                     
+                                                                                         */
+.bases-header.buba-base-header .bases-toolbar :is(.bases-toolbar-results-menu, .bases-toolbar-result-count) {
+  margin-inline-end: 0;
+}
+/*                                                                                                           
+                                                                                                       
+                                                                                                                     */
+.buba-base-header .bases-toolbar > .bases-toolbar-results-menu {
+  order: 1;
+}
+.buba-base-header .bases-toolbar > :is(.bases-toolbar-sort-menu, .bases-toolbar-filter-menu),
+.buba-base-header .bases-toolbar > .buba-base-tool-btn:not(.buba-base-more) {
+  order: 2;
+}
+.buba-base-header .bases-toolbar > .bases-toolbar-search {
+  order: 3;
+}
+.buba-base-header .bases-toolbar > .buba-base-more {
+  order: 4;
+}
+.buba-base-header .bases-toolbar > .buba-base-new-group {
+  order: 5;
+}
+/* Obsidian pulls its items 2 px into each other: segments stand side by side, edge to edge. */
+.bases-header.buba-base-header .bases-toolbar > :is(.buba-bar-button, .buba-bar-seg) {
+  margin-inline: 0;
+}
+.bases-header.buba-base-header
+  .bases-toolbar
+  > :is(.buba-bar-button, .buba-bar-seg.mod-first, .buba-base-new-group) {
+  margin-inline-start: var(--buba-gap-pair);
+}
+/* A locked view hides Obsidian's segments: the view's settings stand alone, a circle. */
+.bases-header.buba-base-header.is-buba-locked .bases-toolbar > .buba-base-tool-btn.buba-bar-seg {
+  width: var(--buba-hit-bar);
+  margin-inline-start: var(--buba-gap-pair);
+  border-radius: var(--buba-radius-pill);
+}
+.bases-header.buba-base-header.is-buba-locked .bases-toolbar > .buba-base-tool-btn.buba-bar-seg::after {
+  border-width: var(--buba-hairline-width);
+}
+.bases-header.buba-base-header.is-buba-locked .bases-toolbar > .buba-base-tool-btn.buba-bar-seg::before {
+  display: none;
+}
+/*                                                                                                                 
+                                                                                             
+                                                                                      */
+.buba-base-header .bases-toolbar-item:is(.buba-bar-seg, .buba-bar-button) > .text-icon-button {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  justify-content: center;
+  border-radius: inherit;
+  background-color: transparent;
+  color: inherit;
+}
+.buba-base-header .bases-toolbar-item:is(.buba-bar-seg, .buba-bar-button) > .text-icon-button.is-active {
+  color: var(--buba-accent);
+}
+@media (hover: hover) {
+  .buba-base-header .bases-toolbar > :is(.buba-bar-button, .buba-bar-seg):hover {
+    background-color: var(--buba-pill);
+  }
+  .buba-base-header .bases-toolbar-item:is(.buba-bar-seg, .buba-bar-button) > .text-icon-button:hover {
+    background-color: transparent;
+  }
+}
+.buba-base-header
+  .bases-toolbar-item:is(.buba-bar-seg, .buba-bar-button)
+  :is(.toolbar-badge, .buba-base-own-badge) {
+  display: none !important;
+}
+/* A locked view (src/bases/view.ts `locked`) hides Obsidian's own buttons that change the view. */
+.bases-header.buba-base-header.is-buba-locked
+  .bases-toolbar
+  :is(
+    .bases-toolbar-sort-menu,
+    .bases-toolbar-group-menu,
+    .bases-toolbar-filter-menu,
+    .bases-toolbar-properties-menu
+  ) {
+  display: none !important;
+}
+.bases-header.buba-base-header.is-buba-structure-locked .buba-base-tab.mod-add,
+.bases-header.buba-base-header.is-buba-structure-locked:not(
+    [data-buba-fit='1'],
+    [data-buba-fit='2'],
+    [data-buba-fit='3'],
+    [data-buba-fit='4']
+  )
+  .buba-base-tool-btn:not(.buba-base-more),
+.buba-base.is-locked .buba-base-hcell.mod-plus {
+  display: none !important;
+}
+.bases-header.buba-base-header .bases-toolbar .bases-toolbar-item .text-button-label {
+  display: none !important;
+}
+.buba-base-header .bases-toolbar {
+  gap: 0;
+  align-items: center;
+}
+/*                                                                                                                     
+                                                                                                                       
+                                                                                                          */
+/*                                                                                                                    
+                                                                 */
+.buba-base-host {
+  container: buba-base-host / inline-size;
+}
+@container buba-base-host (max-width: 480px) {
+  body.is-phone .bases-header.buba-base-header {
+    flex-shrink: 0;
+    height: auto;
+    padding-block: 4px;
+  }
+  body.is-phone .buba-base-header .bases-toolbar {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  body.is-phone .buba-base-header .buba-base-tabs {
+    flex: 1 0 100%;
+    margin-right: 0;
+  }
+}
+/*                                                                                                                   
+                                                                                                                   
+                                                                                    */
+body:not(.is-phone) .buba-base-header .bases-toolbar {
+  flex-wrap: nowrap;
+}
+/* The last stage fits its own header, including an embed's narrower header rather than its pane or window. */
+body:not(.is-phone) .bases-header.buba-base-header {
+  container: buba-base-header / inline-size;
+}
+/* 1: «Results» and the two shortcuts go; the view's settings are a circle (`asSegments`, view.ts `#shapeToolbar`). */
+.bases-header.buba-base-header:is(
+    [data-buba-fit='1'],
+    [data-buba-fit='2'],
+    [data-buba-fit='3'],
+    [data-buba-fit='4']
+  )
+  .bases-toolbar
+  > :is(.bases-toolbar-results-menu, .bases-toolbar-sort-menu, .bases-toolbar-filter-menu) {
+  display: none;
+}
+/* 2: the active view alone, its name cut, and «⌄»; the base's icon and lock, «+ view», «⋯», quick add and templates
+   go. The strip does not scroll and keeps no room of its own: the active tab gives way before the buttons do. */
+.bases-header.buba-base-header:is([data-buba-fit='2'], [data-buba-fit='3'], [data-buba-fit='4'])
+  .buba-base-tabs {
+  flex: 0 1 auto;
+  overflow-x: hidden;
+  mask-image: none;
+}
+.bases-header.buba-base-header:is([data-buba-fit='2'], [data-buba-fit='3'], [data-buba-fit='4'])
+  .buba-base-tabs
+  > :is(.buba-base-base-icon, .buba-base-base-lock, .buba-base-tab:not(.is-active)),
+.bases-header.buba-base-header:is([data-buba-fit='2'], [data-buba-fit='3'], [data-buba-fit='4'])
+  .buba-base-tab.mod-add,
+.bases-header.buba-base-header:is([data-buba-fit='2'], [data-buba-fit='3'], [data-buba-fit='4'])
+  .bases-toolbar
+  > .buba-base-tool-btn.buba-base-more,
+.bases-header.buba-base-header:is([data-buba-fit='2'], [data-buba-fit='3'], [data-buba-fit='4'])
+  .buba-base-new-btn:is(.buba-base-quick-btn, .buba-base-new-more) {
+  display: none;
+}
+.bases-header.buba-base-header:is([data-buba-fit='2'], [data-buba-fit='3'], [data-buba-fit='4'])
+  .buba-base-new-btn.mod-plus {
+  width: var(--buba-hit-bar);
+  border-radius: 50%;
+}
+.bases-header.buba-base-header:is([data-buba-fit='2'], [data-buba-fit='3']) .buba-base-tab.mod-more {
+  display: inline-flex;
+}
+.bases-header.buba-base-header:is([data-buba-fit='2'], [data-buba-fit='3'], [data-buba-fit='4'])
+  .buba-base-tabs-end {
+  position: static;
+  flex: none;
+  padding-inline-start: 0;
+}
+.bases-header.buba-base-header:is([data-buba-fit='2'], [data-buba-fit='3'], [data-buba-fit='4'])
+  .buba-base-tabs-end::before {
+  opacity: 0;
+}
+.bases-header.buba-base-header[data-buba-fit='2'] .buba-base-tab.is-active {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+/* 3: the active view a circle with its layout's icon; its name is the tooltip (view.ts `#applyFit`). */
+.bases-header.buba-base-header:is([data-buba-fit='3'], [data-buba-fit='4']) .buba-base-tab.is-active {
+  flex: none;
+  justify-content: center;
+  width: var(--buba-hit-bar);
+  padding: 0;
+}
+.bases-header.buba-base-header:is([data-buba-fit='3'], [data-buba-fit='4'])
+  .buba-base-tab.is-active
+  > :is(.buba-base-tab-name, .buba-base-tab-lock) {
+  display: none;
+}
+/* 4: «⌄» goes too — the active view's circle opens its menu (view.ts, the tab's `open`); only a base embedded in a
+   narrow note, its bar short of the header's end padding, comes to it (core/bases/bar-plan.ts). */
+.bases-header.buba-base-header[data-buba-fit='4'] .buba-base-tab.mod-more {
+  display: none;
+}
+/*                                                                                                          
+                                                                                                             
+                                                                                                                 
+                                                                                                                   */
+.bases-header.buba-base-header[data-buba-fit='4'] {
+  padding-inline: 0;
+}
+.bases-header.buba-base-header[data-buba-fit='4'] .bases-toolbar {
+  --buba-base-fit-fixed: calc(4 * var(--buba-hit-bar));
+  --buba-base-fit-pad: clamp(0px, calc((100cqi - var(--buba-base-fit-fixed)) / 2), var(--size-2-1));
+  --buba-base-fit-gap: clamp(
+    0px,
+    calc((100cqi - var(--buba-base-fit-fixed) - 2 * var(--buba-base-fit-pad)) / 3),
+    var(--buba-gap-pair)
+  );
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  padding-inline: var(--buba-base-fit-pad);
+  column-gap: var(--buba-base-fit-gap);
+}
+.bases-header.buba-base-header[data-buba-fit='4'] .bases-toolbar > :not(.buba-base-tabs) {
+  margin-inline: 0;
+}
+.bases-header.buba-base-header[data-buba-fit='4'] .buba-base-tabs {
+  flex: none;
+}
+.bases-header.buba-base-header[data-buba-fit='4'] .buba-base-tabs-end {
+  display: none;
+}
+.buba-base-tabs {
+  position: relative;
+  display: flex;
+  align-items: center;
+  /*                             */
+  gap: var(--buba-gap);
+  margin-right: auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  /* The active tab scrolled into view is not left under "More" and "+". */
+  scroll-padding-inline-end: 80px;
+}
+/*                                                                                                              
+                                                                                                             */
+.buba-base-tabs-end {
+  position: sticky;
+  right: 0;
+  display: flex;
+  align-items: center;
+  /* Round buttons 8 apart and 8 from the last tab (the strip's 4 and this 4). */
+  gap: var(--buba-gap-pair);
+  padding-inline-start: var(--buba-gap);
+  background-color: var(--background-primary);
+}
+.buba-base-tabs:not(.is-overflowing) .buba-base-tab.mod-more {
+  display: none;
+}
+/* Tabs that do not fit whole wait in "More" (review 6B, R6-10); the strip keeps the room it has, not the width
+   of the tabs left, so leaving tabs out never narrows it further (`:where` — a narrow header's own line wins). */
+.buba-base-tab.is-left-out {
+  display: none;
+}
+:where(.buba-base-tabs.is-overflowing) {
+  flex: 1 1 0;
+}
+/* Tabs scrolled out of sight: the edge fades on that side (the left one by a mask, the right one before "More"). */
+.buba-base-tabs.can-left {
+  mask-image: linear-gradient(to right, transparent, #000 32px);
+}
+.buba-base-tabs-end::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 100%;
+  bottom: 0;
+  width: 32px;
+  background: linear-gradient(to right, transparent, var(--background-primary));
+  opacity: 0;
+  pointer-events: none;
+}
+.buba-base-tabs.can-right .buba-base-tabs-end::before {
+  opacity: 1;
+}
+/* Too narrow even for the active tab (a narrow embed): only it, its name cut; "More" lists every view. */
+.buba-base-tabs.is-cramped {
+  overflow-x: hidden;
+}
+.buba-base-tabs.is-cramped .buba-base-tab:not(.is-active, .mod-more, .mod-add),
+.buba-base-tabs.is-cramped .buba-base-base-icon {
+  display: none;
+}
+/* …and «More» follows it in the line, not stuck over its end: the name is cut before the arrow (live pass 11.11: the
+   arrow lay 3 px over a narrow embed's tab, its name faded under the edge). */
+.buba-base-tabs.is-cramped .buba-base-tabs-end {
+  position: static;
+  flex: none;
+}
+.buba-base-tabs.is-cramped .buba-base-tabs-end::before {
+  opacity: 0;
+}
+.buba-base-tabs.is-cramped .buba-base-tab.is-active {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.buba-base-tab-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/*                                                                                                                    
+                                                                                                                     
+                                                                */
+.buba-base-tab {
+  box-sizing: border-box;
+}
+/* «All views», «New view», the view's settings and «⋯» are the shared bar buttons (src/platform/ui/bar-button.css):
+   the circles and the segment. */
+/*                                                                                                                      
+                                                                                                       */
+.buba-base-header .bases-toolbar .buba-base-more {
+  margin-left: 0;
+  visibility: visible;
+}
+/*                                                                                                        */
+.buba-base-new-group {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  height: var(--buba-button);
+  border-radius: var(--buba-radius-pill);
+  background-color: var(--buba-pill);
+  box-shadow: inset 0 0 0 var(--buba-hairline-width) var(--buba-hairline);
+  color: var(--buba-text-quiet);
+}
+.buba-base-new-btn {
+  --icon-size: var(--buba-icon);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--buba-group-seg);
+  height: var(--buba-button);
+  padding: 0;
+  color: inherit;
+  cursor: pointer;
+}
+.buba-base-new-btn.mod-plus {
+  width: var(--buba-new-plus);
+}
+.buba-base-new-btn.buba-base-new-more {
+  width: var(--buba-new-down);
+}
+.buba-base-new-btn:first-child {
+  border-start-start-radius: var(--buba-radius-pill);
+  border-end-start-radius: var(--buba-radius-pill);
+}
+.buba-base-new-btn:last-child {
+  border-start-end-radius: var(--buba-radius-pill);
+  border-end-end-radius: var(--buba-radius-pill);
+}
+.buba-base-new-btn + .buba-base-new-btn::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block: 0;
+  margin-block: auto;
+  width: var(--buba-hairline-width);
+  height: var(--buba-new-rule);
+  background-color: var(--buba-hairline);
+  pointer-events: none;
+}
+.buba-base-new-btn svg {
+  width: var(--buba-icon);
+  height: var(--buba-icon);
+}
+@media (hover: hover) {
+  .buba-base-new-btn:hover {
+    color: var(--buba-text);
+  }
+}
+
+/* The lock of a locked view after its name: an icon of the tab's 16, quiet. */
+.buba-base-tab-lock {
+  display: inline-flex;
+  color: var(--buba-text-quiet);
+}
+.buba-base-tab-lock svg {
+  width: var(--buba-icon);
+  height: var(--buba-icon);
+}
+.buba-base-tab.is-sorting {
+  transform: translateX(var(--buba-base-drag-d, 0));
+  background-color: var(--background-modifier-hover);
+  z-index: 1;
+}
+
+/* Bases owns the search input, focus and its inline display toggle. Animate the native row in normal
+   flow so the list follows its height even when the user reverses an unfinished transition. */
+body:not(.is-phone) .buba-base-header.has-buba-list-search + .bases-search-row {
+  flex: none;
+  interpolate-size: allow-keywords;
+  block-size: auto;
+  min-block-size: 0;
+  overflow: clip;
+  transition:
+    block-size var(--buba-fold) var(--buba-ease),
+    opacity var(--buba-fold) var(--buba-ease),
+    padding-block var(--buba-fold) var(--buba-ease),
+    border-block-width var(--buba-fold) var(--buba-ease),
+    display var(--buba-fold) allow-discrete;
+}
+body:not(.is-phone) .buba-base-header.has-buba-list-search + .bases-search-row[style*='display: none'] {
+  block-size: 0;
+  padding-block: 0;
+  border-block-width: 0;
+  opacity: 0;
+}
+@starting-style {
+  body:not(.is-phone) .buba-base-header.has-buba-list-search + .bases-search-row {
+    block-size: 0;
+    padding-block: 0;
+    border-block-width: 0;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body:not(.is-phone) .buba-base-header.has-buba-list-search + .bases-search-row {
+    transition: none;
+  }
+}
+
+/* Leave the native query and clear button together; in a narrow view the native count gets its own line. */
+@container buba-base-host (max-width: 240px) {
+  body:not(.is-phone) .buba-base-header + .bases-search-row > .document-search-input {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 0;
+  }
+  body:not(.is-phone) .buba-base-header + .bases-search-row .document-search-input > input {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+  body:not(.is-phone) .buba-base-header + .bases-search-row .search-input-clear-button {
+    grid-area: 1 / 2;
+  }
+  body:not(.is-phone) .buba-base-header + .bases-search-row .document-search-count {
+    grid-column: 1 / -1;
+    position: static;
+    transform: none;
+    justify-self: end;
+    margin-block-start: var(--size-4-1);
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Common */
+/*                                                                                                                  
+                       */
+.buba-base {
+  height: 100%;
+  font-size: var(--font-ui-small);
+  font-variant-numeric: tabular-nums;
+}
+.buba-base-scroll-y {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden auto;
+}
+.buba-base-scroll-y > .buba-base-scroll {
+  flex: 1 0 auto;
+  height: auto;
+  min-height: 0;
+  overflow: auto hidden;
+}
+.buba-base-scroll-y > .buba-base-board-scroll > .buba-base-board {
+  min-width: max(
+    100%,
+    calc(
+      var(--buba-board-cols, 0) * (var(--buba-base-col-w) + var(--buba-base-col-gap)) -
+        var(--buba-base-col-gap)
+    )
+  );
+}
+/* Keep virtual rows (including raised editors) and newly painted board cards in a content stacking
+   context below the header. The fallback has a separate body scrollport; the shared layout has siblings
+   inside one scrollport. Fixed drag ghosts and popovers live outside these content elements. */
+.buba-base-scroll-y > .buba-base-scroll,
+.buba-base-scroll-y > .buba-base-scroll > :is(.buba-base-table, .buba-base-board) {
+  isolation: isolate;
+}
+.buba-base-sticky-head {
+  flex: none;
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 3;
+  overflow: auto hidden;
+  scrollbar-width: none;
+  /* Keep the small header strip on its own backing during WebKit's asynchronous repaints. */
+  will-change: transform;
+  /* Also back a translucent primary fill with the theme's solid base color. */
+  background: linear-gradient(var(--background-primary) 0 0) var(--color-base-00, Canvas);
+}
+.buba-base-sticky-head::-webkit-scrollbar {
+  display: none;
+}
+.buba-base-sticky-head.mod-board {
+  padding-inline: 8px;
+}
+.buba-base-sticky-head > .buba-base-head {
+  min-width: max(100%, calc(var(--buba-base-table-min, 0px) + var(--buba-base-gutter)));
+}
+.buba-base-sticky-head > .buba-base-board-heads {
+  width: max-content;
+  min-width: 100%;
+  --buba-base-col-w: 272px;
+  --buba-base-col-gap: 8px;
+}
+.buba-base-sticky-head > .buba-base-board-heads.mod-size-s {
+  --buba-base-col-w: 220px;
+}
+.buba-base-sticky-head > .buba-base-board-heads.mod-size-l {
+  --buba-base-col-w: 340px;
+}
+body.is-phone .buba-base-sticky-head > .buba-base-board-heads {
+  --buba-base-col-w: min(calc(100vw - 64px), 340px);
+}
+.buba-base-sticky-head.mod-table > .buba-base-head > .buba-base-hcell.is-frozen {
+  position: sticky;
+  left: var(--buba-base-freeze-left, 0px);
+}
+.buba-base-scroll-y:has(> .buba-base-scroll.is-search-empty) > .buba-base-sticky-head {
+  display: none;
+}
+/* One native X surface contains both the real header and all cells. Frozen cells and lane labels use this same
+   scrolling ancestor. The older WebView fallback above keeps its adjacent header viewport. */
+.buba-base-scroll-y > .has-shared-head > .buba-base-sticky-head {
+  width: max-content;
+  min-width: 100%;
+  padding-inline: 0;
+  overflow: visible;
+}
+.buba-base-scroll-y > .has-shared-head > .buba-base-sticky-head.mod-table {
+  min-width: max(100%, calc(var(--buba-base-table-min, 0px) + var(--buba-base-gutter)));
+}
+.buba-base-scroll-y > .buba-base-scroll.has-axis-sticky {
+  overflow: auto clip;
+}
+.buba-base-scroll-y > .buba-base-scroll.has-view-timeline {
+  view-timeline: --buba-content block;
+  view-timeline-inset: 0;
+}
+.has-view-timeline > .buba-base-sticky-head {
+  position: relative;
+  inset-block-start: auto;
+  animation: buba-pin-content-head auto linear both;
+  animation-timeline: --buba-content;
+  animation-range: exit-crossing 0% exit-crossing calc(100% - var(--buba-head-height, 0px));
+}
+@keyframes buba-pin-content-head {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(var(--buba-head-travel, 0px));
+  }
+}
+.buba-base-scroll.is-search-empty > .buba-base-sticky-head {
+  display: none;
+}
+/* Full-size views use one standard two-dimensional scrollport. The label row, frozen cells and native
+   scrollbars are all attached to this same box. Embedded bases still share vertical scrolling with the note. */
+.buba-base-scroll-y:has(> .has-native-pan) {
+  overflow: clip;
+}
+.buba-base-scroll.has-native-pan,
+:where(.buba-base-scroll.has-native-pan *) {
+  /* A clipped cell or a property strip may itself be the nearest scroll container for this target. */
+  touch-action: pinch-zoom;
+}
+:where(.buba-base-scroll.has-native-pan)
+  :is(input:not([type='checkbox']), textarea, select, [contenteditable='true'], [contenteditable='true'] *) {
+  touch-action: auto;
+}
+.buba-base-scroll-y > .buba-base-scroll.has-native-pan {
+  height: 100%;
+  min-height: 0;
+  flex: 1 1 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior-x: contain;
+}
+/* Full-height inline bases use the note's scrollport. These wrappers clip paint without creating intermediate
+   scroll containers that would capture the header's sticky position. */
+.internal-embed.bases-embed.buba-base-host:has(.buba-base-scroll-y.has-auto-height-embed),
+.internal-embed.bases-embed.buba-base-host > .bases-view:has(.buba-base-scroll-y.has-auto-height-view),
+.internal-embed.bases-embed.buba-base-host .buba-base-scroll-y.is-auto-height {
+  overflow: clip;
+}
+.buba-base-page-body
+  > .markdown-embed-content
+  > .markdown-source-view
+  > .cm-editor
+  > .cm-scroller:has(.buba-base-scroll-y.has-auto-height-editor) {
+  overflow: clip;
+}
+.buba-base-scroll {
+  position: relative;
+  height: 100%;
+  overflow: auto;
+  padding-bottom: 40px;
+}
+/* Classic scrollbars get a stable gutter. On a split WebView, make up any space the overlay scrollbar leaves. */
+.buba-base > :is(.buba-base-table-scroll, .buba-base-board-scroll, .buba-base-scroll-y) {
+  scrollbar-gutter: stable;
+}
+.buba-base > :is(.buba-base-table-scroll, .buba-base-board-scroll)::-webkit-scrollbar {
+  width: var(--scrollbar-width, 12px);
+  height: var(--scrollbar-width, 12px);
+}
+.buba-base-scroll-y {
+  box-sizing: border-box;
+  padding-inline-end: max(0px, calc(8px - var(--buba-base-native-gutter, 0px)));
+}
+/* A separate paint layer follows the visible content, without masking the tracks or trapping sticky elements. */
+.buba-base:has(> .buba-base-view-edges) {
+  position: relative;
+}
+.buba-base-view-edges {
+  position: absolute;
+  z-index: 4;
+  top: var(--buba-base-edge-top, 0px);
+  left: var(--buba-base-edge-left, 0px);
+  width: var(--buba-base-edge-width, 0px);
+  height: var(--buba-base-edge-height, 0px);
+  pointer-events: none;
+  --buba-base-edge-color: color-mix(in srgb, var(--background-primary) 92%, transparent);
+}
+.buba-base-view-edges.has-clipped-left::before,
+.buba-base-view-edges.has-clipped-right::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  width: var(--buba-edge);
+}
+.buba-base-view-edges.has-clipped-left::before {
+  left: var(--buba-base-edge-frozen);
+  background: linear-gradient(to right, var(--buba-base-edge-color), transparent);
+}
+.buba-base-view-edges.has-clipped-right::after {
+  right: 0;
+  background: linear-gradient(to left, var(--buba-base-edge-color), transparent);
+}
+.buba-base-empty,
+.buba-base-group-empty {
+  color: var(--text-faint);
+}
+.buba-base-empty-state {
+  padding: 24px;
+  color: var(--text-muted);
+}
+/* The empty-table text stays in sight when the table is scrolled sideways (review 4, NEW-13). */
+.buba-base-virtual .buba-base-empty-state {
+  position: sticky;
+  left: 0;
+  display: inline-block;
+  /* No wider than the view itself, which the table may be: its text wraps instead of running out (N5). */
+  box-sizing: border-box;
+  max-width: 100cqi;
+}
+
+body:not(.is-phone) .buba-base-table .buba-base-empty-state:not(.mod-search) {
+  padding-inline-start: calc(var(--buba-base-gutter) + 10px);
+}
+
+/*                                                                                                               
+                                                                                */
+.buba-base-scroll.is-search-empty .buba-base-head {
+  display: none;
+}
+.buba-base-empty-state.mod-search {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--size-4-3);
+  padding: var(--buba-gap-block) var(--buba-gap-section);
+  text-align: center;
+}
+.buba-base-virtual .buba-base-empty-state.mod-search {
+  display: flex;
+  width: 100cqi;
+}
+.buba-base-empty-title {
+  color: var(--buba-text-quiet);
+  font-size: var(--buba-size);
+}
+.buba-base-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--buba-gap-pair);
+  max-width: 100%;
+}
+.buba-base-empty-actions > button {
+  max-width: 100%;
+}
+.buba-base-empty-actions > button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* What filters the view beyond Obsidian's filter (view.ts `#filterNotes`): a thin line above the rows. */
+.buba-base.has-notes {
+  display: flex;
+  flex-direction: column;
+}
+.buba-base.has-notes > :is(.buba-base-scroll, .buba-base-scroll-y) {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+}
+.buba-base-notes {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--background-modifier-border);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.buba-base-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.buba-base-note.mod-warning {
+  color: var(--text-muted);
+}
+.buba-base-note.mod-warning .buba-base-note-icon {
+  color: var(--text-warning);
+}
+.buba-base-note-icon {
+  display: flex;
+  flex: none;
+  padding-top: 1px;
+}
+.buba-base-note-icon svg {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+}
+.buba-base-note-link {
+  color: var(--text-accent);
+  cursor: var(--cursor);
+}
+.buba-base-note-link:hover {
+  color: var(--text-accent-hover);
+}
+/* "+2" beside Obsidian's filter button: Buba's own conditions of the view. */
+.bases-toolbar-filter-menu:has(.buba-base-own-badge) {
+  display: flex;
+  align-items: center;
+}
+.buba-base-own-badge {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  height: 16px;
+  margin-left: 2px;
+  padding: 0 4px;
+  border-radius: var(--radius-s);
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  font-size: var(--font-ui-smaller);
+  line-height: 1;
+  cursor: var(--cursor);
+}
+
+/*                                                                                                                
+                                                                                                                 
+                                                                                                                      */
+@property --buba-base-virtual-h {
+  syntax: '*';
+  inherits: false;
+}
+@property --buba-base-y {
+  syntax: '*';
+  inherits: false;
+}
+@property --buba-base-swipe-x {
+  syntax: '*';
+  inherits: false;
+}
+@property --buba-base-ghost-x {
+  syntax: '*';
+  inherits: false;
+}
+@property --buba-base-ghost-y {
+  syntax: '*';
+  inherits: false;
+}
+
+/* Virtual items (src/bases/virtual-list.ts): the content box is as tall as all items, and each drawn item stands
+   at its offset. The heights below are the numbers of rows-layout.ts `HEIGHTS`: a change goes to both. */
+.buba-base-virtual {
+  position: relative;
+  height: var(--buba-base-virtual-h, 0);
+}
+.buba-base-vitem {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  transform: translateY(var(--buba-base-y, 0));
+  box-sizing: border-box;
+}
+
+/* Table: column widths are `--c<N>` on the table, each cell takes its column's as `--w`. */
+.buba-base-table {
+  position: relative;
+  min-width: max(100%, calc(var(--buba-base-table-min, 0px) + var(--buba-base-gutter)));
+}
+.buba-base-row > .buba-base-cell {
+  width: var(--w, auto);
+}
+.buba-base-row {
+  display: flex;
+  box-sizing: border-box;
+  height: 36px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+/* WebKit can keep :hover after the finger leaves. On a phone only pressFill lights the row or card. */
+:where(body:not(.is-phone))
+  .buba-base-body
+  > .buba-base-row:not(.buba-base-add):not(.buba-base-summary):hover {
+  --buba-base-row-fill: var(--background-modifier-hover);
+  background-color: var(--background-modifier-hover);
+}
+.buba-base-cell {
+  flex: none;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  padding: 4px 10px;
+  min-width: 0;
+  overflow: hidden;
+  border-right: 1px solid var(--background-modifier-border);
+  cursor: default;
+}
+/* Numbers stand at the right of their cells, as Notion's: a number, a formula's and a rollup's alike — a rollup's sum,
+   count and average stood at the left among right-aligned numbers of the same table (audit 31.10). */
+.buba-base-cell[data-type='number'],
+.buba-base-cell:is([data-type='formula'], [data-type='rollup']):has(> .buba-base-num) {
+  justify-content: flex-end;
+}
+.buba-base-cell > span:not(.buba-base-pill),
+.buba-base-cell > a {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.buba-base-cell .buba-base-pills {
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+/* Several values keep their width and are cut at the cell's edge, as in Notion: not squeezed to a letter each. */
+.buba-base-cell .buba-base-pills > .buba-base-rel,
+.buba-base-cell .buba-base-pills > .buba-base-pill {
+  flex-shrink: 0;
+  max-width: 100%;
+}
+/*                                                                                                                  */
+.buba-base-cell.is-editing {
+  overflow: visible;
+  padding: 0;
+}
+.buba-base-input {
+  width: 100%;
+  height: 100%;
+  min-height: 30px;
+  padding: 4px 8px;
+  border: none !important;
+  box-shadow: none !important;
+  background: var(--buba-field) !important;
+  /* The value's own font: a field took the browser's (Arial) and the text changed face as the edit began. */
+  font-family: inherit;
+  font-size: var(--font-ui-small);
+}
+/* On phone the caret identifies the field in both the row page and its Properties sheet. */
+body.is-phone :is(.buba-base-page-value, .buba-base-metadata-value).is-editing > .buba-base-input {
+  --buba-field: transparent;
+  appearance: none;
+  outline: none;
+}
+body.is-phone :is(.buba-base-page-value, .buba-base-metadata-value).is-editing > input.buba-base-input {
+  font: inherit;
+  height: 1lh;
+  min-height: 0;
+  padding: 0;
+}
+/*                                                                                                             */
+.buba-base-cell.is-editing > .buba-base-input,
+.buba-base-page-hvalue.is-editing > .buba-base-input,
+.buba-base-page-value.is-editing > .buba-base-input {
+  border-radius: inherit;
+}
+/* The text typed stands where the value stood: the cell's own side padding (G02 review UI9, it moved 2 px). */
+.buba-base-cell.is-editing > .buba-base-input {
+  padding-inline: 10px;
+}
+/* A number is typed where it is shown, at the cell's right edge: it jumped to the left as the edit began. */
+.buba-base-cell[data-type='number'].is-editing > .buba-base-input {
+  text-align: right;
+}
+.buba-base-cell.is-editing > .buba-base-input:focus {
+  outline: none;
+}
+/*                                                                                                               
+               */
+.buba-base-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background-color: var(--background-primary);
+  color: var(--buba-text-quiet);
+}
+.buba-base-hcell {
+  cursor: pointer;
+  user-select: none;
+}
+.buba-base-hcell:hover {
+  background-color: var(--background-modifier-hover);
+}
+.buba-base-hcell.is-sorting {
+  z-index: 3;
+  transform: translateX(var(--buba-base-drag-d, 0));
+  background-color: var(--background-secondary);
+  box-shadow: var(--shadow-s);
+}
+.buba-base-hcell.mod-plus {
+  width: 40px;
+  justify-content: center;
+  border-right: none;
+}
+.buba-base-head-icon {
+  display: inline-flex;
+  flex: none;
+  color: inherit;
+}
+.buba-base-head-icon svg,
+.buba-base-hcell.mod-plus svg {
+  width: var(--buba-icon-small);
+  height: var(--buba-icon-small);
+}
+.buba-base-head-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /*                                                                                                              
+                                                                                               */
+  text-box: trim-both cap alphabetic;
+  /*                                                                                                              
+                                                                                                             */
+  padding-block: 0.35em;
+  margin-block: -0.35em;
+}
+.buba-base-resize {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  width: 6px;
+  height: 100%;
+  cursor: col-resize;
+  z-index: 3;
+}
+
+.buba-base-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-weight: var(--font-medium);
+  cursor: pointer;
+}
+.buba-base-title-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-faint);
+}
+.buba-base-title-icon svg {
+  width: var(--buba-icon);
+  height: var(--buba-icon);
+}
+.buba-base-title-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.buba-base-title-text.is-untitled {
+  color: var(--text-faint);
+}
+/*                                                                                                          
+                                                                                                                 */
+.buba-base-comment-badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  /*                                                                                              */
+  color: var(--buba-text-quiet);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-normal);
+  font-variant-numeric: tabular-nums;
+}
+/* A row made in the view that its filter does not take (as in Notion, it stays until the view is reopened). In a
+   narrow title the hint gives way first, down to its ellipsis; the title keeps its room (R7-13). */
+.buba-base-outside-hint {
+  flex: 0 1000 auto;
+  min-width: 2em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 6px;
+  border-radius: var(--radius-s);
+  background-color: var(--background-modifier-hover);
+  color: var(--text-muted);
+  font-size: var(--font-smallest);
+  font-weight: var(--font-normal);
+  white-space: nowrap;
+}
+.buba-base-comment-badge-icon {
+  display: inline-flex;
+}
+/*                                                                                                               
+                      */
+.buba-base-comment-badge > span:last-child {
+  text-box: trim-both cap alphabetic;
+}
+.buba-base-comment-badge-icon svg {
+  width: 14px;
+  height: 14px;
+}
+/* In a table «Open» stands at the right of the title cell (A1). In a list «Edit», then «Open», follows the title (A10). */
+.buba-base-open {
+  display: none;
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-s);
+  color: var(--text-muted);
+  /* Seen by its fill alone, no shadow (owner's rule; review 6B, R6-5); opaque — it covers the cell's text. */
+  background-color: var(--background-secondary);
+  cursor: pointer;
+}
+.buba-base-open svg {
+  width: 14px;
+  height: 14px;
+}
+:where(body:not(.is-phone)) .buba-base-row:hover .buba-base-open {
+  display: flex;
+}
+.buba-base-open:hover {
+  color: var(--text-normal);
+  background-color: var(--background-modifier-border);
+}
+.buba-base-open.mod-list {
+  position: static;
+  transform: none;
+  flex: none;
+  margin-left: 6px;
+  width: 20px;
+  height: 20px;
+}
+.buba-base-list-row:hover .buba-base-open.mod-list,
+.buba-base-list-row.is-expanded .buba-base-open.mod-list {
+  display: flex;
+}
+
+.buba-base-num {
+  font-variant-numeric: tabular-nums;
+}
+.buba-base-url {
+  display: inline-block;
+  min-width: 0;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-muted);
+  text-decoration: underline;
+}
+.buba-base-url.is-text {
+  color: inherit;
+  text-decoration: none;
+}
+body.is-phone :is(a.buba-base-url, a.buba-base-link-chip.is-address) {
+  -webkit-touch-callout: none;
+}
+/*                                                                                                              
+                                                           */
+.buba-base-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+.buba-base-links.buba-chip-row {
+  flex-wrap: nowrap;
+  flex: 1 1 0;
+  overflow: hidden;
+}
+.buba-base-links.buba-chip-row > .buba-base-link-chip {
+  flex: none;
+}
+a.buba-base-link-chip {
+  text-decoration: none;
+}
+.buba-base-link-chip.is-text {
+  cursor: default;
+}
+body.is-phone .buba-base-page-hvalue .buba-base-link-chip {
+  align-items: flex-start;
+  height: auto;
+  min-height: var(--buba-relation-height);
+  padding-block: max(0px, calc((var(--buba-relation-height) - 1lh) / 2 - var(--buba-hairline-width)));
+  border-radius: var(--buba-radius-plate);
+}
+body.is-phone .buba-base-link-chip .buba-base-pr-number {
+  white-space: nowrap;
+}
+body.is-phone .buba-base-page-hvalue .buba-base-link-chip > .buba-chip__icon {
+  height: 1lh;
+}
+/*                                                                                                      */
+.buba-base-blocked {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: 4px;
+  color: var(--color-red);
+}
+.buba-base-blocked .svg-icon {
+  width: var(--buba-icon-small);
+  height: var(--buba-icon-small);
+}
+/*                                                                                                                
+                                                                                                                  */
+input[type='checkbox'].buba-base-check {
+  --checkbox-size: var(--buba-check);
+  margin: 0;
+  cursor: pointer;
+}
+.buba-base-table .buba-base-cell > input[type='checkbox'].buba-base-check.buba-base-property-check {
+  --checkbox-size: var(--buba-check);
+}
+
+/* Relation shape and text are shared with labels in platform/ui/chip.css. */
+.buba-base-rel {
+  color: var(--text-normal);
+  cursor: pointer;
+}
+/* Narrowed to its icon (rows-layout.ts `#relationWords`): the icon in the middle of its chip. */
+.buba-base-rel.is-icon-only {
+  padding: 0 7px;
+}
+.buba-base-rel:hover {
+  box-shadow: inset 0 0 0 20px var(--background-modifier-hover);
+}
+/*                                      */
+.buba-base-rel-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-muted);
+}
+
+.buba-base-thumbs {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+}
+.buba-base-thumbs.is-card {
+  flex-wrap: wrap;
+}
+.buba-base-thumb {
+  flex: none;
+  height: 26px;
+  border-radius: 3px;
+  overflow: hidden;
+  background-color: var(--background-secondary);
+}
+.buba-base-thumb img {
+  height: 100%;
+  width: auto;
+  display: block;
+  object-fit: cover;
+}
+.buba-base-thumb.is-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 6px;
+  color: var(--text-muted);
+  font-size: var(--font-smallest);
+}
+.buba-base-thumb-icon {
+  display: inline-flex;
+}
+.buba-base-thumb-icon svg {
+  width: 13px;
+  height: 13px;
+}
+.buba-base-thumb-more {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 3px;
+  background-color: var(--background-modifier-hover);
+  color: var(--text-muted);
+  font-size: var(--font-smallest);
+  font-variant-numeric: tabular-nums;
+}
+.buba-base-list-prop .buba-base-thumb-more,
+.buba-base-rel-prop .buba-base-thumb-more {
+  height: 24px;
+}
+.buba-base-thumb.is-small {
+  height: 24px;
+  max-width: 40px;
+}
+.buba-base-file-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 180px;
+  padding: 1px 6px;
+  border-radius: var(--radius-s);
+  background-color: var(--background-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.buba-base-file-chip span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.buba-base-file-chip-icon {
+  display: inline-flex;
+  color: var(--text-muted);
+  flex: none;
+}
+.buba-base-file-chip-icon svg {
+  width: 13px;
+  height: 13px;
+}
+:is(.buba-base, .buba-base-pop, .buba-base-peek) .is-drop {
+  box-shadow: 0 0 0 2px var(--interactive-accent) inset;
+}
+
+/*                                                                                                                   
+                                                                                                  */
+.buba-base-group-head {
+  box-sizing: border-box;
+  height: calc(var(--buba-gap-group) + var(--buba-row));
+  display: flex;
+  align-items: center;
+  padding-top: var(--buba-gap-group);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+/*                                                                           
+                                                                                        */
+body.is-phone .buba-base-table .buba-base-group-head {
+  height: var(--buba-base-phone-group-height);
+  align-items: flex-end;
+  padding-bottom: var(--buba-base-phone-group-gap);
+}
+/*                                                                                                      
+                                                                                               */
+button.buba-base-group-inner {
+  background: transparent;
+}
+.buba-base-group-inner {
+  position: sticky;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 16px 4px 8px;
+  margin: -4px 0;
+  cursor: pointer;
+}
+/* A group's caret is the shared fold mark (src/platform/ui/fold-mark.ts): a triangle that turns by `is-folded`. The
+   name 13/600, its count 12 quiet after it. Both sit on the centreline of the row so a leading icon does not supply the label's baseline. */
+.buba-base-group-label {
+  display: flex;
+  align-items: center;
+  gap: var(--buba-gap-pair);
+  min-width: 0;
+  font-weight: var(--buba-weight-title);
+  color: var(--buba-text-quiet);
+}
+/*                                                                                                                  
+           */
+.buba-base-group-inner:hover :is(.buba-base-group-label, .buba-fold-mark) {
+  color: var(--buba-text);
+}
+.buba-base-group-icon {
+  display: inline-flex;
+  color: var(--text-muted);
+}
+.buba-base-group-icon svg {
+  width: var(--buba-icon);
+  height: var(--buba-icon);
+}
+.buba-base-group-count {
+  color: var(--buba-text-quiet);
+  font-size: var(--buba-size-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.buba-base-add {
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding-left: 10px;
+  color: var(--text-faint);
+  cursor: pointer;
+  border-bottom: none;
+}
+.buba-base-add:hover {
+  color: var(--text-muted);
+  background-color: var(--background-modifier-hover);
+}
+.buba-base-add svg {
+  width: 14px;
+  height: 14px;
+}
+.buba-base-summary {
+  border-bottom: none;
+  height: 36px;
+}
+.buba-base-summary .buba-base-cell {
+  display: grid;
+  grid-template-rows: repeat(2, 14px);
+  gap: 0;
+  align-content: start;
+  align-items: center;
+  text-align: end;
+  border-right-color: transparent;
+  cursor: pointer;
+  color: var(--text-muted);
+}
+.buba-base.is-locked .buba-base-summary .buba-base-cell {
+  cursor: default;
+}
+.buba-base-summary-label {
+  grid-row: 1;
+  line-height: 14px;
+  white-space: nowrap;
+  color: var(--text-faint);
+  font-size: var(--font-smallest);
+  text-transform: uppercase;
+}
+.buba-base-summary-value {
+  grid-row: 2;
+  line-height: 14px;
+  color: var(--text-normal);
+  font-variant-numeric: tabular-nums;
+}
+.buba-base-summary-hint {
+  grid-row: 1;
+  visibility: hidden;
+  color: var(--text-faint);
+}
+.buba-base-summary:hover .buba-base-summary-hint {
+  visibility: visible;
+}
+.buba-base.is-locked .buba-base-summary-hint {
+  display: none;
+}
+
+/* List: properties before the title on its left, the ones after it at the right edge (spec addendum item 1). */
+.buba-base-list-scroll {
+  padding: 4px 4px 40px calc(4px + var(--buba-base-gutter));
+}
+/* A list row's height is the view's «Density» (A11): rows-layout.ts `HEIGHTS` — compact 28, medium 32,
+   spacious 40 px. */
+.buba-base-list-row {
+  --buba-base-list-gap: 12px;
+  --buba-base-list-inset: calc((var(--buba-hit) - var(--buba-icon-small)) / 2);
+  display: flex;
+  align-items: center;
+  gap: var(--buba-base-list-gap);
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+:where(body:not(.is-phone)) .buba-base-body > .buba-base-list-row:not(.buba-base-add):hover {
+  /* The row's fill is a property too: what lies over the row reads it. */
+  --buba-base-row-fill: var(--background-modifier-hover);
+  background-color: var(--background-modifier-hover);
+}
+.buba-base-list-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  overflow: hidden;
+}
+/* A list without «Even columns» keeps room for the title: half the row up to 180 px, and the properties give way
+   (those that no longer fit drop to the hidden second line). The two sides' own limits (40 % and 60 %) left a phone's
+   title 2–5 letters (review 11); the marks before the title (box, priority) stay whole. An aligned list plans its title itself (rows-layout.ts `#replan`). */
+.buba-base-list-row:not(.is-aligned) > .buba-base-list-title {
+  min-width: min(50%, 180px);
+}
+.buba-base-list-row:not(.is-aligned) > .buba-base-list-props.mod-left {
+  flex-shrink: 0;
+}
+/* Properties that do not fit wrap to a second line, which is cut off: a value is shown whole or not at all,
+   never cut mid-letter (as in Notion's list). */
+.buba-base-list-props {
+  flex: 0 1 auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  align-content: flex-start;
+  column-gap: 12px;
+  height: 26px;
+  max-width: 60%;
+  min-width: 0;
+  overflow: hidden;
+  /*                                                                                                       */
+  color: var(--buba-text-quiet);
+  font-size: var(--font-ui-small);
+}
+/*                                                                                             */
+.buba-base-list-row.is-aligned .buba-base-list-props > .buba-base-list-prop[data-type='date'] {
+  justify-content: flex-end;
+}
+.buba-base-list-props.mod-left {
+  justify-content: flex-start;
+}
+.buba-base-list-props.mod-left {
+  max-width: 40%;
+}
+.buba-base-list-prop {
+  height: 26px;
+}
+.buba-base-list-prop,
+.buba-base-card-prop {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: min(220px, 100%);
+  white-space: nowrap;
+  overflow: hidden;
+  border-radius: var(--radius-s);
+}
+/* In a list a value takes the free room of the row: pills are cut only when the row is really full (review 2A,
+   N12); the side's own limit (60 %, 40 %) keeps room for the title. */
+.buba-base-list-props > .buba-base-list-prop {
+  max-width: 100%;
+}
+.buba-base-list-prop.is-editable,
+.buba-base-card-prop.is-editable {
+  cursor: pointer;
+}
+/* A value draws no frame and no fill around itself, on hover or while its list is open (A6, as in Notion); the
+   frame is only round a field being typed in. Typed in, a value keeps its box (cells.ts `holdPlace`): the field
+   lies over it, at least 140 px wide over the values after it — before them at the right edge of its row or card —
+   and the frame is the field's; grown in place, it pushed its neighbours aside (audit 31.10). */
+.buba-base-list-prop.is-held,
+.buba-base-card-prop.is-held {
+  position: relative;
+  overflow: visible;
+}
+.buba-base-list-prop.is-held > .buba-base-input,
+.buba-base-card-prop.is-held > .buba-base-input {
+  position: absolute;
+  z-index: 3;
+  top: 50%;
+  inset-inline-start: 0;
+  width: max(100%, 140px);
+  border-radius: var(--radius-s);
+  box-shadow: var(--shadow-s) !important;
+  transform: translateY(-50%);
+}
+.buba-base-list-prop.is-held.is-held-end > .buba-base-input,
+.buba-base-card-prop.is-held.is-held-end > .buba-base-input {
+  inset-inline: auto 0;
+}
+/* A computer's aligned list gives a value its column (80–120 px for what is typed): the field fills the column and
+   lies over no other. */
+body:not(.is-phone) .buba-base-list-row.is-aligned .buba-base-list-prop.is-held > .buba-base-input {
+  width: 100%;
+}
+/*                                                                                                                  
+                                                                                                                 */
+.is-editing > .buba-base-input.mod-lines,
+body:not(.is-phone) .buba-base-list-row.is-aligned .buba-base-list-prop.is-held > .buba-base-input.mod-lines {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  inset-inline-start: 0;
+  width: max(100%, 260px);
+  height: auto;
+  max-height: calc(10lh + 10px);
+  padding: 4px 8px;
+  border-radius: var(--radius-s);
+  line-height: var(--line-height-normal);
+  white-space: pre-wrap;
+  resize: none;
+  overflow-y: auto;
+  transform: none;
+}
+.is-held-end > .buba-base-input.mod-lines,
+.is-lines-end > .buba-base-input.mod-lines {
+  inset-inline: auto 0;
+}
+/* In a table cell its lines start where the value's did, as the one-line field's (UI9). */
+.buba-base-cell.is-editing > .buba-base-input.mod-lines {
+  padding-inline: 10px;
+}
+/* A row stands over the rows after it while its box of lines is open: each row is a layer of its own. */
+.buba-base-vitem:has(.is-editing > .mod-lines) {
+  z-index: 4;
+}
+.buba-base-page-value.is-editing:has(> .mod-lines),
+.buba-base-page-hvalue.is-editing:has(> .mod-lines) {
+  position: relative;
+}
+.buba-base-list-prop .buba-base-input,
+.buba-base-card-prop .buba-base-input {
+  min-height: 24px;
+  padding: 2px 6px;
+}
+.buba-base-list-prop > span,
+.buba-base-card-prop > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.buba-base-list-prop .buba-base-pills,
+.buba-base-card-prop .buba-base-pills {
+  flex-wrap: nowrap;
+}
+.buba-base-list-prop .buba-base-thumbs {
+  flex-wrap: nowrap;
+}
+.buba-base-list-prop .buba-base-thumb,
+.buba-base-rel-prop .buba-base-thumb {
+  height: 24px;
+}
+.buba-base-list-row.buba-base-add {
+  --buba-base-add-icon-size: 14px;
+  height: 34px;
+  color: var(--text-faint);
+  gap: 6px;
+  font-weight: normal;
+}
+.buba-base-list-row.buba-base-add svg {
+  width: var(--buba-base-add-icon-size);
+  height: var(--buba-base-add-icon-size);
+}
+/*                                                                                   */
+.buba-base-add-icon {
+  display: inline-flex;
+}
+/* Root and sub-item rows start at their level's leading properties. Keep the text gap after the plus. */
+body.is-phone .buba-base-list-row.buba-base-add:not(.buba-base-add-sub) {
+  padding-inline-start: calc(var(--buba-phone-row-inset) + var(--buba-phone-leading-offset, 0px));
+}
+/* Follow the view's first property or the page icon. With neither, start at the page text's inset. */
+body.is-phone .buba-base-list.has-phone-flag > .buba-base-add:not(.buba-base-add-sub) > .buba-base-add-icon {
+  margin-inline-start: calc(var(--buba-phone-first-mark-center) - var(--buba-base-add-icon-size) / 2);
+}
+body.is-phone
+  .buba-base:not(.no-row-icons)
+  > .buba-base-list-scroll
+  > .buba-base-list:not(.has-phone-flag)
+  > .buba-base-add:not(.buba-base-add-sub)
+  > .buba-base-add-icon {
+  margin-inline-start: calc((var(--buba-icon) - var(--buba-base-add-icon-size)) / 2);
+}
+.buba-base-table .buba-base-add-content {
+  position: sticky;
+  inset-inline-start: calc(var(--buba-base-gutter) + 10px);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+/* Start «New» and the creation row at the measured title text inset (rows-layout.ts #alignLeads). */
+body:not(.is-phone) .buba-base-list-row.buba-base-add:not(.buba-base-add-sub) {
+  gap: 6px;
+  padding-left: var(--buba-base-lead-text, 30px);
+}
+body:not(.is-phone) .buba-base-list-row.buba-base-add:not(.buba-base-add-sub) > span:last-child {
+  margin-left: 0;
+}
+body:not(.is-phone) .buba-base-list-row.buba-base-create-row {
+  gap: 6px;
+  padding-left: var(--buba-base-lead-text, 30px);
+  font-weight: var(--font-medium);
+}
+body:not(.is-phone) .buba-base-list-row.buba-base-create-row.mod-child {
+  gap: 8px;
+}
+.buba-base-create-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 18px;
+  color: var(--text-faint);
+}
+.mod-child .buba-base-create-mark {
+  width: var(--buba-nest-toggle);
+}
+.buba-base-create-mark svg {
+  width: 14px;
+  height: 14px;
+}
+.buba-base-create-row > input.buba-base-create-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: none !important;
+  outline: none;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: inherit;
+  font: inherit;
+}
+/* List headers share the list's leading edge across property layouts, with a fixed inset per group level. */
+.buba-base-list .buba-base-group-head {
+  border-bottom: none;
+}
+/*                                                                                                             
+                                                          */
+body.is-phone .buba-base-group-inner::before {
+  content: '';
+  position: absolute;
+  inset: -16px 0 -2px;
+}
+body.is-phone .buba-base-list .buba-base-group-head:not(.is-sub) .buba-base-group-inner {
+  padding-left: 12px;
+}
+
+/* Second-level groups (stage 6): the same head, indented and lighter, under its group. */
+.buba-base-group-head.is-sub .buba-base-group-inner {
+  padding-left: 28px;
+}
+.buba-base-group-head.is-sub .buba-base-group-label {
+  font-weight: normal;
+  color: var(--text-muted);
+}
+.buba-base-group-when {
+  color: var(--text-normal);
+}
+
+/* Aligned list (stage 6, as Linear): every property in a column of its own width, empty ones too, so the
+   dates and projects of all rows stand one under another; a long value ends in an ellipsis. */
+.buba-base-list-row.is-aligned .buba-base-list-props {
+  flex-wrap: nowrap;
+  max-width: none;
+  flex: 0 0 auto;
+}
+.buba-base-list-row.is-aligned .buba-base-list-props > .buba-base-list-prop {
+  flex: 0 0 var(--buba-base-list-w);
+  width: var(--buba-base-list-w);
+  max-width: var(--buba-base-list-w);
+}
+.buba-base-list-value {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+.buba-base-list-compact-marker {
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+.buba-base-list-compact-marker:not(.mod-standard-mark) svg {
+  width: 16px;
+  height: 16px;
+}
+/* Standard type fallbacks use the same drawing and size as their value and picker, centred in the icon slot. */
+.buba-base-list-compact-marker.mod-standard-mark {
+  width: 16px;
+  height: 16px;
+}
+.buba-base-list.is-compact-values .buba-base-list-row.is-aligned .buba-base-list-props > .has-compact-marker {
+  flex: 0 0 24px;
+  width: 24px;
+  max-width: 24px;
+  justify-content: center;
+}
+.buba-base-list.is-compact-values .has-compact-marker > .buba-base-list-value {
+  display: none;
+}
+.buba-base-list.is-compact-values > .buba-base-list-row.is-aligned:not(.buba-base-add) {
+  column-gap: 6px;
+}
+.buba-base-list.is-compact-values .has-compact-marker > .buba-base-list-compact-marker {
+  display: inline-flex;
+}
+.buba-base-list.is-compact-values .buba-base-list-row.is-aligned .buba-base-list-props > [data-type='date'] {
+  flex-basis: var(--buba-base-list-short);
+  width: var(--buba-base-list-short);
+  max-width: var(--buba-base-list-short);
+}
+.buba-base-list.is-compact-values .buba-base-date-full {
+  display: none;
+}
+.buba-base-list.is-compact-values .buba-base-date-short {
+  display: inline;
+}
+.buba-base-metadata-overflow {
+  display: none;
+  order: 4;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: var(--radius-s);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+.buba-base-metadata-overflow svg {
+  width: 16px;
+  height: 16px;
+}
+.buba-base-list.has-metadata-overflow .buba-base-metadata-overflow {
+  display: inline-flex;
+}
+.buba-base-list
+  .buba-base-list-row.is-aligned
+  .buba-base-list-props
+  > .buba-base-list-prop.is-metadata-hidden {
+  display: none;
+}
+.buba-base-list .buba-base-list-row.is-aligned > .mod-left:not(:has(> :not(.is-metadata-hidden))) {
+  display: none;
+}
+.buba-base-list-row.is-aligned .buba-base-list-props.mod-left > .buba-base-list-prop {
+  justify-content: center;
+}
+/* A status or priority with its word: the marks stand one under another, the words after them, whole (RI-5).
+   A list without room for the words and a whole title keeps the marks alone — the word is on hover — before a
+   title is cut (rows-layout.ts `#fit`, RJ-3). */
+.buba-base-list-row.is-aligned .buba-base-list-props > .buba-base-list-prop.mod-word {
+  justify-content: flex-start;
+}
+.buba-base-list.is-marks-only
+  .buba-base-list-row.is-aligned
+  .buba-base-list-props
+  > .buba-base-list-prop.mod-word {
+  flex-basis: 24px;
+  width: 24px;
+  max-width: 24px;
+  justify-content: center;
+}
+.buba-base-list.is-marks-only
+  .buba-base-list-row.is-aligned
+  .buba-base-list-prop.mod-word
+  .buba-base-status-label {
+  display: none;
+}
+/*                                                                                                            
+                                                                                                                    
+                                                                                                               
+                                                                                                                    
+                                                                                                                  
+                                                                                                                   
+                                                                                                                  
+                                       */
+.buba-base-list-row.is-aligned .buba-base-list-title {
+  order: 1;
+  flex: 1 1 auto;
+  min-width: 48px;
+}
+body:not(.is-phone) .buba-base-list-row.is-aligned .buba-base-list-title {
+  flex: 1 1000 auto;
+  min-width: calc(
+    min(var(--buba-base-title-floor, 0px), var(--buba-base-title-need, 0px)) +
+      var(--buba-base-list-action, 0px)
+  );
+}
+body:not(.is-phone) .buba-base-list-row .buba-base-open.mod-list {
+  display: flex;
+  visibility: hidden;
+}
+body:not(.is-phone) .buba-base-list-row:is(:hover, .is-expanded) .buba-base-open.mod-list {
+  visibility: visible;
+}
+.buba-base-list-row.is-aligned .buba-base-list-props.mod-right {
+  display: contents;
+}
+.buba-base-list-row.is-aligned .buba-base-list-props.mod-right > .buba-base-list-prop {
+  order: 3;
+}
+/*                                                                                                                   */
+.buba-base-list-row.is-aligned .buba-base-list-props > .buba-base-list-prop.mod-labels {
+  order: 2;
+  flex: 0 0 var(--buba-base-labels-budget, 0px);
+  width: var(--buba-base-labels-budget, 0px);
+  min-width: 0;
+  max-width: none;
+}
+.buba-base-list-prop .buba-base-pill.is-hidden {
+  display: none;
+}
+/*                                                                                                                  
+                                                                                                                  */
+body:not(.is-phone) .buba-base-list-row.is-aligned .buba-base-list-props > .buba-base-list-prop.mod-labels {
+  justify-content: flex-end;
+}
+/* A label keeps its whole width: the ones that do not fit overlap or fold into the counter, never squeezed. */
+.buba-base-list-row.is-aligned .buba-base-list-prop.mod-labels .buba-base-pill {
+  flex-shrink: 0;
+}
+/* Dates: the field's own form, never shortened on a computer, however short of room the list is (A12). */
+.buba-base-list-prop .buba-base-date-short {
+  display: none;
+}
+body:not(.is-phone)
+  .buba-base-list.is-hide-after
+  .buba-base-list-row.is-aligned
+  .buba-base-list-props
+  > .buba-base-list-prop:not(.buba-base-empty-action).mod-after,
+body:not(.is-phone)
+  .buba-base-list.is-hide-names
+  .buba-base-list-row.is-aligned
+  .buba-base-list-props.mod-right
+  > .buba-base-list-prop:not(.buba-base-empty-action):not(.mod-run):is(
+    [data-type='rollup'],
+    [data-type='text'],
+    [data-type='number'],
+    [data-type='url'],
+    [data-type='email'],
+    [data-type='phone'],
+    [data-type='formula'],
+    [data-type='file']
+  ),
+body:not(.is-phone)
+  .buba-base-list.is-hide-options
+  .buba-base-list-row.is-aligned
+  .buba-base-list-props.mod-right
+  > .buba-base-list-prop:not(.buba-base-empty-action):is([data-type='select']:not(.mod-person)),
+body:not(.is-phone)
+  .buba-base-list.is-hide-people
+  .buba-base-list-row.is-aligned
+  .buba-base-list-props
+  > .buba-base-list-prop:not(.buba-base-empty-action).mod-person,
+body:not(.is-phone)
+  .buba-base-list.is-hide-dates
+  .buba-base-list-row.is-aligned
+  .buba-base-list-props
+  > .buba-base-list-prop:not(.buba-base-empty-action):is(
+    [data-type='date'],
+    [data-type='created'],
+    [data-type='edited']
+  ),
+body:not(.is-phone)
+  .buba-base-list.is-hide-relations
+  .buba-base-list-row.is-aligned
+  .buba-base-list-props
+  > .buba-base-list-prop:not(.buba-base-empty-action)[data-type='relation'],
+body:not(.is-phone)
+  .buba-base-list.is-hide-labels
+  .buba-base-list-row.is-aligned
+  .buba-base-list-props
+  > .buba-base-list-prop:not(.buba-base-empty-action).mod-labels {
+  display: none;
+}
+/* A compact desktop row has one track per visible property, even when its value is empty.
+   Labels, hugging values and relation icons use the same centre as all other marks. */
+/* A rich value at the end of its track and the first avatar after a date leave the same inset.
+   This keeps the text centred between their visible edges without moving the date or assignee columns. */
+body:not(.is-phone)
+  .buba-base-list:not(.is-compact-values)
+  .buba-base-list-row.is-aligned
+  .mod-right
+  > :is(.mod-hug, .mod-labels):not(.buba-base-empty-action, .buba-stack-field) {
+  box-sizing: border-box;
+  padding-inline-end: var(--buba-base-list-inset);
+}
+body:not(.is-phone) .buba-base-list:not(.is-compact-values) .mod-hug.is-empty-value {
+  display: none;
+}
+body:not(.is-phone)
+  .buba-base-list.is-compact-values
+  .buba-base-list-row.is-aligned
+  .mod-right
+  > .buba-base-list-prop:not([data-type='date'], .mod-person, .buba-base-empty-action) {
+  flex: 0 0 var(--buba-hit);
+  width: var(--buba-hit);
+  max-width: var(--buba-hit);
+  justify-content: center;
+}
+body:not(.is-phone) .buba-base-list-row.is-aligned .mod-right > .buba-base-list-prop[data-type='date'],
+body:not(.is-phone)
+  .buba-base-list-row.is-aligned
+  .mod-right
+  > .buba-base-list-prop:is([data-type='status'], [data-type='priority'], [data-type='checkbox']):not(
+    .mod-word
+  ) {
+  justify-content: center;
+}
+body:not(.is-phone)
+  .buba-base-list.is-compact-values
+  .buba-base-list-row.is-aligned
+  .mod-right
+  > .mod-person {
+  flex-basis: var(--buba-base-list-person);
+  width: var(--buba-base-list-person);
+  max-width: var(--buba-base-list-person);
+}
+body:not(.is-phone) .buba-base-list-row.is-aligned .mod-right > .buba-base-list-prop.mod-person {
+  box-sizing: border-box;
+  padding-inline-start: var(--buba-base-list-inset);
+}
+.buba-base-list.is-compact-values .mod-right .buba-base-list-compact-marker,
+.buba-base-list.is-compact-values .mod-right .buba-base-list-compact-marker .buba-base-rel-icon,
+.buba-base-list.is-compact-values .mod-right .buba-base-list-compact-marker svg {
+  width: var(--buba-icon-small);
+  height: var(--buba-icon-small);
+  align-items: center;
+  justify-content: center;
+}
+.buba-base-list-compact-marker.has-color {
+  color: var(--buba-base-icon);
+}
+/* The marks by the title (comments, paperclip, repeat) go last of all, before the title is cut under its floor. */
+body:not(.is-phone)
+  .buba-base-list.is-hide-marks
+  .buba-base-list-row.is-aligned
+  .buba-base-list-title
+  :is(.buba-base-comment-badge, .buba-base-clip, .buba-base-list-repeat) {
+  display: none;
+}
+/* A list never scrolls sideways: what does not fit gives way (`ListPlan`). */
+body:not(.is-phone) .buba-base-scroll.buba-base-list-scroll {
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+}
+.buba-base-list-row.is-aligned .buba-base-list-prop .buba-base-pill-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@container buba-base-host (max-width: 480px) {
+  /* A narrow view keeps the grip in the margin and gives the rest to the row; rows are chosen with Ctrl or Shift and
+     a click, the chosen ones keep their fill (S2-1). */
+  body:not(.is-phone) .buba-base {
+    --buba-base-gutter: 22px;
+  }
+  body:not(.is-phone) .buba-base-list-scroll .buba-base-gutter-check {
+    display: none;
+  }
+  body:not(.is-phone) .buba-base-table-scroll {
+    --buba-base-gutter: 44px;
+  }
+}
+.buba-base-list-row.is-aligned .buba-base-list-prop .buba-base-pills {
+  min-width: 0;
+  overflow: hidden;
+}
+.buba-base-list-row.is-aligned .buba-base-list-prop .buba-base-rel,
+.buba-base-list-row.is-aligned .buba-base-list-prop .buba-base-pill {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/*                                                                                                               
+                                                                                                  */
+.buba-base-list-row.is-aligned .buba-base-list-prop .buba-base-rel {
+  min-width: min(100%, 7em);
+}
+.buba-base-cell .buba-base-pills,
+.buba-base-list-row.is-aligned .buba-base-list-prop:not(.mod-labels) .buba-base-pills {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+/* Keep horizontal scrolling inside a list field. In a table it chains to the table at either edge. */
+.buba-base-list-row.is-aligned .buba-base-list-prop:not(.mod-labels) .buba-base-pills {
+  overscroll-behavior-x: contain;
+}
+.buba-base-cell .buba-base-pills::-webkit-scrollbar,
+.buba-base-list-row.is-aligned .buba-base-list-prop:not(.mod-labels) .buba-base-pills::-webkit-scrollbar {
+  display: none;
+}
+/* The checkbox and the priority before the title stand close, as in Linear (A12). */
+body:not(.is-phone) .buba-base-list-row.is-aligned .buba-base-list-props.mod-left {
+  column-gap: 4px;
+  margin-right: -4px;
+}
+body:not(.is-phone)
+  .buba-base-list-row.is-aligned
+  .buba-base-list-props.mod-left
+  > .buba-base-list-prop:is([data-type='checkbox'], [data-type='priority'], [data-type='status']):not(
+    .mod-word
+  ) {
+  flex-basis: 20px;
+  width: 20px;
+  max-width: 20px;
+}
+/* A repeat by the title (A12): its icon alone, the rule on hover; not a column. */
+.buba-base-list-repeat {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  margin-left: 6px;
+  color: var(--text-faint);
+}
+.buba-base-list-repeat .buba-base-repeat-text {
+  display: none;
+}
+.buba-base-list-repeat .buba-base-repeat-icon,
+.buba-base-list-repeat svg {
+  display: inline-flex;
+  width: 14px;
+  height: 14px;
+}
+.buba-base-list-repeat:hover {
+  color: var(--text-muted);
+}
+/* An expanded row reserves complete empty actions before assigning the remaining width to the title. */
+body:not(.is-phone) .buba-base-list-row.is-expanded > :is(.buba-base-list-adds, .mod-right) {
+  display: contents;
+}
+body:not(.is-phone) .buba-base-list-row.is-expanded > .buba-base-list-title {
+  min-width: 0;
+}
+/* An empty action is whole: its label never cut. In an even column it keeps the column, as its filled neighbours do
+   (the values right of it do not move when «Edit» opens), and grows past it only for a longer label. */
+body:not(.is-phone) .buba-base-list-row.is-expanded .buba-base-empty-action {
+  display: inline-flex;
+  flex: none;
+  width: var(--buba-base-list-w, auto);
+  min-width: max-content;
+  max-width: none;
+  align-items: center;
+}
+.buba-base-list-row.is-expanded .buba-base-list-props > .buba-base-list-prop.buba-base-empty-action {
+  flex: none;
+  width: var(--buba-base-list-w, auto);
+  min-width: max-content;
+  max-width: none;
+}
+.buba-base-empty-overflow {
+  display: none;
+}
+body:not(.is-phone) .buba-base-list-row.needs-empty-fallback.is-expanded .buba-base-empty-overflow {
+  display: inline-flex;
+  flex: 0 0 24px;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--buba-hit);
+  height: var(--buba-hit);
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+/* The fallback belongs to the editor. Neither placement adds a column, gap or width
+   to the row: the pencil, blocker and populated metadata keep their original positions. */
+.buba-base-list-row.is-expanded > .buba-base-list-title > .buba-base-empty-overflow {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+}
+.buba-base-list-row.is-expanded.is-empty-action-in-text .buba-base-title > .buba-base-empty-overflow {
+  margin-inline-start: calc(-1 * (var(--buba-hit) + var(--buba-empty-title-gap)));
+  position: relative;
+}
+.buba-base-list-row.is-expanded.is-empty-action-in-text .buba-base-title-text {
+  mask-image: linear-gradient(
+    to right,
+    currentColor calc(100% - var(--buba-hit) - var(--buba-gap-pair)),
+    transparent calc(100% - var(--buba-hit))
+  );
+}
+body:not(.is-phone)
+  .buba-base-list-row.is-expanded.is-empty-action-in-text
+  .buba-base-title-edit-slot
+  > .buba-base-title-input {
+  width: max(0px, calc(100% - var(--buba-hit) - var(--buba-gap)));
+  inset-inline-end: auto;
+}
+.buba-base-empty-overflow svg {
+  width: 14px;
+  height: 14px;
+}
+body:not(.is-phone)
+  .buba-base-list.buba-base-body
+  > .buba-base-list-row.needs-empty-fallback.is-expanded
+  > .buba-base-list-title {
+  min-width: 0;
+}
+.buba-base-list-row.is-aligned.is-expanded .buba-base-list-add-mark {
+  order: 1;
+}
+body:not(.is-phone) .buba-base-list-row.is-expanded .buba-base-empty-action.is-no-room {
+  display: none;
+}
+/* An empty group must not leave a flex gap before or after opening the title's editor. */
+body:not(.is-phone) .buba-base-list-row > .mod-right:empty,
+body:not(.is-phone)
+  .buba-base-list-row.is-expanded
+  > .mod-right:not(:has(> :not(.is-no-room, .is-metadata-hidden))) {
+  display: none;
+}
+.buba-base-list-row.is-expanded .buba-base-empty-action > .buba-base-add-prop {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+.buba-base-list-add-mark:hover .buba-base-add-prop {
+  color: var(--text-muted);
+}
+
+/* The phone list keeps structural controls on the first line. Values follow the phone order,
+   falling back to the view's order, and fit each row's own title and available width. */
+/* The virtual list owns scrolling. A second, empty gutter on the host would push the menu
+   under the toolbar's settings button on platforms with non-overlay scrollbars. */
+body.is-phone .buba-base-host > .bases-view:has(> .buba-base > .buba-base-list-scroll) {
+  scrollbar-gutter: auto;
+}
+body.is-phone .buba-base-list {
+  --buba-phone-row-inset: 12px;
+  --buba-phone-file-gap: 6px;
+  --buba-phone-optical-inset: calc(var(--size-2-1) / 2);
+  --buba-phone-status-track: 26px;
+  --buba-phone-control-track: 24px;
+  --buba-phone-mark-inset: 4px;
+  --buba-phone-first-mark-center: calc((var(--buba-phone-status-track) + var(--buba-phone-mark-inset)) / 2);
+}
+body.is-phone .buba-base-list-row.mod-phone {
+  gap: 0;
+  padding-inline-end: calc(var(--buba-phone-row-inset) - var(--buba-phone-end-reclaim, 0px));
+}
+/* When the hierarchy consumes the icon's space, keep the remaining space so the text does not jump backwards. */
+body.is-phone .buba-base-list-row.is-phone-depth-tight .buba-base-title-icon {
+  display: none;
+}
+body.is-phone .buba-base-list-row.is-phone-depth-tight .buba-base-title-icon + .buba-base-title-text {
+  margin-inline-start: var(--buba-phone-icon-space);
+}
+body.is-phone .buba-base-list-row.mod-phone > .buba-base-list-props {
+  flex: none;
+  flex-wrap: nowrap;
+  gap: 8px;
+  max-width: none;
+  height: auto;
+  overflow: visible;
+}
+body.is-phone .buba-base-list-row.mod-phone > .buba-base-list-title {
+  flex: 1 1 0;
+  min-width: 0;
+}
+body.is-phone .buba-base-list-row.mod-phone .buba-base-list-prop {
+  height: auto;
+  max-width: none;
+}
+/* The hidden font sample in rows-layout.ts takes the same property size as the visible list. */
+body.is-phone .buba-base-list-scroll .buba-base-list-props,
+body.is-phone .buba-base-rel-picker :is(.buba-base-rel-prop, .buba-screen-number) {
+  font-size: var(--font-ui-medium);
+  line-height: 1.3;
+}
+/* Adjacent task marks each own a compact, full-height target. A view with many mark fields can
+   scroll that strip without pushing the title off screen. */
+body.is-phone .buba-base-list-row.mod-phone > .buba-base-list-props.mod-left {
+  width: max-content;
+  max-width: min(45%, var(--buba-phone-marks-limit, 45%));
+  gap: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  height: var(--buba-phone-first, 44px);
+}
+body.is-phone .buba-base-list-row.mod-phone > .buba-base-list-props.mod-left > .buba-base-list-prop {
+  align-self: stretch;
+  justify-content: center;
+  flex: 0 0 var(--buba-phone-status-track);
+  min-height: var(--buba-touch);
+  overflow: visible;
+  border-radius: 0;
+}
+body.is-phone .buba-base-list-row.mod-phone > .mod-left > .buba-base-list-prop[data-type='priority'] {
+  flex-basis: var(--buba-phone-control-track);
+  padding-inline-start: var(--buba-phone-mark-inset);
+}
+body.is-phone .buba-base-list-row.mod-phone > .mod-left > [data-type='status'] {
+  padding-inline-start: var(--buba-phone-mark-inset);
+}
+/* The view measures this offset once for its standard three glyphs. Move only the
+   drawing: the adjacent hit targets, disclosure, title and file icon keep their positions. */
+body.is-phone
+  .buba-base-list-row.has-phone-mark-trio:not(.is-phone-depth-tight)
+  .mod-left
+  .buba-base-priority-mark
+  > svg {
+  translate: var(--buba-phone-priority-shift, 0px) 0;
+}
+/* The first mark and the add button share one axis even when priority comes before status. */
+body.is-phone
+  .buba-base-list-row.mod-phone
+  > .mod-left
+  > .buba-base-list-prop[data-type='priority']:first-child {
+  padding-inline-start: calc(2 * var(--buba-phone-first-mark-center) - var(--buba-phone-control-track));
+}
+body.is-phone
+  .buba-base-list-row.mod-phone
+  > .mod-left
+  > [data-type='priority']:first-child
+  .buba-base-priority {
+  justify-content: center;
+}
+/* Chromium can redirect a touch in the gap before a native checkbox to the adjacent disclosure.
+   Let the transparent input own exactly its cell. The visible mark and focus stay centred in the padded slot. */
+body.is-phone
+  .buba-base-list-row.mod-phone
+  > .mod-left
+  > [data-type='status']:has(> .buba-base-status-toggle) {
+  position: relative;
+}
+body.is-phone .buba-base-list-row.mod-phone > .mod-left .buba-base-status-toggle {
+  position: static;
+}
+body.is-phone .buba-base-list-row.mod-phone > .mod-left .buba-base-status-toggle > .buba-base-status-square {
+  position: relative;
+}
+body.is-phone
+  .buba-base-list-row.mod-phone
+  > .mod-left
+  .buba-base-status-toggle
+  > input.buba-base-status-check {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* The whole cell handles the tap. A decorative path can otherwise attract a tap in the adjacent cell. */
+body.is-phone
+  .buba-base-list-row.mod-phone
+  > .mod-left
+  :is(.buba-base-status, .buba-base-priority, .buba-base-status-mark, .buba-base-priority-mark) {
+  pointer-events: none;
+}
+body.is-phone .buba-base-list-row.mod-phone .buba-base-title {
+  align-items: center;
+  gap: 0;
+  line-height: 1.4;
+}
+body.is-phone .buba-base-phone-open {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  height: var(--buba-touch);
+  gap: var(--buba-phone-file-gap);
+}
+body.is-phone .buba-base-list-row.mod-phone .buba-base-nest-arrow {
+  flex: 0 0 var(--buba-phone-control-track);
+  width: var(--buba-phone-control-track);
+  height: var(--buba-touch);
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+body.is-phone .buba-base-list-row.mod-phone .buba-base-nest-arrow.is-leaf {
+  display: none;
+}
+/* Compensate for the trailing inset of the last visible mark on branches and leaves alike. */
+body.is-phone .buba-base-list-row.mod-phone:has(> .mod-left) .buba-base-title > .buba-base-phone-open {
+  padding-inline-start: calc(var(--buba-gap-pair) - var(--buba-phone-optical-inset));
+}
+body.is-phone
+  .buba-base-list-row.mod-phone:not(.is-phone-depth-tight):has(> .mod-left)
+  .buba-base-title
+  > .buba-base-phone-open:has(> .buba-base-title-icon) {
+  padding-inline-start: calc(var(--buba-gap) + var(--buba-phone-optical-inset));
+}
+body.is-phone .buba-base-list-row.mod-phone .buba-base-nest-arrow > svg,
+body.is-phone .buba-base-phone-open > .buba-base-title-icon {
+  pointer-events: none;
+}
+body.is-phone .buba-base-list-row.mod-phone.is-two-lines .buba-base-comment-badge {
+  height: var(--buba-touch);
+  padding-inline: var(--buba-gap-pair) var(--buba-gap);
+}
+body.is-phone .buba-base-list-row.mod-phone.is-two-lines .buba-base-comment-badge::after {
+  content: none;
+}
+body.is-phone .buba-base-list-row.mod-phone .buba-base-nest {
+  margin-inline-end: 0;
+}
+body.is-phone .buba-base-list-row.mod-phone .buba-base-subcount {
+  height: var(--buba-touch);
+  margin-inline-start: 0;
+  padding-inline: 6px var(--buba-gap);
+}
+body.is-phone .buba-base-list-row.mod-phone .buba-base-subcount > [aria-hidden] {
+  display: inline-flex;
+  align-items: center;
+}
+body.is-phone .buba-base-list-row.mod-phone .buba-base-status-label,
+body.is-phone .buba-base-rel-picker :is(.buba-base-rel-prop, .mod-status) .buba-base-status-label {
+  display: none;
+}
+body.is-phone .buba-base-phone-fields {
+  display: flex;
+  flex: 0 1 auto;
+  align-self: stretch;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+  overflow: clip;
+  font-size: var(--font-ui-medium);
+  line-height: 1.3;
+  color: var(--buba-text-quiet);
+}
+/* The row has already fitted these values and the button to its width. A long title must not
+   shrink the strip a second time and push its fixed-width children past the row's right edge. */
+body.is-phone .buba-base-list-row.mod-phone:not(.is-two-lines) > .buba-base-phone-fields[data-fit] {
+  flex: none;
+}
+body.is-phone .buba-base-list-row.mod-phone:not(.is-two-lines) > .buba-base-phone-fields:not(:empty) {
+  margin-inline-start: var(--buba-gap-pair);
+}
+/* One visible value at most. The menu's 40 px target already leaves 14 px before the ink.
+   Keep the two targets adjacent and align the dots to Create, even at compressed depths. */
+body.is-phone
+  .buba-base-list-row.mod-phone.has-metadata-overflow:not(.is-two-lines)
+  > .buba-base-phone-fields {
+  gap: 0;
+  margin-inline-end: calc(
+    var(--buba-phone-menu-inset) - var(--buba-phone-row-inset) + var(--buba-phone-end-reclaim, 0px)
+  );
+}
+body.is-phone
+  .buba-base-list-row.mod-phone.has-metadata-overflow:not(.is-two-lines)
+  > .buba-base-phone-fields
+  > .buba-base-list-prop {
+  justify-content: flex-end;
+}
+body.is-phone .buba-base-list-row.mod-phone .buba-base-phone-fields > .buba-base-list-prop {
+  flex: none;
+  justify-content: center;
+  width: max-content;
+  min-width: 40px;
+  max-width: 10em;
+}
+body.is-phone .buba-base-list-row.mod-phone .buba-base-phone-fields > .has-phone-values {
+  width: 10em;
+}
+body.is-phone .buba-base-phone-fields .has-phone-values > .buba-base-pills {
+  width: 100%;
+  gap: 4px;
+}
+body.is-phone .buba-base-phone-fields .has-phone-values .buba-chip {
+  flex: none;
+}
+body.is-phone .buba-base-phone-fields .has-phone-values .buba-chip-row > .is-folded {
+  display: none;
+}
+body.is-phone .buba-base-phone-fields .has-phone-values .buba-chip:first-child {
+  max-width: var(--buba-phone-first-chip, 100%);
+}
+body.is-phone
+  .buba-base-list-row.mod-phone
+  .buba-base-phone-fields
+  > :is([data-type='date'], [data-type='uid'], [data-type='number']) {
+  max-width: none;
+}
+body.is-phone .buba-base-phone-fields > [data-type='text'] > .buba-base-text {
+  min-width: 0;
+  overflow: hidden;
+}
+body.is-phone .buba-base-phone-fields .is-phone-text-clipped {
+  mask-image: linear-gradient(to right, var(--text-normal) calc(100% - var(--buba-gap-group)), transparent);
+}
+body.is-phone .buba-base-phone-fields:has(> .is-held) {
+  overflow: visible;
+}
+body.is-phone .buba-base-phone-fields > .is-metadata-hidden {
+  display: none;
+}
+body.is-phone .buba-base-list-row.has-metadata-overflow .buba-base-phone-fields > button {
+  display: inline-flex;
+  align-self: stretch;
+  flex: none;
+  width: 40px;
+  height: auto;
+}
+body.is-phone
+  .buba-base-list-row.mod-phone
+  .buba-base-list-prop:has(.buba-base-date-short)
+  .buba-base-date-full {
+  display: none;
+}
+body.is-phone .buba-base-list-row.mod-phone .buba-base-list-prop .buba-base-date-short {
+  display: inline;
+}
+/* A two-line row reads from its leading menu into the configured properties. The compact
+   button shares the status axis. Its narrow trailing gap includes the inset already around the dots. */
+body.is-phone
+  .buba-base-list-row.mod-phone.is-two-lines
+  .buba-base-phone-fields
+  > .buba-base-metadata-overflow {
+  order: 0;
+  width: calc(var(--buba-phone-status-track) + var(--buba-phone-more-before, 0px));
+  padding-inline-start: calc(var(--buba-gap) + var(--buba-phone-more-before, 0px));
+}
+body.is-phone
+  .buba-base-list-row.mod-phone.is-two-lines.has-metadata-overflow
+  .buba-base-phone-fields
+  > [data-prop] {
+  margin-inline-start: var(--size-2-1);
+}
+body.is-phone
+  .buba-base-list-row.mod-phone.is-two-lines
+  .buba-base-phone-fields
+  > [data-prop]:not(.is-metadata-hidden)
+  ~ [data-prop] {
+  margin-inline-start: var(--buba-gap-pair);
+}
+body.is-phone .buba-base-list-row.mod-phone.is-two-lines .buba-base-phone-fields > .buba-base-list-prop {
+  min-width: 0;
+  justify-content: flex-start;
+}
+/* One line: the counters stay on the page and in «Two lines». */
+body.is-phone
+  .buba-base-list-row.mod-phone:not(.is-two-lines)
+  .buba-base-list-title
+  :is(.buba-base-comment-badge, .buba-base-clip) {
+  display: none;
+}
+/* The title and structural controls center in the first track. Optional values sit below it. */
+body.is-phone .buba-base-list-row.mod-phone.is-two-lines {
+  display: grid;
+  grid-template-columns: fit-content(min(45%, var(--buba-phone-marks-limit, 45%))) minmax(0, 1fr);
+  grid-template-rows: var(--buba-phone-first, 44px) var(--buba-phone-second, 20px);
+  align-items: center;
+  column-gap: 0;
+  row-gap: 0;
+  height: calc(var(--buba-phone-first, 44px) + var(--buba-phone-second, 20px));
+}
+body.is-phone .buba-base-list-row.mod-phone:not(.is-two-lines) {
+  height: var(--buba-phone-first, 44px);
+}
+body.is-phone .buba-base-list-row.mod-phone.is-two-lines > .buba-base-list-props.mod-left {
+  grid-area: 1 / 1;
+  max-width: 100%;
+}
+body.is-phone .buba-base-list-row.mod-phone.is-two-lines > .buba-base-list-title {
+  grid-area: 1 / 2;
+  min-width: 0;
+}
+body.is-phone .buba-base-list-row.mod-phone.is-two-lines > .buba-base-phone-fields {
+  grid-area: 2 / 1 / 3 / -1;
+  column-gap: 0;
+}
+body.is-phone .buba-base-list-row.mod-phone.is-two-lines:not(:has(> .mod-left)) > .buba-base-list-title {
+  grid-column: 1 / -1;
+}
+
+/* The compact field's wrapper is transparent. Its value keeps the usual shape. */
+body.is-phone .buba-base-card-prop[data-buba-card-edit-menu] {
+  border-radius: 0;
+}
+/* Only a board checkbox extends its tap target into the surrounding space. */
+body.is-phone .buba-base-card-prop.has-check.is-editable:not(.is-held) {
+  padding: 12px;
+  margin: -12px;
+}
+body.is-phone .buba-base-card-prop.has-check.is-editable[data-type='checkbox']:not(.is-held) {
+  --buba-card-check-inset: calc((var(--buba-touch) - var(--buba-property-check)) / 2);
+  padding: var(--buba-card-check-inset);
+  margin: calc(-1 * var(--buba-card-check-inset));
+}
+
+/* Board: columns of `--buba-base-col-w` by card size; heads stick to the top, lane heads to the left. */
+.buba-base-board-scroll {
+  padding: 0 8px 24px;
+}
+.buba-base-board {
+  --buba-base-col-w: 272px;
+  --buba-base-col-gap: 8px;
+  --buba-base-col-pad: 8px;
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  min-width: 100%;
+}
+.buba-base-board.mod-size-s {
+  --buba-base-col-w: 220px;
+}
+.buba-base-board.mod-size-l {
+  --buba-base-col-w: 340px;
+}
+.buba-base-board-heads,
+.buba-base-board-tracks {
+  display: flex;
+  gap: var(--buba-base-col-gap);
+}
+.buba-base-board:not(.is-colored) {
+  position: relative;
+  isolation: isolate;
+  min-height: 100%;
+}
+.buba-base-board-tracks {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.buba-base-board-track {
+  flex: none;
+  width: var(--buba-base-col-w);
+  border-radius: var(--buba-radius-small);
+  background-color: var(--buba-board-track);
+}
+/* Cells are made only where they come on screen, each in its column's place. */
+.buba-base-lane-clip {
+  /* The clip has no virtual minimum: it can reach zero while the grid inside keeps its geometry. */
+  overflow: hidden;
+}
+.buba-base-lane-row {
+  display: grid;
+  grid-auto-columns: var(--buba-base-col-w);
+  gap: var(--buba-base-col-gap);
+  /* An empty cell's height before its cells are made: lanes below keep their place. */
+  min-height: 44px;
+}
+/* The gap folds with the lane. Its background covers the neutral tracks that run behind every lane. */
+.buba-base-lane.has-head > .buba-base-lane-clip > .buba-base-lane-row {
+  box-sizing: content-box;
+  padding-block-start: var(--buba-base-col-gap);
+  background: linear-gradient(var(--background-primary), var(--background-primary)) top / 100%
+    var(--buba-base-col-gap) no-repeat;
+}
+.buba-base-lane-row > .buba-base-column {
+  grid-row: 1;
+  grid-column: var(--buba-base-col-at);
+}
+.buba-base-board-heads {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 8px 0 6px;
+  background-color: var(--background-primary);
+}
+.buba-base-column-head,
+.buba-base-column {
+  flex: none;
+  box-sizing: border-box;
+  width: var(--buba-base-col-w);
+  border-radius: var(--buba-radius-plate);
+}
+.buba-base-column-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 8px;
+  cursor: grab;
+  user-select: none;
+}
+.buba-base.is-locked .buba-base-column-head {
+  cursor: default;
+}
+.buba-base-column-head.is-sorting {
+  transform: translateX(var(--buba-base-drag-d, 0));
+  z-index: 3;
+  box-shadow: var(--shadow-s);
+  background-color: var(--background-secondary);
+}
+.buba-base-column-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-weight: var(--font-medium);
+}
+.buba-base-column-more {
+  display: inline-flex;
+  margin-left: auto;
+  padding: 2px;
+  border-radius: var(--radius-s);
+  color: var(--icon-color);
+  cursor: pointer;
+  visibility: hidden;
+}
+.buba-base-column-head:hover .buba-base-column-more {
+  visibility: visible;
+}
+.buba-base-column-more:hover {
+  background-color: var(--background-modifier-hover);
+}
+.buba-base-column-more svg {
+  width: 14px;
+  height: 14px;
+}
+.buba-base-column {
+  position: relative;
+  padding: var(--buba-base-col-pad);
+}
+/* A dragged card's place: an accent bar between the cards (B9); the column itself gets no frame. */
+.buba-base-column.is-drop {
+  box-shadow: none;
+}
+.buba-base-drop-bar {
+  position: absolute;
+  inset-inline: var(--buba-base-col-pad);
+  top: var(--buba-base-drop-y, 0);
+  height: 3px;
+  transform: translateY(-50%);
+  border-radius: 2px;
+  background-color: var(--interactive-accent);
+  pointer-events: none;
+  z-index: 2;
+}
+/* Swimlanes, as in Linear: caret, label, count, then a thin line to the right edge. */
+.buba-base-lane-head {
+  --buba-lane-start: var(--buba-board-lane);
+  --buba-lane-wash: linear-gradient(
+    to right,
+    var(--buba-lane-start),
+    var(--background-primary) var(--buba-base-col-w)
+  );
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 35px;
+  margin-top: 6px;
+  border-radius: var(--buba-radius);
+  background-image: var(--buba-lane-wash);
+  cursor: pointer;
+  user-select: none;
+}
+.buba-base-lane-head.is-toned {
+  --buba-lane-start: color-mix(in srgb, var(--buba-base-pill) 10%, var(--background-primary));
+}
+button.buba-base-lane-inner {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  gap: 8px;
+  padding: 0 var(--buba-base-col-pad);
+  border-radius: inherit;
+  /* The sticky label keeps an opaque copy of the lane's start while the board scrolls behind it. */
+  background-color: var(--background-primary);
+  background-image: var(--buba-lane-wash);
+}
+.buba-base-lane-line {
+  flex: 1;
+  height: 1px;
+  background-color: var(--background-modifier-border);
+}
+.buba-base-board:not(.is-colored) .buba-base-lane-line {
+  background-color: var(--buba-hairline);
+}
+/* Colored columns: the column takes a tint of its option color. */
+.buba-base-board.is-colored .buba-base-column {
+  background-color: color-mix(in srgb, var(--buba-base-pill) 7%, transparent);
+}
+.buba-base-board-add {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border-radius: var(--radius-s);
+  color: var(--text-faint);
+  cursor: pointer;
+}
+.buba-base-board:not(.is-colored) .buba-base-board-add {
+  color: var(--text-muted);
+}
+.buba-base-board-add.mod-standalone {
+  width: fit-content;
+}
+.buba-base-empty-state > .buba-base-board-add {
+  margin-block-start: var(--size-4-2);
+}
+.buba-base-board-add:hover {
+  background-color: var(--background-modifier-hover);
+  color: var(--text-muted);
+}
+.buba-base-board-add svg {
+  width: 14px;
+  height: 14px;
+}
+/* «+» on the line of «New» (B10): the icon's box is its own height, centered with the text. */
+.buba-base-board-add > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.buba-base-board-add > span:last-child {
+  line-height: 14px;
+}
+
+/* Cards: the slot is the virtual item, its bottom padding the gap. */
+.buba-base-card-slot {
+  padding-bottom: 8px;
+}
+/* A transformed virtual slot rounds its displacement separately from the glyph inside the card on Windows.
+   Place the card at the virtualizer's offset in layout coordinates so both paint in the same pixel grid. */
+body.mod-windows:not(.is-phone) .buba-base-card-slot.buba-base-vitem {
+  top: var(--buba-base-y, 0);
+  transform: none;
+}
+/* The card and overlapping values use the same current surface, including hover, press and conditional tints. */
+.buba-base-card {
+  --buba-base-card-fill: var(--background-primary);
+  --buba-base-card-hover: var(--background-primary-alt);
+  --buba-fit-ground: var(--buba-base-card-fill);
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--buba-radius-plate);
+  overflow: hidden;
+  background-color: var(--buba-fit-ground);
+  cursor: pointer;
+}
+.buba-base-card.is-neutral {
+  --buba-base-card-fill: var(--buba-board-card);
+  --buba-base-card-hover: color-mix(in srgb, var(--text-normal) 3%, var(--buba-base-card-fill));
+  --buba-relation-rest-fill: color-mix(
+    in srgb,
+    var(--text-normal) var(--buba-relation-value-tint),
+    var(--buba-fit-ground)
+  );
+}
+:where(.theme-light) .buba-base-card:where(.is-neutral) {
+  box-shadow: inset 0 0 0 var(--buba-hairline-width) var(--buba-hairline);
+}
+:where(body:not(.is-phone)) .buba-base-card:hover {
+  --buba-fit-ground: var(--buba-base-card-hover);
+}
+.buba-base-card.is-neutral:is(:focus-visible, :has(:focus-visible)) {
+  outline: 2px solid var(--buba-focus);
+  outline-offset: -2px;
+}
+.buba-base-card.is-neutral .buba-chip-count {
+  background: linear-gradient(var(--buba-pill-on), var(--buba-pill-on)), var(--buba-fit-ground);
+}
+.buba-base-card.is-dragging {
+  opacity: 0.35;
+}
+.buba-base-card-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: var(--layer-dragged-item);
+  width: var(--buba-base-ghost-w);
+  transform: translate(var(--buba-base-ghost-x, 0), var(--buba-base-ghost-y, 0)) rotate(2deg);
+  pointer-events: none;
+  box-shadow: var(--shadow-l);
+  opacity: 0.95;
+}
+.buba-base-dragging,
+.buba-base-dragging * {
+  cursor: grabbing !important;
+}
+.buba-base-card-cover {
+  height: 140px;
+  background-color: var(--background-modifier-hover);
+}
+.buba-base-card-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.buba-base-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+}
+.buba-base-board.mod-size-s .buba-base-card-body {
+  gap: 4px;
+  padding: 8px 10px;
+}
+.buba-base-board.mod-size-l .buba-base-card-body {
+  gap: 8px;
+  padding: 12px 14px;
+}
+.buba-base-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 4px 8px;
+  min-width: 0;
+}
+.buba-base-card-title {
+  flex: 1 1 min-content;
+  min-width: 0;
+  display: flex;
+  font-weight: var(--font-medium);
+  color: var(--text-normal);
+}
+/* A card title wraps, as in Notion; "Wrap text" wraps the property values too. */
+/* Reserve a readable part of the name in addition to its actual icon and badges. The metadata group wraps
+   as one flex item when it cannot share that space. A long unbroken word clips at the title's own edge. */
+.buba-base-card-title .buba-base-title-text {
+  flex: 1 1 auto;
+  width: 12ch;
+  min-width: 0;
+  white-space: normal;
+}
+.buba-base-card-title .buba-base-title {
+  flex: 1;
+  align-items: flex-start;
+}
+.buba-base-card-icons {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.buba-base-card-mark-pair {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--buba-gap);
+}
+.buba-base-card-props {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+  /*                                                                */
+  color: var(--buba-text-quiet);
+}
+.buba-base-card.is-wrapped .buba-base-card-prop,
+.buba-base-card.is-wrapped .buba-base-card-prop .buba-base-pills {
+  white-space: normal;
+  flex-wrap: wrap;
+}
+/* Cards, compact lists and pins can shrink to the link's exact width. Leave room to click their editor. */
+body:not(.is-phone)
+  :is(.buba-base-card-prop, .buba-base-list-prop, .buba-base-page-hvalue).is-editable:has(> a.buba-base-url) {
+  box-sizing: border-box;
+  padding-inline-end: var(--buba-gap-group);
+}
+/* A short contact has room beside its label for taps and follows the card's normal line height. */
+body.is-phone .buba-base-card-prop:has(> a.buba-base-url) {
+  min-width: min(var(--buba-touch), 100%);
+}
+/* A wrapping value and its editor use one text measure. Native content sizing also follows split resizes. */
+.buba-base-card.is-wrapped .buba-base-card-prop > .buba-base-text,
+.buba-base-metadata-value > .buba-base-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.is-editing > textarea.buba-base-input.mod-wrap-input {
+  field-sizing: content;
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: 1lh;
+  margin: 0;
+  padding: 0;
+  resize: none;
+  overflow: hidden;
+  appearance: none;
+  border-radius: 0;
+  outline: none;
+  background: transparent !important;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.is-editing > textarea.buba-base-input.mod-wrap-input.mod-contact {
+  color: var(--text-muted);
+}
+.is-editing > textarea.buba-base-input.mod-wrap-input.is-measuring-height {
+  height: 0;
+}
+/*                                                                                                                    
+                           */
+.buba-base-card.mod-linear .buba-base-card-props {
+  font-size: var(--font-ui-smaller);
+}
+body.is-phone .buba-base-card .buba-base-card-props,
+body.is-phone :is(.buba-base-hcell[data-prop], .buba-base-cell[data-prop]:not([data-type='title'])) {
+  font-size: var(--font-ui-medium);
+  line-height: 1.3;
+}
+
+/* Sortable lists of the menus (property visibility, groups): handle, dragged row, drop line. */
+.buba-base-sort-list {
+  position: relative;
+}
+.buba-base-sort-row.is-sorting {
+  position: relative;
+  z-index: 2;
+  transform: translateY(var(--buba-base-drag-d, 0));
+  background-color: var(--background-secondary);
+  box-shadow: var(--shadow-s);
+}
+.buba-base-drag-handle {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-faint);
+  cursor: grab;
+  touch-action: none;
+}
+.buba-base-drag-handle svg {
+  width: 14px;
+  height: 14px;
+}
+/*                                                                                                                 
+                                                                                                 */
+body:not(.is-phone) :is(.buba-base-pop, .buba-base-page-editor) .buba-base-sort-row {
+  position: relative;
+}
+body:not(.is-phone) :is(.buba-base-pop, .buba-base-page-editor) .buba-base-sort-row > .buba-base-drag-handle {
+  position: absolute;
+  inset-inline-start: calc(-1 * var(--buba-pad));
+  justify-content: center;
+  width: var(--buba-pad);
+  visibility: hidden;
+}
+body:not(.is-phone)
+  :is(.buba-base-pop, .buba-base-page-editor)
+  .buba-base-sort-row:is(:hover, .is-selected, .is-sorting)
+  > .buba-base-drag-handle {
+  visibility: visible;
+}
+/* The line a dragged item of a list goes to (drag.ts `makeSortable`): the one line of rows (below), across the list
+   or, along a row of tabs, down it. */
+.buba-base-drop-line.is-x {
+  width: 2px;
+}
+.is-hidden-prop .buba-base-pop-label,
+.is-hidden-prop .buba-base-pop-icon {
+  color: var(--text-faint);
+}
+
+/* The base's icon before the view tabs (base.json `icon`). */
+/*                                                                                                                       
+                                                                                              */
+.buba-base-base-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--buba-hit-bar);
+  height: var(--buba-hit-bar);
+  border-radius: var(--buba-radius);
+  color: var(--buba-text);
+  cursor: var(--cursor);
+}
+.buba-base-base-icon:hover {
+  background-color: var(--background-modifier-hover);
+}
+.buba-base-base-icon svg {
+  width: var(--buba-icon);
+  height: var(--buba-icon);
+}
+/*                                                                                                                    
+                                                                                                                  */
+body:not(.is-phone) .buba-base-tabs > :is(.buba-base-base-icon, .buba-base-base-lock) {
+  width: var(--buba-hit);
+}
+body:not(.is-phone) .buba-base-tabs > .buba-base-base-icon + .buba-base-base-lock {
+  margin-inline-start: calc(-1 * var(--buba-gap));
+}
+body:not(.is-phone) .buba-base-tabs > :is(.buba-base-base-icon, .buba-base-base-lock):has(+ .buba-base-tab) {
+  margin-inline-end: var(--buba-gap);
+}
+/* An emoji keeps the button's box, not the 16 px icon slot of icon.css: the tabs never move (NEW-10). */
+.buba-base-tabs .buba-base-base-icon.is-emoji {
+  inline-size: var(--buba-hit-bar);
+  block-size: var(--buba-hit-bar);
+}
+.buba-base-board.no-lane-lines .buba-base-lane-line {
+  visibility: hidden;
+}
+
+/* Conditional color (rules.ts): a light tint of the rule's color, or a stripe on the left edge. */
+.buba-base-body > .buba-base-row.has-tint.mod-background,
+.buba-base-body > .buba-base-list-row.has-tint.mod-background {
+  --buba-base-row-fill: color-mix(in srgb, var(--buba-base-tint) 14%, transparent);
+  background-color: color-mix(in srgb, var(--buba-base-tint) 14%, transparent);
+}
+:where(body:not(.is-phone)) .buba-base-body > .buba-base-row.has-tint.mod-background:hover,
+:where(body:not(.is-phone)) .buba-base-body > .buba-base-list-row.has-tint.mod-background:hover {
+  --buba-base-row-fill: color-mix(in srgb, var(--buba-base-tint) 22%, transparent);
+  background-color: color-mix(in srgb, var(--buba-base-tint) 22%, transparent);
+}
+.buba-base-row.has-tint.mod-accent,
+.buba-base-list-row.has-tint.mod-accent {
+  box-shadow: inset 3px 0 0 var(--buba-base-tint);
+  /*                                                                                          */
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+/* «Lines between groups» (B12): one straight line in the group's color down its rows, no bent ends. */
+.buba-base-row.has-group-line::after,
+.buba-base-list-row.has-group-line::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 3px;
+  background-color: var(--buba-base-group-line);
+  pointer-events: none;
+}
+/*                                                                                                                   
+                                                */
+.buba-base-card.has-tint {
+  --buba-fit-ground: color-mix(in srgb, var(--buba-base-tint) 14%, var(--buba-base-card-fill));
+  --buba-base-card-hover: color-mix(in srgb, var(--buba-base-tint) 20%, var(--buba-base-card-fill));
+}
+:where(body:not(.is-phone)) .buba-base-card.has-tint:hover {
+  --buba-fit-ground: var(--buba-base-card-hover);
+}
+
+/* Rules list and editor in the view settings. */
+.buba-base-rule-swatch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background-color: var(--buba-base-tint, transparent);
+  color: var(--text-muted);
+}
+.buba-base-rule-swatch.mod-accent {
+  width: 4px;
+  border-radius: 2px;
+  margin: 0 5px;
+}
+.buba-base-rule-swatch svg {
+  width: 14px;
+  height: 14px;
+}
+.buba-base-rule-op {
+  color: var(--text-muted);
+}
+.buba-base-rule-value {
+  font-weight: var(--font-semibold);
+}
+/*                                                                 */
+.buba-base-rule-value.mod-missing {
+  color: var(--text-warning);
+  font-style: italic;
+}
+.buba-base-rule-colors {
+  padding: 2px 8px 8px;
+}
+.buba-base-rule-input-row .buba-base-picker-input {
+  flex: 1;
+  margin: 0;
+}
+.buba-base-list-row.is-aligned .buba-base-repeat-text {
+  display: none;
+}
+
+/* Phone: finger sizes (stage 7, R7-4). Rows, «New» lines and the summary row are 44 px (rows-layout.ts
+   `PHONE_HEIGHTS`); view tabs and
+   the view's buttons are 36 px, as Obsidian's own toolbar buttons beside them, and take 44 px with the band
+   around them; a checkbox cell is as wide as a finger. */
+body.is-phone .buba-base-row,
+body.is-phone .buba-base-list-row {
+  height: 44px;
+}
+body.is-phone .buba-base-body > .buba-base-add {
+  height: 44px;
+}
+body.is-phone .buba-base-row.buba-base-summary {
+  height: 44px;
+}
+/*                                                                                                                   
+                                                                                                             */
+body.is-phone .buba-base-header {
+  --buba-hit-bar: 36px;
+  --buba-button: 36px;
+  --buba-group-seg: 40px;
+  --buba-group-end: 42px;
+  --buba-new-plus: 44px;
+  --buba-new-down: 40px;
+}
+body.is-phone .buba-base-tab,
+body.is-phone .buba-base-new-btn {
+  position: relative;
+  min-height: 36px;
+  box-sizing: border-box;
+}
+body.is-phone :is(.buba-base-tab:not(.buba-bar-button), .buba-base-new-btn)::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+body.is-phone .buba-base-tab {
+  padding: 6px 12px;
+  font-size: var(--font-ui-medium);
+}
+/* «+» and «All views» are round bar buttons: no text padding, or the arrow of «All views» shrinks to 4 px (phone pass
+   11.11). */
+body.is-phone .buba-base-tab:is(.mod-add, .mod-more) {
+  padding: 0;
+}
+body.is-phone :is(.buba-bar-button, .buba-bar-seg, .buba-base-new-btn) svg {
+  width: 18px;
+  height: 18px;
+}
+body.is-phone input[type='checkbox'].buba-base-check:not(.buba-base-property-check) {
+  --checkbox-size: 20px;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+/* No row of the list has sub-items: the arrow's empty place goes back to the title (rows-layout.ts). */
+body.is-phone .buba-base-scroll:not(.has-nesting) .buba-base-nest {
+  display: none;
+}
+
+/* A row swipe reveals an action icon on the exposed side and fills its color at the action threshold. */
+.buba-base-list-row.is-swiping,
+.buba-base-list-row.is-swipe-back {
+  translate: var(--buba-base-swipe-x, 0px) 0;
+}
+/* The moving row is opaque, the page's color: a phone keeps :hover on the row the finger is on, and the hover
+   color (or a rule's tint) is see-through. A tint is laid over the page color instead. */
+.buba-base-body > .buba-base-list-row:is(.is-swiping, .is-swipe-back):not(.buba-base-add) {
+  background-color: var(--background-primary);
+}
+.buba-base-body > .buba-base-list-row.has-tint.mod-background:is(.is-swiping, .is-swipe-back) {
+  background-color: var(--background-primary);
+  background-image: linear-gradient(color-mix(in srgb, var(--buba-base-tint) 14%, transparent) 0 0);
+}
+.buba-base-list-row.is-swiping {
+  --buba-row-transitions: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .buba-base-list-row.is-swipe-back {
+    --buba-row-transitions: translate 160ms ease-out;
+  }
+}
+.buba-base-swipe-under {
+  position: absolute;
+  pointer-events: none;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--buba-base-swipe-h, 44px);
+  transform: translateY(var(--buba-base-y, 0));
+  border-radius: var(--radius-s);
+  overflow: hidden;
+}
+/* The strip fills only the exposed part of the row, keeping its color off the moving row's edges. */
+.buba-base-swipe-side {
+  --buba-base-swipe-x: inherit;
+  position: absolute;
+  width: 0;
+  max-width: 100%;
+  top: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  container: buba-base-swipe-side / inline-size;
+  visibility: hidden;
+  color: var(--text-muted);
+  background-color: var(--background-modifier-hover);
+}
+.buba-base-swipe-side.mod-done {
+  left: 0;
+}
+.buba-base-swipe-side.mod-date {
+  right: 0;
+}
+.buba-base-swipe-under.is-done .buba-base-swipe-side.mod-done {
+  visibility: visible;
+  width: max(var(--buba-base-swipe-x, 0px), 0px);
+}
+.buba-base-swipe-under.is-date .buba-base-swipe-side.mod-date {
+  visibility: visible;
+  width: max(-1 * var(--buba-base-swipe-x, 0px), 0px);
+}
+.buba-base-swipe-icon {
+  display: flex;
+}
+.buba-base-swipe-icon svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2.5;
+}
+/* A 20px icon appears once it fits with 4px of space on each side. */
+@container buba-base-swipe-side (width < 28px) {
+  .buba-base-swipe-icon {
+    visibility: hidden;
+  }
+}
+.buba-base-swipe-under.is-armed .buba-base-swipe-side.mod-done:not(.mod-reopen) {
+  color: var(--buba-person-ink);
+  background-color: var(--color-green);
+}
+.buba-base-swipe-under.is-armed .buba-base-swipe-side.mod-reopen,
+.buba-base-swipe-under.is-armed .buba-base-swipe-side.mod-date {
+  color: var(--text-on-accent);
+  background-color: var(--interactive-accent);
+}
+
+/* A phone: a column fills most of the screen and the next one peeks in. Native inertia lets a quick swipe travel
+   across several columns and a slow one stop between them. The column's «…» is always there. Cards move by «Move
+   to…» in their menu (a long press), board-layout.ts. */
+body.is-phone .buba-base-board {
+  --buba-base-col-w: min(calc(100vw - 64px), 340px);
+}
+body.is-phone .buba-base-column-head {
+  height: 44px;
+}
+body.is-phone .buba-base-column-more {
+  visibility: visible;
+  justify-content: center;
+  align-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
+body.is-phone .buba-base-column-more svg {
+  width: 18px;
+  height: 18px;
+}
+/*                                                                                                               
+                                                                                                               
+                        */
+body.is-phone .buba-base-card-cover:is(.is-preview:not(.has-preview), .is-file) {
+  display: none;
+}
+
+/* Obsidian subtracts the full keyboard height from the app frame. An active standalone phone table
+   corrects only the part already removed from the layout viewport; sheets still read the native report. */
+body.is-phone.has-buba-table-keyboard-reduction:has(
+    .workspace-leaf.mod-active
+      > .workspace-leaf-content[data-type='bases']
+      > .view-content
+      > .bases-view
+      > .buba-base
+      > .buba-base-scroll-y
+      > .buba-base-table-scroll
+  )
+  > .app-container {
+  max-height: max(
+    0px,
+    calc(
+      var(--buba-table-viewport-height) -
+        max(0px, var(--keyboard-height) - var(--buba-table-layout-reduction))
+    )
+  );
+}
+
+/* The native Bases wrapper has a fixed 60px bottom inset even above the keyboard. Keep the
+   floating navigation clearance inside the standalone table's scrollable content instead. */
+body.is-phone
+  .workspace-leaf-content[data-type='bases']
+  > .view-content
+  > .bases-view:has(> .buba-base > .buba-base-scroll-y > .buba-base-table-scroll) {
+  padding-block-end: 0;
+}
+
+/* A phone with Obsidian's floating bar at the bottom: the last rows and cards scroll out from under it
+   (`--view-bottom-spacing`, as Obsidian's own Bases views). */
+body.is-phone .workspace-leaf-content[data-type='bases'] .buba-base-scroll {
+  padding-bottom: var(--view-bottom-spacing);
+}
+
+/* A base of the module in its own tab is titled by its name alone, as a row's tab: the folders of its path
+   (`__buba-data / bases / <id>`) are Buba's inside, and on a phone took the room of the name (view.ts
+   `markOwnBaseTabs`; stage 7, review 5B R5B-9). */
+.workspace-leaf-content.buba-base-own-tab .view-header-title-parent {
+  display: none;
+}
+
+/* A phone: «Edit conditions» in a note above the view is too small a word for a finger: the whole line, 44 px
+   tall, takes the tap (R7-4). */
+body.is-phone .buba-base-note:has(.buba-base-note-link) {
+  position: relative;
+  min-height: 44px;
+  align-items: center;
+}
+body.is-phone .buba-base-note-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+/* A phone: the rest of what a finger taps in a view is 44 px too (R7-4): the view buttons by a band around them, a
+   lane's head and a column's «New» (a column's head and «…», with the board above). The base's icon and its lock
+   are as tall as the tabs: a band round the icon was cut off by its slot, which clips what it draws (icon.css), so
+   a tap beside the 24 px icon went to the strip (audit 31.10); the slot itself grows round the same icon and the
+   lock's to 32 px, both icons and the tabs staying where they stood. */
+body.is-phone .buba-base-tabs .buba-base-base-icon {
+  width: 36px;
+  height: 36px;
+  margin-inline: -6px 6px;
+}
+body.is-phone .buba-base-tabs .buba-base-base-lock {
+  justify-content: center;
+  min-width: 32px;
+  height: 36px;
+  margin-inline: -3px 1px;
+}
+/* The marks of a row's comments and files (22–24 × 16 px) and a table row's sub-items arrow (18 px) take a finger
+   from a band round them: a mark's reaches 36 px, the arrow's the row's height and the cell's left edge. */
+body.is-phone :is(.buba-base-comment-badge, .buba-base-clip) {
+  position: relative;
+}
+body.is-phone :is(.buba-base-comment-badge, .buba-base-clip)::after {
+  content: '';
+  position: absolute;
+  inset: -10px -6px;
+}
+/*                                                                                                                 
+                                                                                                                 
+                                                                                             */
+body.is-phone .buba-base-row .buba-base-title {
+  position: relative;
+  overflow: visible;
+}
+body.is-phone .buba-base-row .buba-base-title::after {
+  content: '';
+  position: absolute;
+  inset: calc((100% - var(--buba-touch)) / 2) 0;
+}
+body.is-phone .buba-base-row .buba-base-nest-arrow {
+  position: relative;
+}
+/* The disclosure and the title have separate actions. Put the button and its touch area above the title's. */
+body.is-phone .buba-base-row button.buba-base-nest-arrow {
+  z-index: 1;
+}
+body.is-phone .buba-base-row .buba-base-nest-arrow::after {
+  content: '';
+  position: absolute;
+  inset: -13px -4px -13px -10px;
+}
+body.is-phone .buba-base-header .buba-bar-button::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+body.is-phone .buba-base-lane-head,
+body.is-phone .buba-base-board-add {
+  min-height: 44px;
+}
+
+/* A phone: Obsidian's own toolbar buttons beside ours («Display», filter, search) take 44 px in height by a band too;
+   side by side 4 px apart, their bands meet at 40 px wide without overlapping (R7-4). The band belongs to the
+   button inside the item, which holds Obsidian's tap: on the item, it covered the button, and a tap on «Display»
+   or «Search» fell on the item and did nothing (audit 31.10). */
+body.is-phone .buba-base-header .bases-toolbar-item > .text-icon-button {
+  position: relative;
+  overflow: visible;
+}
+body.is-phone .buba-base-header .bases-toolbar-item > .text-icon-button::after {
+  content: '';
+  position: absolute;
+  inset: -6px -4px;
+}
+
+/*                                                                                                                   
+                                                                                                                    
+                                                                                                                              
+                 */
+body.is-phone .bases-header.buba-base-header .bases-toolbar > .bases-toolbar-display-menu {
+  display: none !important;
+}
+body.is-phone .bases-header.buba-base-header .bases-toolbar > .buba-base-new-group {
+  margin-inline-start: auto;
+}
+/*                                                                                                                
+                                                                                                                    
+                                                                                                                            
+                                                                                            */
+body.is-phone
+  :is(.workspace-leaf-content[data-type='bases'], .buba-base-page-tab-view.mod-base)
+  .bases-header.buba-base-header {
+  padding-inline: var(--buba-gap-group);
+}
+/*                                                                                                          */
+body.is-phone .bases-header.buba-base-header .bases-toolbar {
+  column-gap: 0;
+}
+body.is-phone
+  .workspace-leaf-content[data-type='bases']
+  .bases-header.buba-base-header
+  .bases-toolbar
+  > .buba-base-tool-btn:not(.buba-base-more) {
+  margin-inline-start: 0;
+}
+body.is-phone .workspace-leaf-content[data-type='bases'] .buba-base-header .buba-base-tabs {
+  flex-basis: calc(100% + 32px);
+  margin: -4px -16px;
+  padding: 4px 16px;
+  scroll-padding-inline: 16px 96px;
+}
+body.is-phone .workspace-leaf-content[data-type='bases'] .buba-base-header .buba-base-tabs-end {
+  padding-inline-end: 16px;
+}
+body.is-phone .workspace-leaf-content[data-type='bases'] .buba-base-tabs .buba-base-base-icon {
+  margin-inline: -8px 4px;
+}
+
+/* A base locked against edits (base.json `locked`, audit item 14): no «New» anywhere, boxes and checks do not
+   toggle (a click falls to the cell, which says the base is locked), and a lock stands after the base's icon. */
+.bases-header.buba-base-header.is-buba-base-locked :is(.buba-base-new-btn, .buba-base-quick-btn),
+.buba-base.is-base-locked :is(.buba-base-add, .buba-base-board-add, .buba-base-hcell.mod-plus) {
+  display: none !important;
+}
+.buba-base.is-base-locked :is(.buba-base-check, input[type='checkbox']),
+.buba-base-page.is-base-locked :is(.buba-base-check, input[type='checkbox']) {
+  pointer-events: none;
+}
+.workspace-leaf-content.is-buba-base-title-locked .view-header-title {
+  pointer-events: none;
+}
+.buba-base-base-lock {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--buba-hit-bar);
+  height: var(--buba-hit-bar);
+  padding: 0;
+  color: var(--buba-text-quiet);
+}
+.buba-base-base-lock svg {
+  width: var(--buba-icon);
+  height: var(--buba-icon);
+}
+
+/* The «Groups» head of the group page (B6): «Reset» and «Hide all / Show all» on the right, as Notion. */
+.buba-base-groups-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.buba-base-groups-head > span:first-child {
+  flex: 1;
+}
+.buba-base-groups-links {
+  display: inline-flex;
+  gap: 8px;
+}
+.buba-base-groups-link {
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.buba-base-groups-link:hover {
+  color: var(--text-normal);
+}
+
+/* Sub-items on a board card (B13): the number of them «↳ 12», or one fitted line of links. */
+.buba-base-board button:is(.buba-base-card-subcount, .buba-base-card-subitem) {
+  height: auto;
+  padding: 2px 4px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  justify-content: flex-start;
+}
+.buba-base-board button:is(.buba-base-card-subcount, .buba-base-card-subitem):hover {
+  background: var(--background-modifier-hover);
+}
+.buba-base-card-subcount {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  align-self: flex-start;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+.buba-base-card-subitems.buba-relation-chips {
+  --buba-child-link-min: 24px;
+  display: flex;
+  flex-flow: row nowrap;
+  align-items: center;
+  position: relative;
+  min-width: 0;
+  /* Keep one chip line before and after the width-dependent links are fitted. */
+  min-block-size: var(--buba-relation-height);
+  gap: var(--buba-gap);
+}
+.buba-base-card-subitems > .buba-base-rel {
+  flex: none;
+  min-width: var(--buba-child-link-min);
+}
+.buba-base-card-subitems > .buba-base-rel:first-child {
+  max-width: var(--buba-first-child-width, 100%);
+}
+.buba-base-card-subitems > .buba-base-rel.is-measuring {
+  position: absolute;
+  width: max-content;
+  max-width: none;
+  visibility: hidden;
+}
+.buba-base-card-subitems.buba-relation-chips > [hidden],
+.buba-base-card-subitems > .is-more .buba-base-card-subicon {
+  display: none;
+}
+.buba-base-card-subitems > button.buba-base-card-subcount.is-more {
+  justify-content: center;
+  flex: none;
+  width: var(--buba-child-count-width);
+  height: var(--buba-relation-height);
+  border: var(--buba-hairline-width) solid var(--buba-hairline);
+  border-radius: var(--buba-radius-pill);
+  background-color: var(--buba-relation-rest-fill);
+  font: inherit;
+  font-size: var(--buba-relation-font);
+  font-variant-numeric: tabular-nums;
+}
+body.is-phone .buba-base-card-body .buba-base-card-subitems > :not([hidden]),
+body.is-phone .buba-base-card-body > .buba-base-card-subcount {
+  min-height: var(--buba-touch);
+}
+button.buba-base-card-subitem {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 2px 4px;
+  margin-inline: -4px;
+  border-radius: var(--radius-s);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+button.buba-base-card-subitem:hover {
+  background-color: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+.buba-base-card-subicon {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-faint);
+}
+.buba-base-card-subicon svg {
+  width: 12px;
+  height: 12px;
+}
+.buba-base-card-subtitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/*                                                                                                                */
+
+.buba-base {
+  /* The margin left of the rows: the grip that drags a row and the checkbox that chooses it (A3). */
+  --buba-base-gutter: 44px;
+}
+body.is-phone .buba-base {
+  --buba-base-gutter: 0px;
+}
+.buba-base-gutter {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(-1 * var(--buba-base-gutter));
+  width: var(--buba-base-gutter);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  padding-right: 6px;
+  box-sizing: border-box;
+}
+:is(.buba-base-table, .buba-base-sticky-head.mod-table) .buba-base-gutter {
+  position: relative;
+  inset: auto;
+  flex: 0 0 var(--buba-base-gutter);
+  background: var(--background-primary);
+}
+.buba-base-table-scroll.is-scrolled-x .buba-base-gutter,
+.buba-base-sticky-head.mod-table .buba-base-gutter {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 2;
+}
+.buba-base-table-scroll.is-scrolled-x .buba-base-grip {
+  visibility: hidden;
+}
+.buba-base-table :is(.buba-base-group-head, .buba-base-add) {
+  padding-inline-start: calc(var(--buba-base-gutter) + 10px + var(--buba-base-add-indent, 0px));
+}
+/* With a pointer the margin shows under it; while rows are chosen every checkbox shows, the grips only on hover.
+   Nothing hovers on an iPad or a touch screen: there the margin shows on every row, the grip and the box where a
+   finger finds them (a tap on a row opens it, so a margin shown only under a pointer was out of a finger's reach). */
+@media (hover: hover) {
+  /*                                                                                                               
+                                                                                                                  
+                                                                                                         */
+  body:not(.is-tablet) .buba-base-gutter > :is(.buba-base-gutter-check, .buba-base-grip) {
+    opacity: 0;
+    pointer-events: none;
+  }
+  body:not(.is-tablet) :is(.buba-base-row, .buba-base-list-row):hover > .buba-base-gutter > *,
+  body:not(.is-tablet) .buba-base-gutter-check:is(:checked, :indeterminate, :focus-visible),
+  body:not(.is-tablet) .buba-base.has-selection .buba-base-gutter-check {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+.buba-base-grip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 22px;
+  border-radius: var(--radius-s);
+  color: var(--text-faint);
+  cursor: grab;
+  /* A finger on the grip drags the row, not the list. */
+  touch-action: none;
+}
+.buba-base-grip:hover {
+  color: var(--text-muted);
+  background-color: var(--background-modifier-hover);
+}
+.buba-base-grip svg {
+  width: 14px;
+  height: 14px;
+}
+input[type='checkbox'].buba-base-gutter-check {
+  /*                                                                                                */
+  --checkbox-size: var(--buba-check);
+  margin: 0;
+  flex: none;
+  cursor: pointer;
+}
+/* A tablet shows every selection check, so give its idle outline a quieter color (G02 review R3). */
+.buba-base-gutter-check {
+  --buba-check-idle: var(--background-modifier-border-hover);
+  --buba-check-idle-hover: var(--text-faint);
+}
+/* A row carried by its grip stays in its place dimmed, as a finger's on a phone (rows-touch.css) and a block in
+   Notion (G02 review R3). */
+.buba-base-body
+  > :is(.buba-base-row:not(.buba-base-summary, .buba-base-add), .buba-base-list-row:not(.buba-base-add)) {
+  transition: var(--buba-row-transitions, background-color var(--buba-row-state-duration) var(--buba-ease));
+}
+.buba-base-gutter > :is(.buba-base-gutter-check, .buba-base-grip) {
+  transition: opacity var(--buba-row-state-duration) var(--buba-ease);
+}
+.buba-base-body > .buba-base-row.is-carried,
+.buba-base-body > .buba-base-list-row.is-carried {
+  opacity: 0.35;
+}
+.buba-base-head .buba-base-gutter {
+  border: none;
+}
+/* Chosen rows and cards: the accent's light fill, as Obsidian's chosen files. */
+.buba-base-body > .buba-base-row.is-selected,
+.buba-base-body > .buba-base-list-row.is-selected,
+.buba-base-body > .buba-base-row.is-selected:hover,
+.buba-base-body > .buba-base-list-row.is-selected:hover,
+.buba-base-card.is-selected {
+  --buba-base-row-fill: var(--background-modifier-active-hover);
+  background-color: var(--background-modifier-active-hover);
+}
+/*                                                                                                                
+                                                                             */
+.buba-base-body > .buba-base-list-row.is-selected,
+.buba-base-body > .buba-base-list-row.is-selected:hover {
+  border-block: 1px solid transparent;
+  background-clip: padding-box;
+}
+
+/* «Freeze up to column» (audit 31.10, as in Notion): the first columns of a table stay at its left edge while it
+   scrolls sideways. They are opaque, so the scrolled columns pass under them, and the row's own fill — hover, a
+   choice, a rule's tint — is laid over that ground as on the rest of the row (the same selectors as the fills). */
+.buba-base-row > .buba-base-cell.is-frozen {
+  position: relative;
+  z-index: 1;
+  background-color: var(--background-primary);
+  background-image: linear-gradient(
+    var(--buba-base-row-fill, transparent),
+    var(--buba-base-row-fill, transparent)
+  );
+}
+.buba-base-table .buba-base-gutter {
+  background-image: linear-gradient(
+    var(--buba-base-row-fill, transparent),
+    var(--buba-base-row-fill, transparent)
+  );
+}
+/*                                                                                                                
+                                                                                                                
+                                                                                                                    */
+.buba-base-scroll.is-scrolled-x .buba-base-row > .buba-base-cell.is-frozen {
+  position: sticky;
+  left: var(--buba-base-freeze-left, 0px);
+}
+.buba-base-head > .buba-base-hcell.is-frozen:hover {
+  --buba-base-row-fill: var(--background-modifier-hover);
+}
+/* The row's stripe — a rule's accent, a group's line — on the first frozen column, which covers the row's edge. */
+.buba-base-row.has-tint.mod-accent > .buba-base-cell.is-frozen-first {
+  box-shadow: inset 3px 0 0 var(--buba-base-tint);
+}
+.buba-base-row.has-group-line > .buba-base-cell.is-frozen-first {
+  box-shadow: inset 3px 0 0 var(--buba-base-group-line);
+}
+/*                                                                                                                  
+                                                                                                                        
+                                                                                                                    */
+.buba-base-select-bar {
+  position: absolute;
+  top: var(--buba-base-select-top, 0);
+  left: var(--buba-base-select-left, var(--buba-base-gutter));
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: var(--buba-gap);
+  box-sizing: border-box;
+  height: var(--buba-bar);
+  max-width: calc(100% - var(--buba-base-gutter));
+  padding: var(--buba-gap);
+  border: var(--buba-hairline-width) solid var(--buba-hairline);
+  border-radius: var(--buba-radius-pill);
+  background-color: var(--background-primary);
+  box-shadow: var(--shadow-s);
+  font-size: var(--buba-size);
+  overflow: hidden;
+}
+.buba-base-select-count {
+  padding: 0 var(--buba-pad) 0 var(--buba-gap);
+  color: var(--buba-accent);
+  font-weight: var(--buba-weight-name);
+  white-space: nowrap;
+}
+.buba-base-select-bar .buba-base-select-btn {
+  --icon-size: var(--buba-icon);
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--buba-gap);
+  height: var(--buba-button);
+  padding: 0 var(--buba-button-side) 0 var(--buba-pad);
+  border: none;
+  border-radius: var(--buba-radius-pill);
+  box-shadow: none;
+  background-color: transparent;
+  color: var(--buba-text);
+  font-size: var(--buba-size);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.buba-base-select-bar .buba-base-select-btn.mod-icon {
+  justify-content: center;
+  width: var(--buba-button);
+  padding: 0;
+  color: var(--buba-text-quiet);
+}
+.buba-base-select-bar .buba-base-select-btn.is-disabled {
+  opacity: 0.4;
+}
+.buba-base-select-bar .buba-base-select-btn:hover {
+  color: var(--buba-text);
+  background-color: var(--buba-pill-hover);
+}
+.buba-base-select-bar .buba-base-select-btn.is-danger:hover {
+  color: var(--text-error);
+}
+.buba-base-select-icon {
+  display: inline-flex;
+  color: var(--buba-text-quiet);
+}
+.buba-base-select-icon svg,
+.buba-base-select-btn > svg {
+  width: var(--buba-icon);
+  height: var(--buba-icon);
+}
+.buba-base-select-edit {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+/* «Edit property» of a row's menu: the editor stands where the menu was opened. */
+.buba-base-edit-at {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+  visibility: hidden;
+}
+/* The phone's card menu edits a text or number without taking room from the card's compact values. */
+.buba-base-card-value-control {
+  padding: var(--buba-gap-pair);
+}
+.buba-base-pop.mod-sheet.buba-base-card-value-editor .buba-base-input {
+  min-height: var(--buba-touch);
+  font-size: var(--font-ui-medium);
+  line-height: 1.3;
+}
+/* Rows dragged: their title or number by the pointer, a line where they go, a base they go to lit. */
+.buba-base-row-drag-status {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+
+.buba-base-caret-mirror {
+  position: fixed;
+  top: 0;
+  left: -10000px;
+  visibility: hidden;
+  pointer-events: none;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.buba-base-list-props.buba-base-list-font-sample {
+  position: absolute;
+  visibility: hidden;
+  width: max-content;
+  max-width: none;
+}
+
+/* Over the drop line, as a finger's row (rows-touch.css): what is carried is never drawn under where it goes. */
+.buba-base-row-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: calc(var(--layer-dragged-item) + 1);
+  max-width: 280px;
+  padding: 4px 10px;
+  border-radius: var(--radius-s);
+  background-color: var(--background-secondary-alt);
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.buba-base-drop-line {
+  position: fixed;
+  z-index: var(--layer-dragged-item);
+  height: 2px;
+  background-color: var(--interactive-accent);
+  pointer-events: none;
+}
+/* A sorted view: the group a row carried goes to, lit as a whole — its sort sets the row's place there, so no line
+   between its rows (G02 review R4), as Notion lights a group. Under the row carried, as the line. */
+.buba-base-drop-group {
+  position: fixed;
+  z-index: var(--layer-dragged-item);
+  border-radius: var(--radius-s);
+  background-color: var(--background-modifier-active-hover);
+  box-shadow: 0 0 0 1px var(--interactive-accent) inset;
+  pointer-events: none;
+}
+.buba-base.is-drop-target,
+.buba-section-row.is-drop-target {
+  background-color: var(--background-modifier-active-hover);
+}
+/* The title edited in place (A1, A2): a field over the cell, a bit wider than it, as in Notion. */
+.buba-base-cell.is-title-editing,
+.buba-base-list-title.is-title-editing {
+  overflow: visible;
+}
+.buba-base-list-title {
+  position: relative;
+}
+.buba-base-title-edit-slot {
+  position: relative;
+  display: grid;
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: 1lh;
+}
+.buba-base-list-title.is-title-editing > .buba-base-title {
+  flex: 0 1 auto;
+}
+.buba-base-list-title.is-title-editing .buba-base-title-edit-slot {
+  flex: 0 1 auto;
+}
+.buba-base-title-edit-slot > .buba-base-title-text {
+  visibility: hidden;
+}
+.buba-base-title-edit-slot > .buba-base-title-input {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: none !important;
+  border-radius: var(--buba-radius-small);
+  background: var(--buba-field) !important;
+  box-shadow: none !important;
+  color: inherit;
+  font: inherit;
+}
+.buba-base-title-edit-slot > .buba-base-title-input:focus {
+  outline: none;
+}
+/* In a desktop list editing replaces the words, with the same ground as their surrounding row. */
+body:not(.is-phone) .buba-base-list-title .buba-base-title-text {
+  white-space: pre;
+}
+body:not(.is-phone) .buba-base-list-title .buba-base-title-edit-slot > .buba-base-title-input {
+  background: transparent !important;
+}
+body:not(.is-phone) .buba-base-cell[data-type='title'] .buba-base-title-edit-slot > .buba-base-title-input {
+  background: transparent !important;
+}
+/* Cover the underlying action, including its label, even when the normal hover fill is translucent. */
+.buba-base-pending-row {
+  z-index: 2;
+  background-image:
+    linear-gradient(var(--buba-base-row-fill, transparent), var(--buba-base-row-fill, transparent)),
+    linear-gradient(var(--background-primary), var(--background-primary));
+}
+body:not(.is-phone) .buba-base-cell[data-type='title'] {
+  container: buba-table-title / inline-size;
+}
+/* The action floats over long titles unless there is a discussion badge sharing the cell. */
+.buba-base-cell > button.buba-base-open.mod-table {
+  display: flex;
+  right: auto;
+  inset-inline-end: 6px;
+  gap: 4px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100% - 12px);
+  height: 26px;
+  padding: 0 6px;
+  border: 0;
+  box-shadow: none;
+  background-color: var(--background-secondary);
+  font-size: var(--font-ui-smaller);
+  opacity: 0;
+  pointer-events: none;
+}
+/* Leave the title and its discussion badge in their own track. Reserving the button's space
+   before hover keeps the badge under the pointer when the button appears. */
+.buba-base-cell:has(> .buba-base-title > .buba-base-comment-badge) > button.buba-base-open.mod-table {
+  position: static;
+  flex: none;
+  margin-inline: auto -4px;
+  transform: none;
+}
+.buba-base-cell:is(:hover, .is-title-editing) > button.buba-base-open.mod-table,
+.buba-base-cell > button.buba-base-open.mod-table:focus,
+.buba-base.is-cursor-active.is-kbd:focus .buba-base-cell.has-focus > button.buba-base-open.mod-table {
+  opacity: 1;
+  pointer-events: auto;
+}
+.buba-base-cell > button.buba-base-open.mod-table:hover {
+  background-image: linear-gradient(var(--background-modifier-hover), var(--background-modifier-hover));
+}
+.buba-base-cell > button.buba-base-open.mod-table:focus-visible {
+  outline: var(--buba-hairline-width) solid var(--buba-focus);
+  outline-offset: 1px;
+}
+.buba-base-open.mod-table > svg {
+  flex: none;
+}
+.buba-base-open-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* While typing, keep the original compact slot so that the action cannot cover the caret or draft. */
+.buba-base-cell.is-title-editing > button.buba-base-open.mod-table {
+  position: static;
+  flex: 0 0 22px;
+  margin-inline-start: auto;
+  padding-inline: 0;
+  transform: none;
+}
+.is-title-editing > .buba-base-open.mod-table > .buba-base-open-label {
+  display: none;
+}
+/* A narrow track (also at very large UI font sizes) still has the icon and the button's accessible name. */
+@container buba-table-title (inline-size < calc(24px + 4em)) {
+  .buba-base-cell > button.buba-base-open.mod-table {
+    width: 26px;
+    padding-inline: 0;
+  }
+  .buba-base-open-label {
+    display: none;
+  }
+}
+@container buba-table-title (inline-size < calc(60px + 6em)) {
+  .buba-base-title:has(> .buba-base-comment-badge) + button.buba-base-open.mod-table {
+    width: 26px;
+    padding-inline: 0;
+  }
+  .buba-base-title:has(> .buba-base-comment-badge) + button.buba-base-open.mod-table > .buba-base-open-label {
+    display: none;
+  }
+}
+.has-expanded .buba-base-list-row:not(.is-expanded) .buba-base-open.mod-list {
+  visibility: hidden;
+}
+/* «Edit» in a list row: an empty property is its grey name, to click and set (A10). */
+.buba-base-add-prop {
+  color: var(--text-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* An open base: the open lock is quiet until hovered (C12). */
+.buba-base-base-lock:not(.is-locked) {
+  color: var(--text-faint);
+}
+.buba-base-base-lock:not(.is-locked):hover {
+  color: var(--icon-color-hover);
+}
+.buba-base-add-prop::before {
+  content: '+ ';
+}
+/* A value takes the row's whole height: a click a little off the value still edits it (A6). */
+.buba-base-list-row.is-aligned .buba-base-list-props > .buba-base-list-prop.is-editable {
+  align-self: stretch;
+  height: auto;
+}
+/* Density of a list (A11). */
+body:not(.is-phone) .buba-base-list[data-density='compact'] > .buba-base-list-row:not(.buba-base-add) {
+  height: 28px;
+}
+body:not(.is-phone) .buba-base-list[data-density='spacious'] > .buba-base-list-row:not(.buba-base-add) {
+  height: 40px;
+}
+body:not(.is-phone) .buba-base-list[data-density='compact'] .buba-base-list-props,
+body:not(.is-phone) .buba-base-list[data-density='compact'] .buba-base-list-prop {
+  height: 24px;
+}
+/* A column of a status, priority or checkbox narrowed to its mark (A8): the name on hover, the mark centred. */
+.buba-base-cell.is-mark-only {
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
+}
+.buba-base-hcell.is-mark-only .buba-base-head-name,
+.buba-base-cell.is-mark-only[data-type='priority'] .buba-base-status-label {
+  display: none;
+}
+/* A configured status label uses whatever space is left beside the mark, even in a narrow column. */
+.buba-base-cell.is-mark-only[data-type='status']:has(.buba-base-status-label) {
+  justify-content: flex-start;
+  padding-inline: var(--size-2-1);
+}
+/* The thread of a row over the view (A9): the comments of the row page, in a window at its mark. */
+.buba-base-comment-badge {
+  cursor: pointer;
+}
+.buba-base-thread-pop {
+  padding: 0;
+}
+
+/*                                                                                                                
+                                                                                                                   
+                                                                                            */
+.buba-base-row:not(.buba-base-summary) > .buba-base-cell:is(:first-child, .buba-base-gutter + *) {
+  border-left: 1px solid var(--background-modifier-border);
+}
+.buba-base-head > .buba-base-hcell {
+  border-right-color: transparent;
+}
+.buba-base-row.buba-base-head > .buba-base-hcell:is(:first-child, .buba-base-gutter + *) {
+  border-left-color: transparent;
+}
+.buba-base.no-vertical-lines .buba-base-row > .buba-base-cell {
+  border-right-color: transparent;
+  border-left-color: transparent;
+}
+.buba-base .buba-base-row:not(.buba-base-summary) > .buba-base-cell.is-frozen-last {
+  border-inline-end-color: var(--background-modifier-border-hover);
+}
+.buba-base-resize:hover,
+.buba-base-resize:active {
+  background: linear-gradient(
+    to right,
+    transparent 2px,
+    var(--interactive-accent) 2px,
+    var(--interactive-accent) 4px,
+    transparent 4px
+  );
+}
+
+/*                                                                                                                 
+                                                                                                                 
+                                                                               */
+.buba-base-list-row.is-aligned .buba-base-list-props > .buba-base-list-prop.mod-hug {
+  flex: none;
+  width: auto;
+  min-width: 0;
+  max-width: var(--buba-base-hug-max, 240px);
+  justify-content: flex-end;
+  overflow: hidden;
+}
+.buba-base-list-row.is-aligned .buba-base-list-prop.mod-hug > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*                                                                                                                  
+                                                                                                                       
+                  */
+.buba-base-cell > .buba-chip-row.is-fill,
+.buba-base-card-prop > .buba-chip-row.is-fill {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.buba-base-card-props > .buba-base-card-prop.mod-labels {
+  flex: 1 1 100%;
+  max-width: 100%;
+}
+/* A board relation owns the card's available line, rather than dividing 220px between all its links. */
+.buba-base-card-props > .buba-base-card-prop.mod-relations {
+  flex: 1 1 100%;
+  max-width: 100%;
+}
+.buba-base-card:not(.is-wrapped) .buba-base-card-prop.mod-relations > .buba-base-pills.buba-relation-chips {
+  flex-wrap: nowrap;
+}
+.buba-base-card-prop.mod-relations .buba-base-rel {
+  flex-shrink: 0;
+}
+/* Global Search can open beside a Buba base. Reserve its native trailing Aa button
+   on the empty field only; Obsidian owns the input, queries and case sensitivity. */
+.workspace:has(.workspace-split.mod-root .buba-base)
+  .workspace-leaf-content[data-type='search']
+  .global-search-input-container:has(> .input-right-decorator)
+  > input[type='search']:placeholder-shown {
+  padding-inline-end: calc(var(--input-height) + var(--size-4-1));
+}

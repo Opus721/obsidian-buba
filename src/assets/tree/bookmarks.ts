@@ -1,18 +1,17 @@
-// "Bookmarks" at the top of Buba's tree: Obsidian's own bookmarks, as Notion's "Favorites" above its pages
-// (word of the owner 27.10 21:59; the order of the tree's sections agreed with the databases module: bookmarks,
-// databases, tags, folders). They are added and removed with Obsidian's own "Bookmark…" (in the tile menu too)
-// and kept by its core plugin, so they sync and stay in Obsidian's Bookmarks pane. The item is one row, without
-// a list under it: a press opens the bookmarks in the Buba grid as a folder, bookmarked folders as folder tiles
-// first, then the files, with sorting, filter and tile size, images and video in Buba's viewer (word of the
-// owner 28.10 08:30). The item is in the tree only while there is a bookmark.
+//                                                                                                            
+//                                                                                                                                                                                                 
+//                                                                                                              
+//                                                                                                              
+//                                                                                                          
+//                                                                            
 import type { Plugin } from 'obsidian';
 import { bookmarkedPaths } from '../../core/bookmarks/parse.ts';
 import { t } from '../../core/i18n/dict/tree.ts';
 import { watchBookmarks } from '../../platform/bookmarks.ts';
 import type { BubaAssets } from '../api.ts';
 
-/** Place of "Bookmarks" among the tree's items: the very top. */
-const ORDER = 10;
+/** Place of "Bookmarks" in the "Files" section: under "All files" (50). */
+const ORDER = 60;
 
 const SOURCE = { kind: 'bookmarks' } as const;
 

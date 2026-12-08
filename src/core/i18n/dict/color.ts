@@ -1,4 +1,4 @@
-// Labels of the color window (src/assets/color).
+// Labels of the color window (src/platform/color/picker.ts).
 import { translator, type Dictionary } from '../index.ts';
 
 const en = {
@@ -10,12 +10,18 @@ const en = {
   colorBlue: 'Blue',
   colorPurple: 'Purple',
   colorPink: 'Pink',
+  colorRaspberry: 'Raspberry',
+  colorLightPink: 'Light pink',
+  colorFuchsia: 'Fuchsia',
+  themeColor: '{color} (theme color)',
+  sourceThemeColor: '{color} (from theme colors)',
   noColor: 'No color',
   groupPalette: 'Palette',
   groupPinned: 'Pinned',
   groupRecent: 'Recent',
   groupCustom: 'Custom color',
   colorWell: 'Color picker',
+  colorHue: 'Hue',
   hexHint: 'Use {format}: six characters 0–9 and a–f',
   copyHex: 'Copy HEX',
   pin: 'Pin',
@@ -41,12 +47,18 @@ export const strings: Dictionary<typeof en> = {
     colorBlue: 'Синий',
     colorPurple: 'Фиолетовый',
     colorPink: 'Розовый',
+    colorRaspberry: 'Малиновый',
+    colorLightPink: 'Светло-розовый',
+    colorFuchsia: 'Фуксия',
+    themeColor: '{color} (цвет темы)',
+    sourceThemeColor: '{color} (из цветов темы)',
     noColor: 'Без цвета',
     groupPalette: 'Палитра',
     groupPinned: 'Закреплённые',
     groupRecent: 'Последние',
     groupCustom: 'Свой цвет',
     colorWell: 'Палитра',
+    colorHue: 'Оттенок',
     hexHint: 'Нужно {format}: шесть знаков 0–9 и a–f',
     copyHex: 'Копировать HEX',
     pin: 'Закрепить',

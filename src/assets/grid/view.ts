@@ -34,28 +34,46 @@ import {
   typesKey,
   type TypeShown,
 } from '../../core/filter/file-types.ts';
+import {
+  applySections,
+  chosen,
+  choiceKey,
+  choiceLabels,
+  NO_CHOICE,
+  withSection,
+  type FilterChoice,
+  type GridFilterSection,
+} from '../../core/filter/grid-filter.ts';
 import { lookOf, sameLook } from '../../core/layout/place-views.ts';
 import type { CoverFrame, FolderLooks } from '../../core/storage/types.ts';
 import { coverInFront, type BubaSettings } from '../../core/settings/settings.ts';
 import { gridItems, keepsPlace, type GridItem } from '../../core/sort/grid-items.ts';
+import { RedrawPace, windowClock } from '../../core/layout/redraw-pace.ts';
 import { BATCH_FRAME_MS, batchRunning, onBatchEnd } from '../../platform/files/batch.ts';
-import { pathsVersionOf, type FileIndex, type FileRecord } from '../../platform/files/file-index.ts';
+import {
+  changedPathsOf,
+  pathsVersionOf,
+  touchesFolder,
+  type FileIndex,
+  type FileRecord,
+} from '../../platform/files/file-index.ts';
+import { renamesOf, type Renames } from '../../platform/files/folder-renames.ts';
 import { vaultFileIndex } from '../../platform/files/vault-index.ts';
 import { onSettingsChange, settingsOf } from '../../platform/settings.ts';
+import { pressFill } from '../../platform/ui/press.ts';
 import type { BubaAssets, BubaGridView, FolderSource, GridSourceProvider } from '../api.ts';
+import { pinRootOf } from '../tree/pin-root.ts';
 import { seriesTile } from './click-series.ts';
 import { FolderFaces, isCoverFile } from './folder-faces.ts';
 import { isNavigationStep } from './navigation.ts';
 import { placeKeyOf, placeViewsOf, shownSource, type PlaceMemory, type Shown } from './place-views.ts';
 import { TileGrid, type TilePlace, type TileRect } from './tiles.ts';
+import type { TypeFilter } from './type-filter.ts';
 import { lookMenu, paneMenu, renderToolbar, type LookControls, type ToolbarContext } from './toolbar.ts';
 import './grid.css';
 
 // The view type lives in the core: the commands module takes it from there, `src/assets/index.ts` from here.
 export { GRID_VIEW_TYPE };
-
-type Renames = readonly (readonly [string, string])[];
-const folderRenames = new WeakMap<Plugin, Renames>();
 
 /**
  * "File type": checked types are remembered per tab, that is per leaf, not per view. A double click on a note
@@ -64,8 +82,13 @@ const folderRenames = new WeakMap<Plugin, Renames>();
  * those to the layout and history, and the choice would survive a restart; after a restart leaves are new and
  * have no choice. A new tab is a new leaf without a filter; a closed leaf leaves the memory with its choice.
  */
+/** What the view adds to «File type» for the modules' sections of «Filter». */
+type TypeFilterParts = Pick<TypeFilter, 'sections' | 'sectionNames' | 'options' | 'setSection' | 'clear'>;
+
 interface TypeMemory {
   types: ReadonlySet<string>;
+  /*                                                                                          */
+  extra: FilterChoice;
   keep: boolean;
   place: string | null;
 }
@@ -78,26 +101,6 @@ function placeOf(value: unknown): TilePlace | null {
   return typeof path === 'string' && typeof offset === 'number' && Number.isFinite(offset)
     ? { path, offset }
     : null;
-}
-
-/**
- * Folder renames `[from, to]` in order, one list per plugin, tracked from module load
- * (`registerGridSources`): a tab back/forward step carries the folder under its old name, and Obsidian does
- * not write tab history to the layout. Not on the view: a tab that moved from the grid to a note builds a new
- * view on "Back", and after a restart Obsidian does not build a tab behind the active one until it is first
- * shown (`leaf.isDeferred`); renames made meanwhile must not be lost.
- */
-export function renamesOf(plugin: Plugin): Renames {
-  const known = folderRenames.get(plugin);
-  if (known) return known;
-  const renames: [string, string][] = [];
-  folderRenames.set(plugin, renames);
-  plugin.registerEvent(
-    plugin.app.vault.on('rename', (file, oldPath) => {
-      if (file instanceof TFolder) renames.push([oldPath, file.path]);
-    }),
-  );
-  return renames;
 }
 
 /**
@@ -177,9 +180,23 @@ export class GridView extends ItemView implements BubaGridView {
   #offProvider: (() => void) | null = null;
   /** What is shown, so a new source opens from the top while the same one stays in place. */
   #shownSource = '';
-  #frame = 0;
-  /** A redraw waiting for the calm pace of a running batch (`#schedule`). */
-  #paced = 0;
+  /* 
+                                                                                                                
+                                                                                                             
+                             
+   */
+  readonly #pace = new RedrawPace({
+    clock: windowClock(window),
+    visible: () => this.#onScreen,
+    floor: () => (batchRunning() ? BATCH_FRAME_MS : 0),
+    // Once per frame at most, as before; a slow draw (a big folder, a slow phone) holds twice its own time.
+    minGap: 0,
+    draw: () => this.#render(true),
+  });
+  /** The body has a size: a background tab, or a grid behind the phone's other view, has none. */
+  #onScreen = true;
+  /** A change deeper in a subfolder: only the folder tiles' pictures may differ (`touchesFolder`). */
+  #facesOwed = false;
   /**
    * History steps run one at a time: Obsidian silently drops a second `setViewState` on a leaf while the
    * first runs.
@@ -192,6 +209,10 @@ export class GridView extends ItemView implements BubaGridView {
    * leaf takes the choice from there; changing place clears it unless keeping is on; a new tab has no filter.
    */
   #types: ReadonlySet<string>;
+  /** The modules' sections of «Filter»: checked values by section, empty — no such filter. */
+  #extra: FilterChoice = NO_CHOICE;
+  /** Unsubscribes from the sections' data, by section: a change refilters a grid filtered by that section. */
+  readonly #sectionOffs = new Map<GridFilterSection, () => void>();
   #keepTypes = false;
   #typePlace: string | null = null;
   /** What the filter showed last draw, to spot new files it hid. */
@@ -219,6 +240,7 @@ export class GridView extends ItemView implements BubaGridView {
     this.#views = placeViewsOf(plugin, assets);
     const memory = typesByLeaf.get(leaf);
     this.#types = memory?.types ?? new Set();
+    this.#extra = memory?.extra ?? NO_CHOICE;
     this.#keepTypes = memory?.keep ?? false;
     this.#typePlace = memory?.place ?? null;
   }
@@ -227,10 +249,10 @@ export class GridView extends ItemView implements BubaGridView {
     return GRID_VIEW_TYPE;
   }
 
-  /**
-   * The tab's title is what it shows, as a note's tab carries the note's name (word of the owner 28.10 17:25):
-   * the folder, "All files", the tag, "Bookmarks", by the same title as the path above the grid. Obsidian
-   * redraws the tab header after `setViewState`, and every place change goes through it (`setState` below).
+  /* 
+                                                                                                               
+                                                                                                          
+                                                                                                            
    */
   override getDisplayText(): string {
     const { source, provider } = this.#source();
@@ -249,6 +271,9 @@ export class GridView extends ItemView implements BubaGridView {
     const body = this.contentEl.createDiv({ cls: 'buba-grid-scroller', attr: { tabindex: '0' } });
     this.#tiles = new TileGrid(body, this.#plugin);
     this.#body = body;
+    //                                                                                                                  
+    // circle that sets a mark has its own tap.
+    if (Platform.isPhone) this.register(pressFill(body, '.buba-tile', '.buba-tile-mark-add', body.win));
     // Folder tiles look like their tree rows and show a cover or the first picture (folder-faces.ts). Index
     // changes redraw the grid anyway, so they only drop the faces (the index listener below).
     const storage = (this.#plugin as Plugin & { storage?: FolderLooks }).storage;
@@ -308,6 +333,18 @@ export class GridView extends ItemView implements BubaGridView {
     this.registerDomEvent(body, 'focusin', () => keymap.pushScope(this.#keys.body));
     this.registerDomEvent(body, 'focusout', () => keymap.popScope(this.#keys.body));
     this.registerDomEvent(body, 'dblclick', (evt) => this.#openFolder(body, evt));
+    // Off screen and back (a tab chosen, a width again): the body's size says so, without asking for a layout.
+    const win = (body.win ?? window) as Window & { ResizeObserver?: typeof ResizeObserver };
+    const Observer = win.ResizeObserver ?? globalThis.ResizeObserver;
+    if (typeof Observer === 'function') {
+      const sized = new Observer(([entry]: ResizeObserverEntry[]) => {
+        const box = entry?.contentRect;
+        this.#onScreen = !!box && box.width > 0 && box.height > 0;
+        if (this.#onScreen) this.#pace.shown();
+      });
+      sized.observe(body);
+      this.register(() => sized.disconnect());
+    }
     // The middle button opens a folder tile in a new tab, as Obsidian's file explorer; file tiles: viewer/open.ts.
     // The press is cancelled, or Windows starts middle-button autoscroll and no `auxclick` follows.
     this.registerDomEvent(body, 'mousedown', (evt) => {
@@ -322,19 +359,28 @@ export class GridView extends ItemView implements BubaGridView {
     // The registry changed: the grid may now show another place, a module source instead of a folder or back.
     this.register(this.#assets.onChange(() => this.#replace(true)));
     this.register(this.#views.onChange(() => this.#replace(false)));
+    //                                                                                                    
+    this.register(pinRootOf(this.#assets).onChange(() => this.#renderBar(0)));
     this.registerEvent(this.app.vault.on('rename', (file, oldPath) => this.#renamed(file, oldPath)));
     // A batch is over: what waited for its pace is drawn now.
-    this.register(
-      onBatchEnd(() => {
-        if (!this.#paced) return;
-        window.clearTimeout(this.#paced);
-        this.#paced = 0;
-        this.#schedule();
-      }),
-    );
+    this.register(onBatchEnd(() => this.#pace.flush()));
     this.register(
       this.#index.onChange(() => {
+        //                                                                                                       
+        // be read again by whatever draws next — another folder opened here must find its new files. Deeper in a
+        // subfolder of the shown folder, only a folder tile's picture may change.
+        const touch = this.#touch();
+        if (touch === 'none') {
+          if (pathsVersionOf(this.#index) !== this.#recordsVersion) this.#records = null;
+          else this.#recordsDirty = true;
+          return;
+        }
         this.#faces?.clear();
+        if (touch === 'faces') {
+          this.#facesOwed = true;
+          this.#schedule();
+          return;
+        }
         // Same path set means a content edit (a note autosave): records are kept and the frame tries to keep
         // the order; a new path set (added, deleted, moved, filled) takes the full path.
         const version = pathsVersionOf(this.#index);
@@ -353,12 +399,11 @@ export class GridView extends ItemView implements BubaGridView {
 
   override async onClose(): Promise<void> {
     this.app.keymap.popScope(this.#keys.body);
-    if (this.#frame) cancelAnimationFrame(this.#frame);
-    this.#frame = 0;
-    window.clearTimeout(this.#paced);
-    this.#paced = 0;
+    this.#pace.stop();
     this.#offProvider?.();
     this.#offProvider = null;
+    for (const off of this.#sectionOffs.values()) off();
+    this.#sectionOffs.clear();
     this.#provider = undefined;
     this.#tiles?.destroy();
     this.#tiles = null;
@@ -382,15 +427,14 @@ export class GridView extends ItemView implements BubaGridView {
       const title = foreign && provider ? provider.title(shown) : null;
       paneMenu(
         menu,
-        this.app,
         this.#state,
         (patch) => this.setGridState(patch),
         this.#context(title, null, 0),
-        false,
-        true,
+        this.containerEl,
       );
+      return;
     }
-    lookMenu(menu, this.#look(), true, Platform.isPhone);
+    lookMenu(menu, this.#look(), true);
   }
 
   override getState(): Record<string, unknown> {
@@ -400,26 +444,32 @@ export class GridView extends ItemView implements BubaGridView {
   /**
    * What is shown changed: a tab history step, which Obsidian records from `result.history`. Everything that
    * sets a place goes through here: the tree, the path above the grid, a folder tile, `openGrid`,
-   * `buba:open`, the layout, back and forward, a new tab.
+   * `buba:open`, the layout, back and forward, a new tab. On a phone a new place starts with nothing selected,
+   * as its history step keeps none (`getEphemeralState`); a step that brings a selection sets it after this.
    */
   override async setState(state: unknown, result: ViewStateResult): Promise<void> {
     if (this.#retabbing) return super.setState(state, result);
     this.#views.arrived(state);
     const next = this.#placed(this.#followed(normalizeGridViewState(state)));
-    if (isNavigationStep(this.#state, next)) result.history = true;
+    const step = isNavigationStep(this.#state, next);
+    if (step) result.history = true;
     this.#apply(next);
+    if (step && Platform.isMobile) this.app.workspace.trigger(SELECTION_RESTORE, this, [], null);
     await super.setState(state, result);
   }
 
-  /**
-   * Scroll place, selection and its anchor are the view's ephemeral state, like a note's scroll and cursor:
-   * Obsidian puts it into the tab history step (`getHistoryState`) and gives it back on back and forward. A
-   * hidden body returns the place it showed (`TileGrid.place`), as a note view returns its remembered scroll.
+  /* 
+                                                                                                            
+                                                                                                            
+                                                                                                              
+                                                                                                         
+                                                                                              
    */
   override getEphemeralState(): Record<string, unknown> {
     const state: Record<string, unknown> = {};
     const place = this.#tiles?.place();
     if (place) state.place = place;
+    if (Platform.isMobile) return state;
     const selected = this.selectedPaths?.();
     if (selected) state.selected = selected;
     const anchor = this.selectionAnchor?.();
@@ -620,7 +670,10 @@ export class GridView extends ItemView implements BubaGridView {
    */
   #apply(state: GridViewState): void {
     const place = placeKeyOf(state, this.#assets);
-    if (this.#typePlace !== null && this.#typePlace !== place && !this.#keepTypes) this.#types = new Set();
+    if (this.#typePlace !== null && this.#typePlace !== place && !this.#keepTypes) {
+      this.#types = new Set();
+      this.#extra = NO_CHOICE;
+    }
     this.#typePlace = place;
     this.#rememberTypes();
     this.#state = state;
@@ -631,22 +684,19 @@ export class GridView extends ItemView implements BubaGridView {
   }
 
   /**
-   * Index and source changes are batched into one redraw per frame; while a batch of moves runs, into one
-   * redraw per `BATCH_FRAME_MS` (src/platform/files/batch.ts).
+   * Index and source changes are drawn at the pace (`#pace`): one redraw per frame at most, a burst once, a
+   * running batch of moves once per `BATCH_FRAME_MS` (src/platform/files/batch.ts), off screen once shown.
    */
   #schedule(): void {
-    if (this.#frame || this.#paced || !this.#tiles) return;
-    if (batchRunning()) {
-      this.#paced = window.setTimeout(() => {
-        this.#paced = 0;
-        this.#render(true);
-      }, BATCH_FRAME_MS);
-      return;
-    }
-    this.#frame = window.requestAnimationFrame(() => {
-      this.#frame = 0;
-      this.#render(true);
-    });
+    if (this.#tiles) this.#pace.ask();
+  }
+
+  /** What the index change being told now means for this grid: a folder grid passes by other folders. */
+  #touch(): 'tiles' | 'faces' | 'none' {
+    const { source, foreign } = this.#source();
+    if (foreign || source.kind !== 'folder') return 'tiles';
+    const { path, withSubfolders } = source as FolderSource;
+    return touchesFolder(changedPathsOf(this.#index), path, withSubfolders);
   }
 
   /**
@@ -696,6 +746,7 @@ export class GridView extends ItemView implements BubaGridView {
           return countTypes(provider?.paths(source) ?? [], this.#recordsByPath(), this.#types);
         },
         set: (types) => this.#setTypes(types),
+        ...this.#sectionsContext(),
       },
       look: this.#look(),
     };
@@ -713,7 +764,70 @@ export class GridView extends ItemView implements BubaGridView {
   }
 
   #rememberTypes(): void {
-    typesByLeaf.set(this.leaf, { types: this.#types, keep: this.#keepTypes, place: this.#typePlace });
+    typesByLeaf.set(this.leaf, {
+      types: this.#types,
+      extra: this.#extra,
+      keep: this.#keepTypes,
+      place: this.#typePlace,
+    });
+  }
+
+  /*                                                                                                   */
+  #sections(): GridFilterSection[] {
+    return this.#assets.filterSections?.() ?? [];
+  }
+
+  /** What the toolbar and the window know of the sections: none — nothing, the window is «File type» alone. */
+  #sectionsContext(): Partial<TypeFilterParts> {
+    const sections = this.#sections();
+    if (!sections.length) return {};
+    return {
+      sections: sections.map((section) => ({ section, selected: this.#extra.get(section.id) ?? new Set() })),
+      sectionNames: choiceLabels(sections, this.#extra),
+      options: (id) => {
+        const section = sections.find((each) => each.id === id);
+        if (!section) return [];
+        const { source, provider } = this.#source();
+        const records = this.#recordsByPath();
+        // The files the grid would show: those with a record, once each, as `filterByType` counts them.
+        const paths = [...new Set(provider?.paths(source) ?? [])].filter((path) => records.has(path));
+        return section.options(paths);
+      },
+      setSection: (id, values) => this.#setFilter(withSection(this.#extra, id, values)),
+      clear: () => {
+        this.#types = new Set();
+        this.#setFilter(NO_CHOICE);
+      },
+    };
+  }
+
+  /** A new choice of the sections: as a new type choice, the grid starts from the top. */
+  #setFilter(choice: FilterChoice): void {
+    this.#extra = choice;
+    this.#rememberTypes();
+    this.#shownSource = '';
+    this.#render();
+  }
+
+  /**
+   * Follows the data of every registered section: a change (a mark set, a tag removed) refilters this grid when it
+   * is filtered by that section. Sections gone from the registry are let go.
+   */
+  #followSections(sections: readonly GridFilterSection[]): void {
+    for (const [section, off] of this.#sectionOffs)
+      if (!sections.includes(section)) {
+        off();
+        this.#sectionOffs.delete(section);
+      }
+    for (const section of sections) {
+      if (this.#sectionOffs.has(section) || !section.onChange) continue;
+      this.#sectionOffs.set(
+        section,
+        section.onChange(() => {
+          if ((this.#extra.get(section.id)?.size ?? 0) > 0) this.refresh();
+        }),
+      );
+    }
   }
 
   /** Toolbar for the current state; `hiddenNew` is new files the filter hid since the last body draw. */
@@ -731,23 +845,37 @@ export class GridView extends ItemView implements BubaGridView {
    */
   #render(fromFrame = false): void {
     if (!this.#toolbar || !this.#tiles) return;
-    if (this.#frame) cancelAnimationFrame(this.#frame);
-    this.#frame = 0;
-    window.clearTimeout(this.#paced);
-    this.#paced = 0;
+    this.#draw(fromFrame);
+    this.#pace.drawn();
+  }
+
+  #draw(fromFrame: boolean): void {
+    const tiles = this.#tiles!;
+    const faces = this.#facesOwed;
+    this.#facesOwed = false;
+    // Only a picture deeper in a subfolder changed: the folder tiles draw their faces again, nothing is sorted.
+    if (fromFrame && this.#edit === 'none') {
+      if (faces) tiles.refreshFolders();
+      return;
+    }
     const edits = fromFrame && this.#edit === 'edits' ? this.#pendingEdits : 0;
     this.#edit = 'none';
     this.#pendingEdits = 0;
-    if (edits > 0 && this.#patch(edits)) return;
+    if (edits > 0 && this.#patch(edits)) {
+      if (faces) tiles.refreshFolders();
+      return;
+    }
     const { source, provider, foreign } = this.#source();
     if (provider !== this.#provider) {
       this.#offProvider?.();
       this.#offProvider = provider
         ? provider.onChange(() => {
-            // Inside an index notification this is an echo of the same edit ("folder" and "All files"
-            // subscribe to the same index), already handled by the index subscriber. Outside, it is a module
-            // source signal (a tag set or removed): take the full path.
-            if (!this.#index.notifying()) this.#edit = 'full';
+            // Inside an index notification this is an echo of the same change ("folder", "All files" and the
+            // tag sources follow the same index), which the index subscriber has weighed already: a folder grid
+            // passes by another folder's change. Outside, it is a module source signal (a tag set or
+            // removed): take the full path.
+            if (this.#index.notifying()) return;
+            this.#edit = 'full';
             this.#schedule();
           })
         : null;
@@ -759,14 +887,20 @@ export class GridView extends ItemView implements BubaGridView {
     let paths = provider?.paths(source) ?? [];
     let tally: { shown: number; total: number } | null = null;
     let hiddenNew = 0;
-    // Without a filter the usual path; with a filter one selection pass before sorting.
-    if (this.#types.size > 0) {
+    // Without a filter the usual path; with a filter one selection pass before sorting: types, then the modules'
+    //                                      
+    const sections = this.#sections();
+    this.#followSections(sections);
+    const extra = chosen(this.#extra) && sections.some((section) => this.#extra.has(section.id));
+    if (this.#types.size > 0 || extra) {
       const kept = filterByType(paths, records, this.#types);
-      const now = { place: shown, types: typesKey(this.#types), shown: kept.paths.length, total: kept.total };
+      const fit = extra ? applySections(kept.paths, sections, this.#extra) : kept.paths;
+      const key = typesKey(this.#types) + (extra ? choiceKey(this.#extra) : '');
+      const now = { place: shown, types: key, shown: fit.length, total: kept.total };
       hiddenNew = newlyHidden(this.#typeShown, now);
       this.#typeShown = now;
       tally = { shown: now.shown, total: now.total };
-      paths = kept.paths;
+      paths = fit;
     } else this.#typeShown = null;
     this.#bar.title = title;
     this.#bar.tally = tally;
@@ -782,9 +916,9 @@ export class GridView extends ItemView implements BubaGridView {
     const thenKey = this.#assets.sortKeys().find((key) => key.id === this.#state.thenSort);
     const then = thenKey && { compare: thenKey.compare, dir: this.#state.thenDir };
     const items = gridItems(paths, records, subfolders, sortKey?.compare, this.#state.dir, then);
-    this.#tiles.update(items, this.#state, shown !== this.#shownSource);
+    tiles.update(items, this.#state, shown !== this.#shownSource);
     this.#shownSource = shown;
-    this.#last = { tiles: this.#tiles, items, at: null };
+    this.#last = { tiles, items, at: null };
     // The empty hint shows once emptiness is known: the index is filled (before `onLayoutReady` it is empty
     // and still full), there are no tiles (no files, no subfolders) and the filter hid nothing; if it hid
     // everything, the toolbar shows the filter result.

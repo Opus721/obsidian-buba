@@ -1,0 +1,84 @@
+/*                                                                                
+                                                                                     */
+body {
+  --buba-check-rim-standard: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='.8' y='.8' width='14.4' height='14.4' rx='3.2' fill='none' stroke='black' stroke-width='1.6'/%3E%3C/svg%3E");
+  --buba-check-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5.3 8.1 7.1 9.9 10.7 6.1' fill='none' stroke='black' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --buba-check-dash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.75 8h6.5' stroke='black' stroke-width='1.65' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+.buba-square-check,
+input[type='checkbox'].buba-square-check {
+  --checkbox-size: var(--buba-check);
+  --buba-check-rim-color: var(--buba-check-idle, var(--checkbox-border-color, var(--buba-text-faint)));
+  position: relative;
+  display: inline-block;
+  appearance: none;
+  box-sizing: border-box;
+  flex: none;
+  width: var(--checkbox-size);
+  height: var(--checkbox-size);
+  border: 0;
+  border-radius: var(--buba-radius-small);
+  background: transparent;
+}
+
+/* Obsidian themes may apply an accent fill to the input itself. */
+input[type='checkbox'].buba-square-check:is(:hover, :checked, :indeterminate) {
+  border: 0;
+  background: transparent;
+}
+input[type='checkbox'].buba-square-check:enabled:hover:not(:checked, :indeterminate) {
+  --buba-check-rim-color: var(--buba-check-idle-hover, var(--checkbox-border-color-hover, var(--text-muted)));
+}
+input[type='checkbox'].buba-square-check:focus-visible {
+  outline: 2px solid var(--buba-focus);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+input[type='checkbox'].buba-square-check.buba-base-property-check {
+  --checkbox-size: var(--buba-property-check);
+}
+input[type='checkbox'].buba-square-check.buba-base-property-check:disabled {
+  pointer-events: none;
+}
+
+/* The smaller source check keeps a heavier outline in the same drawing coordinates. */
+.buba-square-check.buba-base-choice-check {
+  --checkbox-size: var(--buba-source-check);
+  --buba-check-rim: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1.125' y='1.125' width='13.75' height='13.75' rx='2.5' fill='none' stroke='black' stroke-width='2.25'/%3E%3C/svg%3E");
+  pointer-events: none;
+}
+
+:is(.buba-square-check, input[type='checkbox'].buba-square-check):where(
+  :checked,
+  :indeterminate,
+  .is-checked,
+  .is-indeterminate,
+  .buba-base-status-check:checked + .buba-base-status-square,
+  .buba-base-choice:is([aria-checked='true'], [aria-current='true']) .buba-base-choice-check
+) {
+  --buba-check-rim-color: var(--buba-check-outline);
+  --buba-check-glyph: var(--buba-check-tick);
+}
+:is(.buba-square-check, input[type='checkbox'].buba-square-check):where(:indeterminate, .is-indeterminate) {
+  --buba-check-glyph: var(--buba-check-dash);
+}
+:is(.buba-square-check, input[type='checkbox'].buba-square-check)::before,
+:is(.buba-square-check, input[type='checkbox'].buba-square-check)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  margin: 0;
+  transform: none;
+  pointer-events: none;
+}
+:is(.buba-square-check, input[type='checkbox'].buba-square-check)::before {
+  background-color: var(--buba-check-rim-color);
+  mask: var(--buba-check-rim, var(--buba-check-rim-standard)) center / 100% 100% no-repeat;
+}
+:is(.buba-square-check, input[type='checkbox'].buba-square-check)::after {
+  background-color: var(--buba-check-ink);
+  mask: var(--buba-check-glyph, linear-gradient(transparent, transparent)) center / 100% 100% no-repeat;
+}

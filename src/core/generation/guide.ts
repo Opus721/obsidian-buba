@@ -12,6 +12,7 @@ import {
   SHOWN_MAX,
   TEXT_MAX,
 } from '../storage/passport.ts';
+import { WORK_BY_MAX, WORK_TEXT_MAX } from '../storage/work.ts';
 import { KINDS, PARAM_KEYS } from './params.ts';
 import { LEAD_ROLES } from './refs.ts';
 
@@ -31,23 +32,35 @@ Write one every time you save a generated file into the vault.
 1. Save the result into the vault.
 2. Save every reference as a file in the vault too (download pictures from the web or the chat first). A reference
    outside the vault is refused.
-3. Write the passport, one of two ways:
-   - Obsidian command line: \`obsidian buba:passport path=<result> passport='<JSON>'\`. Add \`canvas=<board.canvas>\`
-     to also put the result card on a board.
-   - Without the command line: a request file \`${INBOX_DIR}/<any name>.json\` with
-     \`{"path": "<result>", "passport": {...}}\`. Write it as \`<name>.json.tmp\` and rename it to \`.json\`. Buba takes it
-     within a few seconds and deletes it; a refused one moves to \`${REJECTED_DIR}/\` next to \`<name>.reason.txt\`.
-     A request waits up to ${INBOX_WAIT_MS / 86_400_000} days for its files to arrive by sync. Over
-     ${kb(REQUEST_MAX_BYTES)} it is not read. A long prompt is easier this way, also with
-     \`obsidian buba:passport file=<request>\`.
-4. Check: \`obsidian buba:passport-get path=<result>\` returns the passport and \`missing\` is empty.
+3. Write the passport as a request file, never as JSON on the command line:
+   - Save \`{"path": "<result>", "passport": {...}}\` to \`<vault folder>/${INBOX_DIR}/<new name>.json.tmp\`: the vault
+     folder is the one that holds \`.obsidian\`; create the \`inbox\` folder if it is missing. A new Latin name without
+     spaces every time. \`path\` and the reference paths go from the vault root, with \`/\`.
+   - Write UTF-8 (a BOM is fine). Python: \`open(file, 'w', encoding='utf-8')\` with \`json.dump\`. Windows PowerShell 5:
+     \`ConvertTo-Json -Depth 10 | Set-Content -Encoding UTF8\`, never \`>\` or \`Out-File\`.
+   - Run \`obsidian buba:passport file=${INBOX_DIR}/<new name>.json.tmp\`, the path from the vault root, not a full disk
+     path. Add \`canvas=<board.canvas>\` to also put the result card on a board. The answer is the result: on
+     \`ok: true\` the request file is gone and \`missing\` is empty; on a refusal the file stays, fix it and run again.
+   - Without the command line: rename the file to \`<new name>.json\`. Buba takes it within a few seconds and deletes
+     it; a refused one moves to \`${REJECTED_DIR}/\` next to \`<name>.reason.txt\`. A request waits up to
+     ${INBOX_WAIT_MS / 86_400_000} days for its files to arrive by sync. Never pass a \`.json\` request to the
+     command: the inbox takes it on its own first.
+   - Over ${kb(REQUEST_MAX_BYTES)} a request is not read.
+4. Check: \`obsidian buba:passport-get path=<result>\` returns the passport, and none of its \`refs\` has
+   \`missing: true\`.
+
+Never put long text into a command line value: on Windows Obsidian's own command line drops an argument
+(\`name=value\` together) over 4095 bytes of UTF-8 (about 2000 Cyrillic letters), Obsidian shows "A JavaScript error occurred in the main process" and nothing
+is written.
 
 To replace a passport, write it again. To remove one: \`obsidian buba:passport path=<result> clear=true\`, or a
 request with \`"passport": null\`.
 
-A refusal writes nothing: \`not-found\` (no such result), \`ref-not-found\` (\`data.missing\` lists the references not
-in the vault), \`invalid\` (\`data\` names the field and the reason), \`too-large\` (a passport over ${kb(LINE_MAX)}),
-\`bad-json\`. Fix it and repeat.
+A refusal writes nothing: \`not-in-inbox\` (\`file=\` is not \`${INBOX_DIR}/<name>.json.tmp\` from the vault root),
+\`not-found\` (the request file or the result is missing; the message names it), \`bad-path\` (a path with \`\\\`, a
+drive letter or \`..\`), \`ref-not-found\` (\`data.missing\` lists the references not in the vault), \`invalid\`
+(\`data\` names the field and the reason), \`too-large\` (a passport over ${kb(LINE_MAX)}), \`bad-json\`, \`bad-query\`
+(a wrong mix of flags or a request of another kind). Fix it and repeat.
 
 ## Passport
 
@@ -92,5 +105,22 @@ in the vault), \`invalid\` (\`data\` names the field and the reason), \`too-larg
 
 \`obsidian buba:passport-get path=<file>\` returns the passport with the current paths of its references and
 \`missing: true\` on a reference no longer in the vault, plus \`usedIn\`: the files made from this one.
+
+## Work log: anything else you did to a file
+
+A passport is only for a generation. When you do other work on a file in the vault, such as fitting, a retouch, a
+crop or an upscale with a local tool, add a note to its work log instead: one free text of what you did and with
+what, up to ${WORK_TEXT_MAX} characters, and your name in \`by\` (one line, up to ${WORK_BY_MAX}). Notes pile up, newest on top in the file panel under
+"Agent work", and travel with the file; the next agent reads them in \`buba:info\` (\`work\`).
+
+- Command line, for a note of a line or two: \`obsidian buba:work path=<file> text='<what you did>' by=<your name>\`;
+  \`delete=<id>\` removes a note.
+- A longer note, or without the command line: save
+  \`{"kind": "work", "path": "<file>", "text": "<what you did>", "by": "<your name>"}\` to
+  \`<vault folder>/${INBOX_DIR}/<new name>.json.tmp\` as UTF-8, as for a passport, then rename it to \`<new name>.json\`.
+  Buba takes it within a few seconds; \`buba:passport file=\` does not take work notes. Check with
+  \`obsidian buba:info path=<file>\` (\`work\`).
+  Give every request a new file name: a request with the same name, file and text is the same note, so it is taken
+  once and a note deleted in Buba is not written again.
 `;
 }

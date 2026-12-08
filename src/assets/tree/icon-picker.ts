@@ -56,13 +56,20 @@ export class FolderIconModal extends FuzzySuggestModal<IconChoice> {
 
   override renderSuggestion(match: FuzzyMatch<IconChoice>, el: HTMLElement): void {
     const { item } = match;
-    el.addClass('mod-complex');
-    const flair = el.createDiv({ cls: 'suggestion-icon' }).createSpan({ cls: 'suggestion-flair' });
+    el.addClass('mod-complex', 'buba-menu-option-lines');
+    const flair = el
+      .createDiv({ cls: 'suggestion-icon buba-menu-option-icon' })
+      .createSpan({ cls: 'suggestion-flair' });
     setIcon(flair, item.id ?? DEFAULT_FOLDER_ICON);
-    const title = el.createDiv({ cls: 'suggestion-content' }).createDiv({ cls: 'suggestion-title' });
+    const title = el
+      .createDiv({ cls: 'suggestion-content' })
+      .createDiv({ cls: 'suggestion-title buba-menu-option-title' });
     renderResults(title, item.text, match.match);
     if (item.id === this.#marked)
-      el.createDiv({ cls: 'suggestion-aux' }).createSpan({ cls: 'flair mod-pop', text: t('iconCurrent') });
+      el.createDiv({ cls: 'suggestion-aux buba-menu-option-aux' }).createSpan({
+        cls: 'flair mod-pop',
+        text: t('iconCurrent'),
+      });
   }
 
   override onChooseItem(choice: IconChoice): void {

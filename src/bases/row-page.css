@@ -1,0 +1,1636 @@
+/* The row page (src/bases/row-page.ts): the same in a window and as a full page. Function from
+   Notion, look from Linear: muted labels, values that light up on hover, no borders on buttons. */
+
+.buba-base-page {
+  /*                                                                          */
+  font-variant-numeric: tabular-nums;
+  container-type: inline-size;
+  /* «All discussions» slides in over the page from its right edge. */
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  --buba-page-readable: 760px;
+  --buba-page-inline-pad: 40px;
+}
+.buba-base-page.is-narrow,
+body.is-phone .buba-base-page {
+  --buba-page-inline-pad: var(--buba-gap-group);
+}
+/*                                                                                                                  
+                                                                */
+.buba-base-page-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: var(--buba-gap-pair) var(--buba-gap-pair) 0;
+}
+.buba-base-page-bar > .buba-base-page-btn.mod-close {
+  margin-inline-start: calc(var(--size-4-3) - 2px);
+}
+.buba-base-page-crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--buba-gap-pair);
+  min-width: 0;
+  margin-inline-start: var(--buba-gap);
+  color: var(--buba-text);
+  font-size: var(--buba-size);
+}
+/* The base's name opens the base (R7-10). */
+.buba-base-page-crumb.is-link {
+  cursor: pointer;
+}
+.buba-base-page-crumb.is-link:hover {
+  color: var(--text-normal);
+}
+.buba-base-page-crumb > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.buba-base-page-crumb-icon {
+  display: inline-flex;
+}
+.buba-base-page-crumb-icon svg {
+  width: var(--buba-icon);
+  height: var(--buba-icon);
+}
+.buba-base-page-bar-gap {
+  flex: 1;
+}
+/*                                                                                                              */
+.buba-base-page-steps {
+  display: flex;
+  gap: 2px;
+}
+.buba-base-page-bar-gap + .buba-base-page-steps {
+  margin-inline-end: calc(var(--size-4-3) - 2px);
+}
+.buba-base-page-btn.is-disabled {
+  color: var(--text-faint);
+  opacity: 0.5;
+  pointer-events: none;
+}
+.buba-base-page-btn.is-active {
+  color: var(--text-accent);
+  background-color: var(--background-modifier-hover);
+}
+/*                                                                                                                   */
+.buba-base-page-btn-count {
+  margin-inline-start: var(--buba-gap);
+  color: var(--buba-text-quiet);
+  font-size: var(--buba-title-size);
+  line-height: 1;
+}
+.buba-base-page-btn-count:empty {
+  display: none;
+}
+.buba-base-page-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  overflow-anchor: none;
+}
+/* The page grows with its content instead of being stretched to the pane: the main's bottom room (the floating
+   bar's, below) then comes after the last row of a tab or an embedded base, not inside the pane (R7-3). */
+.buba-base-page-doc {
+  --buba-page-rail: min(100%, calc(var(--buba-page-readable) - 2 * var(--buba-page-inline-pad)));
+  --buba-page-rail-inset: 0px;
+  --buba-page-grip-track: calc(var(--buba-icon-small) + var(--buba-gap));
+  flex: 1;
+  align-self: flex-start;
+  min-width: 0;
+  max-width: var(--buba-page-readable);
+  margin: 0 auto;
+  padding: 8px var(--buba-page-inline-pad) 40px;
+}
+/*                                                                                                                 
+                                                                                                               
+                                                                                    */
+.buba-base-page.is-full-width .buba-base-page-doc {
+  --buba-page-rail: min(100%, var(--buba-page-readable));
+  --buba-page-rail-inset: max(0px, calc((100% - var(--buba-page-readable)) / 2));
+  max-width: 100%;
+}
+.buba-base-page-doc
+  > :is(
+    .buba-base-page-icon,
+    .buba-base-page-title,
+    .buba-base-page-blockers,
+    .buba-base-page-heading,
+    .buba-base-page-propsblock,
+    .buba-base-page-discussion,
+    .buba-base-page-milestone-tasks,
+    .buba-page-tabs-frame
+  ) {
+  max-width: var(--buba-page-rail);
+  margin-inline: var(--buba-page-rail-inset);
+}
+/* Only this page's native editor lines belong to the rail. A base embedded in it can contain editors of its own;
+   their lines, toolbar, and table retain the embed's full available width. CodeMirror keeps its DOM and selection.
+   Obsidian resets every cm-content child's margin to zero with !important; override only these page prose lines. */
+.buba-base-page.is-full-width
+  .buba-base-page-body
+  > .markdown-embed-content
+  > .markdown-source-view
+  > .cm-editor
+  > .cm-scroller
+  > .cm-sizer
+  > .cm-contentContainer
+  > .cm-content
+  > .cm-line {
+  max-width: var(--buba-page-rail);
+  margin-inline: auto !important;
+}
+.buba-base-page.is-full-width .buba-base-page-body > .buba-base-page-text {
+  max-width: var(--buba-page-rail);
+  margin-inline: auto;
+}
+.buba-base-page.is-narrow .buba-base-page-doc {
+  padding-block-end: var(--buba-gap-block);
+}
+.buba-base-page-editor {
+  flex: none;
+  width: 320px;
+  align-self: flex-start;
+  position: sticky;
+  top: 0;
+  max-height: 100%;
+  overflow: auto;
+  padding: var(--buba-pad) var(--buba-pad) var(--buba-gap-section);
+  /*                                                                                */
+  background-color: var(--buba-plate);
+  border-radius: var(--buba-radius-plate);
+  margin: 0 12px 12px 0;
+  font-size: var(--buba-size);
+}
+/* Narrow, «Customize page» spans the page above it: `flex-start` of the side panel left it as wide as its widest
+   row, with a gap at its right (audit 31.10). */
+.buba-base-page.is-narrow .buba-base-page-editor {
+  width: auto;
+  align-self: stretch;
+  position: static;
+  max-height: 45%;
+  margin: 0 12px 8px;
+}
+.buba-base-page-editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--buba-gap-pair);
+  height: var(--buba-row);
+  padding: 0 var(--buba-pad);
+}
+/*                                                                 */
+.buba-base-page-editor-title {
+  font-size: var(--buba-size-panel);
+  font-weight: var(--buba-weight-title);
+  color: var(--buba-text);
+}
+/*                                                                                                */
+.buba-base-page-editor-section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--buba-gap-pair);
+  min-height: var(--buba-row);
+  margin-top: var(--buba-gap-section);
+  padding: 0 var(--buba-pad);
+}
+.buba-base-page-editor-head + .buba-base-page-editor-section {
+  margin-top: var(--buba-gap-pair);
+}
+/* A group 12/500 quiet, 16 before it (section-title.css `.buba-group-title.mod-inset`). */
+.buba-base-page-editor-section + .buba-group-title.buba-base-page-editor-sub,
+.buba-base-page-editor-section + * + .buba-group-title.buba-base-page-editor-sub {
+  margin-top: var(--buba-gap-group);
+}
+/* A row's «…» stands beside its mark and shows with the pointer on the row; the mark is the column at the edge. */
+.buba-base-page-editor .buba-base-page-editor-more {
+  margin-left: auto;
+}
+body:not(.is-phone)
+  .buba-base-page-editor
+  .buba-base-pop-row:not(:hover, .is-selected)
+  > .buba-base-page-editor-more {
+  visibility: hidden;
+}
+.buba-base-page-editor .buba-base-page-editor-more + .buba-base-vis-pin {
+  margin-left: 0;
+}
+.buba-base-page-editor .buba-base-page-editor-eye {
+  color: var(--buba-text-faint);
+}
+body.is-phone .buba-base-page-editor .buba-base-vis-pin:not(.is-pinned) {
+  visibility: visible;
+}
+/*                                                                */
+.buba-base-page-editor .buba-base-sort-row > .buba-base-pop-value {
+  color: var(--buba-text-quiet);
+}
+.buba-base-page-editor .buba-base-sort-row > .buba-base-pop-btn:last-child:not(.buba-base-vis-pin) {
+  color: var(--buba-text-faint);
+}
+.buba-base-page-editor-group {
+  display: flex;
+  align-items: center;
+  gap: var(--buba-gap);
+  margin-top: var(--buba-gap-group);
+  padding: 0 var(--buba-pad);
+}
+.buba-base-page-editor-group .buba-base-picker-input {
+  flex: 1;
+  margin: 0;
+}
+input.buba-base-page-editor-tabname {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  padding: 0 4px;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  font-size: var(--buba-size);
+  font-weight: var(--font-normal);
+}
+input.buba-base-page-editor-tabname:focus {
+  background-color: var(--buba-field);
+  box-shadow: none;
+}
+
+/* Icon and title. The icon's row is as tall with an icon as without one: choosing an icon does not push the page
+   down (C10). */
+.buba-base-page-icon {
+  display: flex;
+  align-items: flex-end;
+  height: 64px;
+  margin-bottom: 4px;
+}
+.buba-base-page-icon-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-m);
+  font-size: 52px;
+  cursor: pointer;
+}
+.buba-base-page-icon-box svg {
+  width: 48px;
+  height: 48px;
+}
+.buba-base-page-icon-box:hover {
+  background-color: var(--background-modifier-hover);
+}
+.buba-base-page-addicon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: var(--radius-s);
+  color: var(--text-faint);
+  font-size: var(--font-ui-small);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.buba-base-page-addicon svg {
+  width: 14px;
+  height: 14px;
+}
+.buba-base-page-addicon:hover {
+  background-color: var(--background-modifier-hover);
+  color: var(--text-muted);
+}
+.buba-base-page:hover .buba-base-page-addicon,
+.is-mobile .buba-base-page-addicon {
+  opacity: 1;
+}
+/* The blocked mark follows the title when present. */
+.buba-base-page-blockers:empty {
+  display: none;
+}
+textarea.buba-base-page-title:has(+ .buba-base-page-blockers:not(:empty)) {
+  margin-bottom: var(--buba-gap);
+}
+.buba-base-page-blockers {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 var(--buba-gap-pair);
+  font-size: var(--font-ui-small);
+  color: var(--buba-text-quiet);
+}
+.buba-base-page-blockers .buba-base-blocked {
+  margin: 0;
+}
+
+textarea.buba-base-page-title {
+  display: block;
+  field-sizing: content;
+  width: 100%;
+  height: auto;
+  margin: 0 0 10px;
+  padding: 0;
+  resize: none;
+  overflow: hidden;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  font-size: 2em;
+  line-height: 1.2;
+  font-weight: var(--font-bold);
+  color: var(--text-normal);
+}
+textarea.buba-base-page-title:focus,
+textarea.buba-base-page-title:hover {
+  border: none;
+  box-shadow: none;
+  background: transparent;
+}
+
+/* The same compact field in both modes, in pin order. Only the single-row layout scrolls sideways. */
+.buba-base-page-heading {
+  display: flex;
+  gap: var(--buba-gap-pair);
+  box-sizing: border-box;
+  margin-block-end: var(--buba-gap-section);
+  padding-block: var(--buba-pin-pad);
+  padding-inline: 0;
+}
+.buba-base-page-heading:empty {
+  display: none;
+}
+.buba-base-page-heading.is-row {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  gap: var(--buba-pin-col-gap);
+  scroll-padding-inline: var(--buba-edge);
+  scrollbar-width: none;
+}
+/*                                                                                                  */
+.buba-base-page-heading.is-row:is(.has-hidden-start, .has-hidden-end) {
+  mask-image: linear-gradient(
+    var(--buba-pin-direction, to right),
+    transparent,
+    black var(--buba-pin-fade-start, 0px),
+    black calc(100% - var(--buba-pin-fade-end, 0px)),
+    transparent
+  );
+}
+.buba-base-page-heading.is-row:dir(rtl) {
+  --buba-pin-direction: to left;
+}
+.buba-base-page-heading.has-hidden-start {
+  --buba-pin-fade-start: var(--buba-edge);
+}
+.buba-base-page-heading.has-hidden-end {
+  --buba-pin-fade-end: var(--buba-edge);
+}
+.buba-base-page-heading.is-row::-webkit-scrollbar {
+  display: none;
+}
+.buba-base-page-heading.is-wrap {
+  flex-wrap: wrap;
+}
+.buba-base-page-hprop {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--buba-gap);
+  min-width: 0;
+  max-width: min(100%, var(--buba-pin-col-bare));
+}
+/* In one row the heading scrolls; a date range takes its full width as a single field. */
+.buba-base-page-heading.is-row > .buba-base-page-hprop.is-date {
+  max-width: none;
+}
+.buba-base-page-heading.is-wrap > .buba-base-page-hprop.is-date {
+  max-width: 100%;
+}
+/* The name can give the column width independently of the value's painted chip. */
+.buba-base-page-heading.has-labels .buba-base-page-hlabel {
+  align-self: stretch;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--buba-gap);
+  color: var(--buba-text-property-label);
+  font-size: var(--buba-size-small);
+  height: var(--buba-leading-mark-track);
+  max-width: var(--buba-pin-label);
+  min-width: 0;
+  overflow: hidden;
+}
+.buba-base-page-hlabel .buba-base-page-prop-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.buba-base-page-hlabel .buba-base-page-prop-icon svg,
+.buba-base-page-hicon svg {
+  width: var(--buba-icon-small);
+  height: var(--buba-icon-small);
+}
+.buba-base-page-hicon {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  color: var(--buba-text-quiet);
+}
+.buba-base-pin-chip {
+  --buba-relation-height: var(--buba-hit);
+  --buba-relation-font: var(--buba-size-small);
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--buba-gap);
+  box-sizing: border-box;
+  height: var(--buba-hit);
+  overflow: hidden;
+  min-width: 0;
+  max-width: 100%;
+}
+.buba-base-page-hprop.is-editable > .buba-base-pin-chip {
+  cursor: pointer;
+}
+.buba-base-page-hvalue {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-width: 0;
+  height: 100%;
+  font-size: var(--buba-size-small);
+  line-height: 1.3;
+  color: var(--buba-text);
+  white-space: nowrap;
+}
+/* Sync can reload styles before Obsidian reloads the plugin. The previous renderer puts the
+   value directly under the property, without the chip that normally constrains its size. */
+.buba-base-page-hprop > .buba-base-page-hvalue {
+  --buba-relation-height: var(--buba-hit);
+  --buba-relation-font: var(--buba-size-small);
+  flex: none;
+  max-width: 100%;
+  height: var(--buba-hit);
+  overflow: hidden;
+}
+.buba-base-page-hprop > .buba-base-page-hvalue .buba-relation-chips {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.buba-base-page-hvalue
+  > :is(.buba-base-pills, .buba-base-links, .buba-base-people, .buba-base-status, .buba-base-priority) {
+  flex-wrap: nowrap;
+  gap: var(--buba-gap);
+  font-size: inherit;
+}
+/* A compact people value keeps the shared avatar and stack geometry in both heading modes. */
+.buba-base-page-hvalue > .buba-base-people {
+  --buba-person: calc(var(--buba-hit) - 2 * var(--buba-gap));
+  --buba-person-glyph: var(--buba-compact-field-icon);
+  --buba-person-agent: var(--buba-gap);
+  --buba-fit-person-step: calc(var(--buba-person) * 0.7);
+}
+.buba-base-page-hvalue > .buba-base-people.is-stack {
+  gap: 0;
+}
+.buba-base-page-hvalue > .buba-base-people .buba-base-avatar {
+  width: var(--buba-person);
+  height: var(--buba-person);
+  font-size: var(--buba-person-glyph);
+}
+.buba-base-page-hvalue > :is(.buba-base-pills, .buba-base-links) {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.buba-base-page-hvalue
+  > span:not(.buba-pinned-value, .buba-base-links, .buba-base-status-toggle, .buba-base-date-value),
+.buba-base-page-hvalue .buba-base-page-file-prompt > .buba-base-empty {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.buba-base-page-heading.is-wrap
+  > .buba-base-page-hprop.is-date
+  :is(.buba-base-pin-chip, .buba-base-page-hvalue) {
+  height: auto;
+  min-height: var(--buba-hit);
+}
+.buba-base-page-heading.is-wrap .buba-base-page-hvalue > .buba-base-date-value {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.buba-base-page-hvalue[aria-haspopup='dialog'] {
+  cursor: pointer;
+}
+.buba-base-pin-content {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  padding: var(--buba-pad);
+  user-select: text;
+}
+/* Keep the action's space in the bottom sheet so the first line stays in place when editing starts. */
+.buba-base-pin-preview > .buba-base-pop-row[inert] {
+  visibility: hidden;
+}
+.buba-base-page-hvalue > :is(.buba-base-text, .buba-base-empty) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.buba-base-page-hvalue.is-editing,
+.buba-base-page-value.is-editing:not(:has(> .mod-wrap-input)) {
+  padding: 0;
+}
+.buba-base-page-value.is-page-input,
+.buba-base-page-hvalue.is-page-input {
+  box-sizing: border-box;
+}
+/* Chromium's single-line input paints its glyphs one optical half-unit below the static value. Keep the same
+   total block padding and held box while matching the saved text's ink, independent of the theme's colors. */
+body:not(.is-phone) .buba-base-page-value.is-page-input > input.buba-base-input,
+body:not(.is-phone) .buba-base-page-hvalue.is-page-input > input.buba-base-input {
+  padding-block-start: calc(var(--buba-gap) - var(--size-2-1) / 2);
+  padding-block-end: calc(var(--buba-gap) + var(--size-2-1) / 2);
+}
+.buba-base-page-value.is-page-input > .buba-base-input.mod-lines,
+.buba-base-page-hvalue.is-page-input > .buba-base-input.mod-lines {
+  width: 100%;
+  max-width: 100%;
+  min-height: 0;
+  inset-inline: 0;
+}
+/* Inline editing uses the same unpainted slot as the saved value. */
+.buba-base-page-hprop > .buba-base-page-hvalue.is-editing > .buba-base-input,
+.buba-base-pin-chip .buba-base-page-hvalue.is-editing > .buba-base-input {
+  --buba-field: transparent;
+  appearance: none;
+  box-sizing: border-box;
+  background: transparent !important;
+  outline: none;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  padding-inline: 0;
+  font: inherit;
+}
+.buba-base-pin-chip .buba-base-page-hvalue.is-editing > .buba-base-input.mod-lines {
+  padding-block: 0;
+  line-height: var(--buba-hit);
+  white-space: pre;
+  scrollbar-width: none;
+}
+
+/* The block «Properties» under the heading (D3): a header that collapses it for the whole base, then the groups. */
+.buba-base-page-propsblock {
+  margin-bottom: 8px;
+}
+/* The 16-unit icon slot leaves the gap between the triangle's ink and the label. */
+:is(.buba-base-page-props-head, .buba-base-page-group-head) {
+  display: inline-flex;
+  align-items: center;
+  padding-block: var(--buba-gap);
+  padding-inline: 0 var(--buba-pad);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+:is(.buba-base-page-props-head, .buba-base-page-group-head) > .collapse-icon {
+  display: inline-flex;
+  flex: none;
+  width: var(--buba-fold-mark);
+  margin: 0;
+  padding: 0;
+}
+/* The triangle's stroke begins inside its 16-unit viewBox. Align the ink, leaving the text and hit area in place. */
+:is(.buba-base-page-props-head, .buba-base-page-group-head) > .collapse-icon > .buba-fold-triangle {
+  position: relative;
+  inset-inline-start: calc(-3.75 * var(--buba-fold-mark) / 16);
+}
+:is(.buba-base-page-props-head, .buba-base-page-group-head)
+  > .collapse-icon.is-collapsed
+  > .buba-fold-triangle {
+  inset-inline-start: calc(-5.125 * var(--buba-fold-mark) / 16);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.buba-base-page-props-head, .buba-base-page-group-head) > .collapse-icon > .buba-fold-triangle {
+    transition:
+      transform var(--buba-fold) var(--buba-ease),
+      inset-inline-start var(--buba-fold) var(--buba-ease);
+  }
+}
+:is(.buba-base-page-props-head, .buba-base-page-group-head):focus-visible {
+  outline: var(--buba-hairline-width) solid var(--buba-focus);
+}
+.buba-base-page-props-head {
+  color: var(--buba-text-quiet);
+  font-size: var(--buba-size);
+  font-weight: var(--buba-weight-title);
+}
+/*                                                                                                                   
+           */
+.buba-base-page-props-head:hover,
+.buba-base-page-props-head:hover .buba-fold-mark {
+  color: var(--buba-text);
+}
+.buba-base-page-props-count {
+  position: relative;
+  inset-block-start: 1px;
+  margin-inline-start: calc(var(--buba-gap) + var(--size-2-1));
+  color: var(--text-faint);
+  font-weight: var(--font-normal);
+}
+
+.buba-base-page-group + .buba-base-page-group {
+  margin-top: 10px;
+}
+.buba-base-page-group-head {
+  display: flex;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-medium);
+}
+.buba-base-page-group-head:hover,
+.buba-base-page-group-head:hover :is(.buba-fold-mark, .buba-fold-triangle) {
+  color: var(--buba-text);
+}
+.buba-base-page-prop {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  min-height: 32px;
+}
+/*                                                                              */
+.buba-base-page-label {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--buba-gap-pair);
+  width: 160px;
+  padding: 6px var(--buba-gap) 6px 0;
+  color: var(--buba-text-quiet);
+  font-size: var(--buba-size);
+}
+/* Settings stays reachable from the label while the label's ink stays quiet on pointer hover. */
+.buba-base-page-label.is-clickable {
+  cursor: pointer;
+  border-radius: var(--radius-s);
+}
+/* The reserved grid column keeps a hidden grip out of the label and of hit testing. */
+.buba-base-page-grip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--buba-size);
+  height: var(--buba-prop-row);
+  padding-inline-end: var(--buba-gap);
+  color: var(--text-faint);
+  cursor: grab;
+  touch-action: none;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+.buba-base-page-grip svg {
+  width: 14px;
+  height: 14px;
+}
+.buba-base-page-prop:is(:hover, .is-sorting) .buba-base-page-grip {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .buba-base-page-grip {
+    transition: none;
+  }
+}
+.buba-base-page-prop.is-sorting {
+  z-index: 2;
+  transform: translateY(var(--buba-base-drag-d, 0));
+  background-color: var(--background-secondary);
+  border-radius: var(--radius-s);
+}
+.buba-base-page-proplist {
+  position: relative;
+}
+.buba-base-page-prop-name {
+  color: var(--buba-text-property-label);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.buba-base-page.no-prop-icons .buba-base-page-prop-icon {
+  display: none;
+}
+.buba-base-page-value {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 30px;
+  display: flex;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: var(--radius-s);
+  font-size: var(--font-ui-small);
+}
+/* Color only the empty value itself. Linked rows and their secondary badges keep their own roles. */
+:is(.buba-base-page-value, .buba-base-page-hvalue).is-editable:not(.is-disabled, [aria-disabled='true'])
+  > .buba-base-empty,
+:is(.buba-base-page-value, .buba-base-page-hvalue).is-editable:not(.is-disabled, [aria-disabled='true'])
+  > :is(.buba-relation-page, .buba-base-page-file-prompt)
+  > .buba-base-empty {
+  color: var(--buba-text-property-empty);
+}
+.buba-base-page-hvalue.is-editable,
+.buba-base-page-value.is-editable {
+  cursor: pointer;
+}
+.buba-base-page-hprop.is-editable > .buba-base-page-hlabel {
+  cursor: pointer;
+}
+.buba-base-page-file-prompt {
+  display: inline-grid;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+}
+.buba-base-page-file-prompt > span {
+  grid-area: 1 / 1;
+  min-width: 0;
+  transition: opacity var(--buba-row-state-duration) var(--buba-ease);
+}
+.buba-base-page-upload-hint,
+.buba-base-page-upload-icon {
+  display: inline-flex;
+  align-items: center;
+}
+.buba-base-page-upload-hint {
+  gap: var(--buba-gap);
+  opacity: 0;
+  pointer-events: none;
+}
+.buba-base-page-upload-icon {
+  flex: none;
+  --icon-size: var(--buba-icon-small);
+}
+.buba-base-page-upload-hint > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:is(.buba-base-page-hprop:hover, .can-add-file:is(:hover, :focus-visible)) .buba-base-page-upload-hint {
+  opacity: 1;
+}
+:is(.buba-base-page-hprop:hover, .can-add-file:is(:hover, :focus-visible))
+  .buba-base-page-file-prompt
+  > .buba-base-empty {
+  opacity: 0;
+}
+/* A compact phone pin sizes to its name. A lingering touch hover must not replace it with the upload hint. */
+body.is-phone .buba-base-page-heading .buba-base-page-upload-hint {
+  display: none;
+}
+body.is-phone .buba-base-page-heading .buba-base-page-file-prompt > .buba-base-empty {
+  opacity: 1;
+}
+:is(
+    .buba-base-page-label.is-clickable,
+    .buba-base-page-value[tabindex],
+    .buba-base-page-hvalue[tabindex],
+    .buba-base-page-tab.mod-add,
+    .buba-base-page :is(.buba-base-rel[role='link'], .buba-base-url)
+  ):focus-visible:not(.buba-quiet-focus) {
+  outline: var(--buba-hairline-width) solid var(--buba-focus);
+  outline-offset: calc(-1 * var(--buba-hairline-width));
+}
+/* A computed value (a formula, a rollup, «Created», «Last edited»): read, not edited — no fill, no hand. */
+.buba-base-page-value.is-readonly,
+.buba-base-page-hvalue.is-readonly {
+  cursor: default;
+}
+/*                                                                                                                
+                                                                                                              */
+body.is-phone .buba-base-page-value.is-readonly:has(.buba-base-rel[data-buba-open]),
+body.is-phone .buba-base-page-hvalue.is-readonly:has(.buba-base-rel[data-buba-open]) {
+  cursor: pointer;
+}
+/* A stamp's digits keep their width while it changes on an open page. */
+.buba-base-stamp {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Full-size thumbnails in the value column open on click, with remove, add and drop actions. */
+.buba-base-page-prop.is-files .buba-base-page-value {
+  width: 100%;
+  cursor: default;
+}
+.buba-base-page-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0;
+  border-radius: var(--radius-s);
+}
+/* Thumbnails and their count share one compact property. */
+.buba-base-page-files.mod-strip {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--buba-gap);
+  padding: 0;
+  overflow: hidden;
+}
+.buba-base-page-files.mod-strip > .buba-base-page-file.mod-small {
+  width: var(--buba-chip);
+  height: var(--buba-chip);
+  /* A file without a preview keeps its own tile surface. */
+  background-color: var(--buba-field);
+}
+.buba-base-page-files.mod-strip > .buba-base-page-files-more {
+  margin-inline-start: var(--buba-gap);
+}
+.buba-base-page-files.is-drop {
+  background-color: var(--background-modifier-hover);
+  box-shadow: 0 0 0 2px var(--interactive-accent) inset;
+}
+.buba-base-page-file,
+.buba-base-page-file-add {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: var(--buba-page-file-tile);
+  height: var(--buba-page-file-tile);
+  border-radius: var(--radius-s);
+  overflow: hidden;
+  background-color: var(--background-secondary);
+  color: var(--text-muted);
+  font-size: var(--font-smallest);
+  cursor: pointer;
+}
+.buba-base-page-file img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.buba-base-page-file-add {
+  color: var(--text-faint);
+  background-color: transparent;
+}
+.buba-base-page-file-add:hover {
+  background-color: var(--background-modifier-hover);
+  color: var(--text-muted);
+}
+.buba-base-page-file-remove {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  padding: 2px;
+  border-radius: var(--radius-s);
+  background-color: var(--background-primary);
+  opacity: 0;
+}
+.buba-base-page-file:hover .buba-base-page-file-remove,
+.is-mobile .buba-base-page-file-remove {
+  opacity: 1;
+}
+
+/*                                                                                                                    
+                                                                                                                
+                                                                                                                 
+                                                                           */
+.buba-base-page-discussion {
+  margin: 0 0 var(--buba-gap-block);
+}
+.buba-base-page-milestone-tasks {
+  margin-block-start: var(--buba-gap-group);
+}
+.buba-milestone-tasks-title {
+  display: flex;
+  align-items: center;
+  gap: var(--buba-gap-pair);
+}
+/* A page of the section has no tabs: its discussion stands under the title. */
+textarea.buba-base-page-title + .buba-base-page-discussion {
+  margin-top: var(--buba-gap-pair);
+}
+/* «Comments» is the shared section title (src/platform/ui/section-title.ts); here it only stands at the block's top. */
+.buba-base-page-discussion > .buba-section-title {
+  padding-top: 0;
+}
+
+/* Tabs: "Content" and views of other bases; the open one filled, as Linear's segmented tabs. */
+/*                                                                */
+.buba-base-page-sep {
+  height: 1px;
+  margin: var(--buba-gap-block) 0 calc(var(--buba-gap-block) / 2);
+  background-color: var(--background-modifier-border);
+}
+/* Tabs wrap to another line rather than scroll (review 6, T8). One name longer than the whole rail uses the
+   shared tab text's ellipsis, so its beginning, icon and neighbouring tabs remain reachable even at 320 px. */
+.buba-base-page-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--buba-gap);
+  margin: 0;
+}
+.buba-base-page-tab.buba-tab {
+  min-width: 0;
+  max-width: 100%;
+}
+.buba-base-page-tab > .buba-tab-icon {
+  flex: none;
+}
+.buba-base-page-tabs > .buba-base-page-tab > .buba-tab-text {
+  translate: 0 calc(-1 * var(--size-2-1));
+}
+.buba-page-tab-link-action > .buba-base-pop-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.buba-page-tabs-frame {
+  margin: var(--buba-gap-block) 0 calc(var(--buba-gap-block) / 2);
+}
+.buba-page-tabs-frame:not(.is-open) {
+  border-bottom: var(--buba-hairline-width) solid var(--buba-hairline);
+  min-height: 1px;
+}
+/* A page's tab is the shared tab (src/platform/ui/tab.css): its icon in the text's colour unless one was chosen. */
+.buba-base-page-tab.mod-add {
+  display: inline-grid;
+  place-items: center;
+  width: var(--buba-tab);
+  height: var(--buba-tab);
+  border-radius: var(--buba-radius);
+  color: var(--buba-text-quiet);
+  cursor: var(--cursor);
+  transition: opacity 120ms ease;
+}
+/* «+» shows on hover of the strip, as Notion's (C4); on a phone it stays. */
+body:not(.is-phone) .buba-base-page-tabs:not(:hover):not(:focus-within) .buba-base-page-tab.mod-add {
+  opacity: 0;
+}
+.buba-base-page-tab.mod-add svg {
+  width: var(--buba-icon);
+  height: var(--buba-icon);
+}
+.buba-base-page-tab-view .internal-embed,
+.buba-base-page-tab-view .markdown-embed {
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+
+/* The page text is Obsidian's embedded editor; its own title and properties are hidden. */
+.buba-base-page-body {
+  min-height: 240px;
+  cursor: text;
+}
+.buba-base-page-body .markdown-embed-content {
+  max-height: none;
+}
+.buba-base-page-body .inline-title,
+.buba-base-page-body .metadata-container,
+.buba-base-page-body .embed-title,
+.buba-base-page-body .markdown-embed-link {
+  display: none !important;
+}
+.buba-base-page-body .markdown-source-view.mod-cm6 .cm-scroller {
+  padding: 0;
+}
+/* The outer page owns vertical scrolling. The embedded editor itself must not reserve another gutter and narrow
+   just the text's rail (Obsidian gives its own editor a stable gutter by default). */
+.buba-base-page-body > .markdown-embed-content > .markdown-source-view > .cm-editor > .cm-scroller {
+  scrollbar-gutter: auto;
+}
+/* On a phone Obsidian gives a note's scroller room for its floating header (`--view-top-spacing-markdown`): the
+   page text is under the page's own heading, so that room was 110 px of nothing (bases review 5, N5). */
+.is-phone
+  .mod-root
+  .workspace-leaf-content
+  .view-content
+  .buba-base-page-body
+  .markdown-source-view
+  > .cm-editor
+  > .cm-scroller {
+  padding-top: 0;
+}
+/* Native task input geometry stays put. Obsidian stamps the mark on the editor input and on the reading-view li.
+   The 1px border keeps the phone hit area's containing block in place. Its inset shadow completes the shared rim. */
+.buba-base-page-body
+  input[type='checkbox'].task-list-item-checkbox:is(
+    [data-task=' '],
+    [data-task='x' i],
+    li.task-list-item:is([data-task=' '], [data-task='x' i]) > :not([data-task]),
+    li.task-list-item:is([data-task=' '], [data-task='x' i]) > p > :not([data-task])
+  ) {
+  --buba-task-check-rim: var(--buba-check-idle, var(--checkbox-border-color));
+  border-color: var(--buba-task-check-rim);
+  border-radius: calc(var(--checkbox-size) / 5);
+  background: transparent;
+  box-shadow: inset 0 0 0 max(0px, calc(var(--checkbox-size) / 10 - 1px)) var(--buba-task-check-rim);
+
+  &:enabled:hover:not(:checked) {
+    --buba-task-check-rim: var(--buba-check-idle-hover, var(--checkbox-border-color-hover));
+  }
+  &:focus-visible {
+    outline: 2px solid var(--buba-focus);
+    outline-offset: 2px;
+  }
+  &:checked {
+    --buba-task-check-rim: var(--buba-check-outline);
+
+    &::after {
+      background-color: var(--buba-check-ink);
+      mask: var(--buba-check-tick) center / 100% 100% no-repeat;
+      pointer-events: none;
+    }
+  }
+}
+
+/*                                                                                                                 
+                                                                                   
+                                                                                                                    
+                                                                                                            */
+body.is-phone .buba-base-page-body .markdown-source-view.mod-cm6 .cm-scroller {
+  margin-inline: calc(-1 * var(--buba-page-inline-pad));
+  padding-inline: var(--buba-page-inline-pad);
+  max-width: none;
+}
+body.is-phone .buba-base-page-body .cm-line.HyperMD-task-line {
+  padding-block: calc((var(--buba-touch) - 1lh) / 2);
+}
+body.is-phone
+  .buba-base-page-body
+  .HyperMD-task-line:is(.HyperMD-list-line-1, :has(.cm-fold-indicator))
+  .task-list-label {
+  margin-inline-start: -1px;
+}
+body.is-phone .buba-base-page-body .task-list-item-checkbox::before {
+  content: '';
+  position: absolute;
+  inset-block: calc((var(--checkbox-size, var(--buba-check)) - var(--buba-touch)) / 2 - 2px);
+  inset-inline-start: calc(var(--checkbox-size, var(--buba-check)) - var(--buba-touch) + 5px);
+  inset-inline-end: -14px;
+}
+/* First-level checkbox squares share the paragraph edge; nested levels keep their native indentation. */
+.buba-base-page-body .HyperMD-task-line.HyperMD-list-line-1 .task-list-label,
+.buba-base-page-body .HyperMD-task-line.HyperMD-list-line-1 .task-list-item-checkbox {
+  margin-inline-start: 0;
+}
+body.is-phone .buba-base-page-body .HyperMD-task-line.HyperMD-list-line-1 .task-list-label,
+body.is-phone .buba-base-page-body .HyperMD-task-line.HyperMD-list-line-1 .task-list-item-checkbox {
+  margin-inline-start: 0;
+}
+/* Keep a continuous 32px target beside a parent's fold arrow after moving the square to the edge. */
+body.is-phone .buba-base-page-body .HyperMD-task-line .task-list-item-checkbox {
+  margin-inline-end: calc(0.25em + 7px);
+}
+/* Native completion decorated the whole line, including the separator. Only the syntax-backed text mark draws it. */
+.buba-base-page-body .HyperMD-task-line.buba-task-completed-line[data-task='x'],
+.buba-base-page-body .HyperMD-task-line.buba-task-completed-line[data-task='X'] {
+  text-decoration: none;
+}
+.buba-base-page-body .buba-task-completed-text {
+  text-decoration: var(--checklist-done-decoration);
+}
+/* An embedded base stays within the page text: Obsidian moves it out to the note's margins
+   (`--bases-embed-transform`), where the page's scroller cut its toolbar on the left (N5). */
+.buba-base-page-body .markdown-source-view.mod-cm6 .cm-content {
+  --bases-embed-width: 100%;
+  --bases-embed-transform: none;
+}
+.buba-base-page-body .cm-sizer {
+  margin: 0 !important;
+  max-width: none !important;
+}
+.buba-base-page-body,
+.buba-base-page-body .markdown-embed,
+.buba-base-page-body.markdown-embed {
+  border: none !important;
+  padding: 0 !important;
+}
+.buba-base-page-body .markdown-embed-content > .markdown-source-view .cm-content {
+  padding-top: 0;
+}
+.buba-base-page-text {
+  width: 100%;
+  min-height: 260px;
+  font-family: var(--font-text);
+  font-size: var(--font-text-size);
+}
+/* Obsidian clips a phone textarea to its rounded input. Prose and its placeholder start at the page rail. */
+body.is-phone .buba-base-page-body > textarea.buba-base-page-text {
+  border-radius: 0;
+}
+
+.is-mobile .buba-base-page-label {
+  width: 120px;
+}
+
+/* The full page: Obsidian's view content holds the page edge to edge. */
+.workspace-leaf-content[data-type='buba-row'] > .view-content {
+  padding: 0;
+  overflow: hidden;
+}
+
+/* Long values (links, text) stay inside their row. */
+.buba-base-page-value > *,
+.buba-base-page-hvalue > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.buba-base-page-props {
+  min-width: 0;
+}
+
+/* A row's tab shows its title; the folders of the row file (`__buba-data/bases/<id>/rows`) are not shown,
+   the page bar names the base instead. */
+.workspace-leaf-content[data-type='buba-row'] .view-header-title-parent {
+  display: none;
+}
+
+/* A row's Markdown note while its page takes its place (row-open.ts `hideNote`): never seen with its id title. */
+.workspace-leaf-content.buba-row-opening {
+  opacity: 0;
+}
+
+/*                                                                                                      
+                                                                                             */
+.buba-base-page-props {
+  --buba-prop-row: var(--buba-row);
+}
+body.is-phone .buba-base-page-props {
+  --buba-prop-row: var(--buba-touch);
+}
+/* Each row grows with its own value: full-size attachments and wrapping relations never stretch neighboring properties. */
+.buba-base-page-props .buba-base-page-proplist {
+  display: grid;
+  grid-template-columns: fit-content(60%) minmax(0, 1fr);
+}
+body:not(.is-phone) .buba-base-page-props .buba-base-page-proplist {
+  grid-template-columns:
+    var(--buba-page-grip-track)
+    fit-content(60%) minmax(0, 1fr);
+  margin-inline-start: calc(-1 * var(--buba-page-grip-track));
+}
+body:not(.is-mobile) .buba-base-page-props {
+  container-type: inline-size;
+}
+.buba-base-page-props .buba-base-page-prop {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  min-height: var(--buba-prop-row);
+  align-items: start;
+}
+.buba-base-page-props .buba-base-page-grip {
+  grid-column: 1;
+}
+body:not(.is-phone) .buba-base-page-props .buba-base-page-label {
+  grid-column: 2;
+}
+body:not(.is-phone) .buba-base-page-props .buba-base-page-value {
+  grid-column: 3;
+}
+.buba-base-page-props .buba-base-page-label {
+  width: auto;
+  min-width: 160px;
+}
+.is-mobile .buba-base-page-props .buba-base-page-label {
+  min-width: 120px;
+}
+/* A split narrower than the standard label must still leave room for the value. */
+body:not(.is-mobile) .buba-base-page-props .buba-base-page-label {
+  min-width: min(160px, 60cqi);
+}
+.buba-base-page-props .buba-base-page-prop > :is(.buba-base-page-label, .buba-base-page-value) {
+  min-height: var(--buba-prop-row);
+}
+
+/* A wrapping value keeps its first line in the same slot as a single-line value. Match the slot to the
+   actual first box: a text line, a painted chip, or a linked-list row. Editors keep their own padding. */
+.buba-base-page-value {
+  --buba-page-value-row: var(--buba-prop-row);
+}
+.buba-base-page-value:not(.is-editing):has(
+    > :is(.buba-base-text, .buba-base-links, .buba-relation-page, .buba-base-pills)
+  ) {
+  --buba-page-first-line: 1lh;
+  --buba-page-value-inset: max(0px, calc((var(--buba-page-value-row) - var(--buba-page-first-line)) / 2));
+  align-items: flex-start;
+  padding-block: var(--buba-page-value-inset);
+}
+.buba-base-page-value:has(
+  > :is(.buba-base-links, .buba-base-pills),
+  > .buba-relation-page > .buba-relation-chips
+) {
+  --buba-page-first-line: var(--buba-relation-height);
+}
+.buba-base-page-value:has(
+  > .buba-relation-page > :is(.buba-linked-list, .buba-relation-count),
+  > .buba-relation-page.is-project-milestone
+) {
+  --buba-page-first-line: var(--buba-page-value-row);
+}
+.buba-base-page-value:has(> .buba-relation-page > .buba-relation-count) {
+  align-items: center;
+}
+.buba-base-page-hprop.is-drop,
+.buba-base-page-value.is-drop {
+  background-color: var(--background-modifier-hover);
+  box-shadow: 0 0 0 2px var(--interactive-accent) inset;
+}
+
+/* An empty page text: where to write, in the place of the first line (Notion's empty page). */
+.buba-base-page-body {
+  position: relative;
+}
+.buba-base-page-body.is-empty::before {
+  content: attr(data-placeholder);
+  position: absolute;
+  top: 0;
+  left: var(--buba-page-rail-inset);
+  color: var(--text-faint);
+  font-size: var(--font-text-size);
+  line-height: var(--line-height-normal);
+  pointer-events: none;
+}
+
+/*                                                                                                                */
+body.is-phone .buba-base-page-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+}
+body.is-phone .buba-base-page-btn svg {
+  width: 18px;
+  height: 18px;
+}
+body.is-phone .buba-base-page-btn:has(.buba-base-page-btn-count:not(:empty)) {
+  width: auto;
+  min-width: 44px;
+  padding-inline: var(--buba-gap-pair);
+}
+
+/* A phone with Obsidian's floating bar at the bottom: the page ends above it (`--view-bottom-spacing`); with the
+   keyboard up, also above the keyboard, so the last line can be scrolled out from under it (keyboard.ts). */
+body.is-phone .buba-base-page-main {
+  padding-bottom: max(var(--view-bottom-spacing, 0px), var(--buba-page-keyboard-space, 0px));
+}
+
+/* A phone: a page's margins as a row page's in a narrow pane (stage 7). */
+body.is-phone .buba-base-page-doc {
+  padding-block-end: var(--buba-gap-block);
+}
+/* A linked view already supplies the phone's side margins, just like a standalone base.
+   Keep the document inset on the outgoing text while a tab loads. */
+body.is-phone .buba-base-page-tab-view.mod-base {
+  margin-inline: calc(-1 * var(--buba-page-inline-pad));
+}
+/* Reserve a click or tap target below a tall final block. It takes no space in the Markdown source. */
+body:is(.is-phone, :not(.is-mobile)) .buba-base-page-tab-body:has(> .buba-base-page-body)::after {
+  content: '';
+  display: block;
+  min-height: var(--buba-touch);
+}
+
+/* Phone property surfaces share page insets. Only the ordinary list uses two columns. */
+body.is-phone .buba-base-page :is(.buba-base-page-heading, .buba-base-page-props) {
+  --buba-pin-pad: var(--size-4-4);
+  --buba-page-property-label-size: calc(var(--font-ui-medium) * 13 / 16);
+  --buba-page-property-value-size: calc(var(--font-ui-medium) * 14 / 16);
+  --buba-text-property-label: color-mix(in srgb, var(--text-muted) 78%, var(--text-normal));
+  --buba-text-property-empty: color-mix(in srgb, var(--text-normal) 65%, var(--background-primary));
+  --buba-relation-font: var(--buba-page-property-value-size);
+  --buba-relation-line: 1.4;
+  --buba-relation-height: calc(1.4 * var(--buba-relation-font) + 2 * var(--buba-gap));
+}
+body.is-phone .buba-base-page-heading.is-wrap {
+  gap: var(--buba-pin-gap);
+}
+/* Keep the 24px value slot and give a compact check enough horizontal room to tap. */
+body.is-phone .buba-base-page-hprop {
+  min-width: min(var(--buba-touch), 100%);
+}
+body.is-phone .buba-base-page-hvalue .buba-base-link-chip > .buba-chip__label {
+  white-space: nowrap;
+}
+body.is-phone .buba-base-page-props .buba-base-page-proplist {
+  grid-template-columns: minmax(0, 1fr);
+  padding-inline: var(--buba-pin-pad);
+}
+/* A row already open when Obsidian switches device layouts may still contain its desktop grip. */
+body.is-phone .buba-base-page-props .buba-base-page-grip {
+  display: none;
+}
+body.is-phone .buba-base-page-props .buba-base-page-prop {
+  display: grid;
+  grid-template-columns: minmax(0, clamp(108px, 36%, 120px)) minmax(0, 1fr);
+  column-gap: var(--buba-gap-pair);
+  min-height: var(--buba-phone-property-row);
+  align-items: start;
+}
+body.is-phone .buba-base-page-props .buba-base-page-prop > :is(.buba-base-page-label, .buba-base-page-value) {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  min-height: min-content;
+  padding-inline: 0;
+  align-self: stretch;
+  align-items: center;
+}
+/* Center the name beside a single chip or the first line of a tall value. */
+body.is-phone .buba-base-page .buba-base-page-label {
+  font-size: var(--buba-page-property-label-size);
+  line-height: 1.4;
+  gap: var(--buba-gap);
+  padding-block: var(--buba-phone-property-pad);
+  max-height: calc(var(--buba-relation-height) + 2 * var(--buba-phone-property-pad));
+}
+body.is-phone
+  .buba-base-page
+  .buba-base-page-label:has(+ .buba-base-page-value > :is(.buba-base-text, .buba-base-url)) {
+  max-height: var(--buba-phone-property-row);
+}
+body.is-phone .buba-base-page .buba-base-page-label .buba-base-page-prop-name {
+  min-width: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+body.is-phone .buba-base-page .buba-base-page-value {
+  font-size: var(--buba-page-property-value-size);
+  line-height: 1.4;
+  color: var(--buba-text);
+}
+body.is-phone .buba-base-page .buba-base-page-value:not(.is-editing) {
+  padding-block: var(--buba-phone-property-pad);
+}
+body.is-phone .buba-base-page-value :is(.buba-base-text, .buba-base-status-label, .buba-base-empty) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* A tile still needs room for the remove button's touch area above and below it. */
+body.is-phone .buba-base-page .buba-base-page-value:not(.is-editing):has(> .buba-base-page-files) {
+  padding-block: var(--size-4-3);
+}
+body.is-phone .buba-base-page-value .buba-relation-page:not(.is-project-milestone) .buba-relation-chips {
+  gap: var(--buba-gap);
+}
+body.is-phone .buba-base-page-value .buba-relation-chips > button.buba-chip-count {
+  color: var(--buba-text-property-label);
+}
+/* Keep the fold control inside the page rail; the control itself owns the full touch row. */
+body.is-phone :is(.buba-base-page-props-head, .buba-base-page-group-head) {
+  gap: var(--size-2-1);
+}
+body.is-phone .buba-base-page-props-count {
+  inset-block-start: 0;
+}
+body.is-phone .buba-base-page-props-head {
+  min-height: var(--buba-touch);
+}
+/* Ordinary properties share a first-line slot, even when a value needs more than one line. */
+body.is-phone .buba-base-page .buba-base-page-props {
+  --buba-relation-height: max(
+    var(--buba-hit),
+    calc(1.4 * var(--buba-relation-font) + 2 * var(--buba-hairline-width))
+  );
+  --buba-prop-row: max(var(--buba-phone-property-row), var(--buba-relation-height));
+}
+body.is-phone .buba-base-page-props .buba-base-page-prop > .buba-base-page-label {
+  align-self: start;
+  min-height: var(--buba-prop-row);
+  max-height: none;
+  padding-block: 0;
+}
+.buba-base-page-props .buba-base-page-prop > .buba-base-page-value:not(.is-editing) {
+  min-height: var(--buba-prop-row);
+}
+.buba-base-page-props
+  .buba-base-page-prop
+  > .buba-base-page-value:is(:not(.is-editing), :has(> .mod-wrap-input)):has(
+    > :is(
+      .mod-wrap-input,
+      .buba-base-text,
+      .buba-base-url,
+      .buba-base-num,
+      .buba-base-stamp,
+      .buba-base-date-value,
+      .buba-base-empty,
+      .buba-base-status,
+      .buba-base-priority,
+      .buba-base-links,
+      .buba-base-pills
+    ),
+    > span:not([class]),
+    > .buba-relation-page:not(.is-project-milestone) > :is(.buba-base-empty, .buba-relation-chips)
+  ) {
+  align-items: flex-start;
+  padding-block: max(0px, calc((var(--buba-prop-row) - var(--buba-property-first-line, 1lh)) / 2));
+}
+.buba-base-page-value:has(
+  > :is(.buba-base-pills, .buba-base-links),
+  > .buba-relation-page:not(.is-project-milestone) > .buba-relation-chips
+) {
+  --buba-property-first-line: var(--buba-relation-height);
+}
+.buba-base-page-value > :is(.buba-base-status, .buba-base-priority) {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.buba-base-page-props .buba-base-page-prop > .buba-base-page-value > .buba-base-text {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.buba-base-page-value > :is(.buba-base-status, .buba-base-priority) {
+  align-items: flex-start;
+  gap: var(--buba-gap);
+}
+.buba-base-page-value > :is(.buba-base-status, .buba-base-priority) > .buba-base-status-label {
+  white-space: inherit;
+}
+.buba-base-page-value
+  > :is(.buba-base-status, .buba-base-priority)
+  > :is(.buba-base-status-mark, .buba-base-priority-mark) {
+  margin-block-start: max(0px, calc((1lh - var(--buba-status)) / 2));
+}
+.buba-base-page-value > .buba-base-priority > .buba-base-priority-mark:not(.is-none) {
+  margin-block-start: max(0px, calc((1lh - var(--buba-priority)) / 2));
+}
+
+/* Wrap whole chips. Their shared label keeps the full text on one line with an ellipsis. */
+.buba-base-page-value > :is(.buba-base-links, .buba-base-pills) {
+  gap: var(--buba-gap);
+}
+
+/* The mobile theme rounds and clips textarea corners. A title is text: leave the glyphs at its edges intact. */
+body.is-phone textarea.buba-base-page-title {
+  width: calc(100% + 2 * var(--size-2-1));
+  max-width: calc(var(--buba-page-rail) + 2 * var(--size-2-1));
+  min-width: 0;
+  margin-inline: calc(-1 * var(--size-2-1));
+  padding-inline: var(--size-2-1);
+  border-radius: 0;
+  overflow-wrap: anywhere;
+  text-box-trim: none;
+}
+body.is-phone .buba-base-page-group-head,
+body.is-phone .buba-base-page-addicon,
+body.is-phone textarea.buba-base-page-title {
+  min-height: 44px;
+}
+body.is-phone .buba-base-page-tabs {
+  gap: var(--buba-gap);
+}
+body.is-phone .buba-base-page-tab {
+  min-height: 44px;
+  padding: 4px 12px;
+}
+body.is-phone .buba-base-page-tab.mod-add {
+  justify-content: center;
+  min-width: 44px;
+}
+body.is-phone .buba-base-page-crumb {
+  position: relative;
+  align-self: stretch;
+  margin-inline-start: 0;
+  line-height: 1;
+  min-height: 44px;
+}
+/*                                                                                                                  */
+body.is-phone .buba-base-page-file-remove::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--buba-gap-pair));
+}
+/* A full row replaces the native header with its own actions at the same coordinates as the layer. */
+.is-phone
+  .workspace-leaf-content[data-type='buba-row']:has(> .view-content > .buba-base-page[data-row-path])
+  > .view-header {
+  display: none;
+}
+.is-phone
+  .workspace-leaf-content[data-type='buba-row']
+  > .view-content:has(> .buba-base-page[data-row-path]) {
+  margin-top: var(--view-header-top-offset, var(--safe-area-inset-top));
+}
+body.is-phone .buba-row-phone-bar {
+  padding: 0 var(--size-4-3) var(--size-4-2);
+  gap: var(--size-2-1);
+}
+body.is-phone .buba-row-phone-bar .buba-base-page-crumb {
+  flex: 1 1 0;
+  justify-content: center;
+  color: var(--text-normal);
+}
+body.is-phone .buba-row-phone-bar .buba-base-page-btn {
+  flex: none;
+  border-radius: var(--view-header-action-radius, 50%);
+}
+body.is-phone .buba-row-phone-bar .mod-raised {
+  background: var(--raised-background, var(--background-secondary));
+}
+body.is-phone .buba-row-phone-bar .mod-raised svg {
+  width: var(--icon-l);
+  height: var(--icon-l);
+}
+body.is-phone .buba-row-phone-bar .mod-back svg {
+  translate: -1.5px 0;
+}
+body.is-phone .buba-row-phone-bar .mod-back:dir(rtl) svg {
+  translate: 1.5px 0;
+  scale: -1 1;
+}
+body.is-phone .buba-row-phone-bar .mod-back[aria-disabled='true'] {
+  color: var(--text-faint);
+}
+@container (max-width: 359px) {
+  body.is-phone .buba-row-phone-bar .mod-customize {
+    display: none;
+  }
+}
+@container (max-width: 299px) {
+  body.is-phone .buba-row-phone-bar .mod-discussions {
+    display: none;
+  }
+}
+/* The page editor's marks use the same size as its arrows. */
+body.is-phone .buba-base-page-editor .buba-base-pop-icon,
+body.is-phone .buba-base-page-editor :is(.buba-base-pop-btn, .buba-base-pop-icon) svg {
+  width: var(--buba-icon);
+  height: var(--buba-icon);
+}
+body.is-phone button.buba-base-page-done {
+  height: var(--input-height);
+  padding: 0 16px;
+}
+body.is-phone input.buba-base-page-editor-tabname {
+  height: 36px;
+  font-size: 16px;
+}
+
+/* Where files dropped on the page text go (C11): a line between blocks, as Notion shows it. */
+.buba-page-drop-line {
+  position: fixed;
+  z-index: var(--layer-menu);
+  height: 2px;
+  background: var(--interactive-accent);
+  pointer-events: none;
+}
+
+/* The page takes the focus an existing row opens with (row-page.ts `initialFocus`): a container, no ring of its own. */
+.buba-base-page:focus {
+  outline: none;
+}
+
+/*                                                                                                                   
+                                                                                                            */
+.buba-base-page-tab-body.is-swapping {
+  position: relative;
+  min-height: var(--buba-page-tab-hold, 0px);
+}
+.buba-base-page-tab-view.is-arriving {
+  position: absolute;
+  inset: 0 0 auto 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* A linked base uses the same centerline for its icon, title, and grouped values. */
+.buba-base-page-tab-view .buba-base-document-heading .buba-base-document-icon {
+  display: inline-grid;
+  place-items: center;
+}
+.buba-base-page-tab-view .buba-base-document-heading > h1.buba-base-document-name {
+  margin-block: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.buba-base-page-tab-view .buba-base-group-inner > :is(.buba-base-group-label, .buba-base-group-count) {
+  align-self: center;
+  line-height: var(--buba-row);
+}

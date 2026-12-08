@@ -31,6 +31,16 @@ export function isInboxRequest(path: string): boolean {
   return name.length > '.json'.length && !name.includes('/') && name.toLowerCase().endsWith('.json');
 }
 
+/**
+ * A request draft `<name>.json.tmp` directly in the inbox: the inbox never takes it on its own, so
+ * `buba:passport file=` can take it and answer with the result. A request named `.json` is taken by the inbox
+ * a couple of seconds after it appears, usually before an agent gets to the command.
+ */
+export function isInboxDraft(path: string): boolean {
+  if (!path.toLowerCase().endsWith('.tmp')) return false;
+  return isInboxRequest(path.slice(0, -'.tmp'.length));
+}
+
 /** File name of a request without the folder. */
 export const requestName = (path: string): string => path.slice(path.lastIndexOf('/') + 1);
 

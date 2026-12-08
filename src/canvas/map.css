@@ -1,0 +1,127 @@
+/* Canvas map (src/canvas/map.ts). Only Obsidian's own variables: the map follows the theme, light and dark. */
+
+.buba-canvas-map {
+  position: absolute;
+  /* Bottom right corner, in line with the canvas's control column and above the status bar; measured in
+     src/canvas/map.ts (place). */
+  right: var(--buba-map-end, var(--size-4-2));
+  bottom: var(--buba-map-bottom, var(--size-4-2));
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  width: 240px;
+  height: 188px;
+  border-radius: var(--radius-m);
+  background-color: var(--background-primary);
+  box-shadow: var(--shadow-s);
+  overflow: hidden;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  opacity: 0;
+  transform: translateY(6px) scale(0.98);
+  transform-origin: bottom right;
+  pointer-events: none;
+  transition:
+    opacity 160ms ease,
+    transform 160ms ease;
+}
+
+.buba-canvas-map.is-open {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+.buba-canvas-map.is-open.is-empty {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.buba-canvas-map.is-over-view {
+  cursor: grab;
+}
+
+.buba-canvas-map.is-dragging {
+  cursor: grabbing;
+}
+
+.buba-canvas-map canvas {
+  display: block;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+}
+
+/* The zoom in percent under the map: a quiet line of text, the number takes a fill only while it is typed in. */
+.buba-canvas-map-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 28px;
+  padding: 0 var(--size-4-1) 0 var(--size-4-3);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
+  cursor: default;
+}
+
+.buba-canvas-map .buba-canvas-map-bar input.buba-canvas-map-zoom,
+.buba-canvas-map .buba-canvas-map-bar input.buba-canvas-map-zoom:hover,
+.buba-canvas-map .buba-canvas-map-bar input.buba-canvas-map-zoom:focus,
+.buba-canvas-map .buba-canvas-map-bar input.buba-canvas-map-zoom:focus-visible {
+  width: 64px;
+  height: 22px;
+  padding: 0 var(--size-4-2);
+  border: none;
+  border-radius: var(--radius-s);
+  outline: none;
+  box-shadow: none;
+  background-color: transparent;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  cursor: text;
+  transition:
+    color 120ms ease,
+    background-color 120ms ease;
+}
+
+.buba-canvas-map .buba-canvas-map-bar input.buba-canvas-map-zoom:hover {
+  color: var(--text-normal);
+}
+
+.buba-canvas-map .buba-canvas-map-bar input.buba-canvas-map-zoom:focus,
+.buba-canvas-map .buba-canvas-map-bar input.buba-canvas-map-zoom:focus-visible {
+  color: var(--text-normal);
+  background-color: var(--background-modifier-hover);
+}
+
+.buba-canvas-map-probe {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* On a phone the canvas and the page are one black: the panel takes the fill of the canvas's own buttons. */
+.is-mobile .buba-canvas-map {
+  background-color: var(--interactive-normal);
+}
+
+.is-phone .buba-canvas-map {
+  width: 180px;
+  height: 152px;
+}
+
+.is-phone .buba-canvas-map-bar {
+  height: 32px;
+}
+
+.canvas-wrapper.is-screenshotting + .buba-canvas-map {
+  display: none;
+}
+
+.is-phone .buba-canvas-map .buba-canvas-map-bar input.buba-canvas-map-zoom {
+  height: 28px;
+}

@@ -2,6 +2,47 @@
 
 What changed in each release of Buba, in plain words. The newest release is at the top.
 
+## 1.7.0
+
+- In a project, add a Milestone property to create stages such as “Design” and “Beta”. A task can take one milestone from its project. Open a milestone to see the tasks assigned to it across teams. Moving a task to another project clears its former milestone.
+- Connect a GitHub repository through the agents’ service to see the pull request and branch on the corresponding task. Task bases with GitHub status rules can also update the task status from a pull request.
+- The Linear migration tool can import a test copy with tasks, projects, milestones, links, comments and attachments. It keeps the original comment authors and identifies comments for which Linear supplied only the latest revision.
+- In a base already open to agents, image sharing has its own setting. Once enabled, agents can attach an image to a file field or a comment. The device verifies the file before confirming the change.
+- In the asset grid, right-click a file and choose “Copy path” to paste its full path into a chat. Select several files and choose “Copy paths” to paste one path per line, in the order shown in the grid. On a phone, the paths start at the vault root.
+- Folder, tag and base disclosure arrows now align vertically with their labels in the default and Buba themes.
+
+## 1.6.0
+
+Agents can work with your bases while your computer is off, through a small service of your own, and you keep the last word.
+
+- Connect a device to your agents' service with the link from its setup page. Settings → Buba → Bases → "Agents' service" shows whether the device is connected, when it last heard from the service, a switch that turns the link off at once, and "Disconnect this device".
+- Nothing leaves your device until you open a base to agents yourself: "Open to agents" in the base's role window says what goes to the server and what does not. A copied base folder stays closed until you open it.
+- Changes the agents make through the service are written by your own devices, never over your edits: if you changed a value or a page after the agent read it, yours stays.
+- The history of a row names the agent's role and says "through the service" on its changes, and "overridden by an edit" where your edit won over the agent's.
+- "Revert everything that came from the service after…" takes back the service's changes since a time you pick: fields go back, rows the service made go to the trash, page texts come back from the copy kept before the change. What anyone changed afterwards stays. A copy is made first, and without a copy nothing is written.
+- If the service stops answering, or has not made its daily copy, Buba tells you once and shows it at the top of the "Agents' service" page.
+
+## 1.4.0
+
+The tree gets tabs, and folders you use most can be pinned.
+
+- Tabs replace the tree's header buttons: All, Folders and Tags, at the top of the tree on a computer and at the bottom on a phone. All shows everything as before, now under small section headers, with "All files" first. Tags shows only tags. The chosen tab shows its name; the others are icons.
+- In Folders, "All files", "Bookmarks" and "All folders" stay at the top while the folder tree scrolls below them.
+- Pin a folder from its right-click menu. Pinned folders stay at the top of Folders, with their colour and icon; click one and the tree below shows only what is inside it. Up to 20 pins, the first five are shown (three on a phone) and the rest under "More". Right-click a pin in that list to move it up or down, or unpin it. A pin follows the folder when you rename or move it in Obsidian, and that reaches your other devices through sync.
+- Section actions appear when you hover the section header: "+" to create, and "…" at the very edge for sorting and collapsing. On a phone they are always visible and easy to tap.
+- Hover a folder to get a "+" next to its count that creates a subfolder; hover "All tags" or a tag group to create a tag.
+- A setting under Appearance shows the parent path next to pinned folders; it is off by default.
+
+## 1.3.0
+
+Comments can be edited, and a few fixes.
+
+- Edit a comment in the file panel: the pencil next to the cross puts the text into a field, Enter saves, Esc cancels. The comment keeps its date and says "(edited)" after it; hover it to see when it was edited.
+- On a phone, going back out of a folder no longer leaves that folder or the last opened file highlighted.
+- Agents can leave a note of what they did with a file, such as a crop, a retouch or an upscale; the file panel shows these notes under "Agent work", newest first. Each note has a cross to delete it.
+- Agents now write the generation passport through a request file. A long prompt passed on the command line could make Obsidian on Windows show "A JavaScript error occurred in the main process" and leave the passport empty.
+- Undoing the deletion of two identical files puts back first the one another file's generation passport names as a reference, so the reference keeps pointing to it.
+
 ## 1.2.1
 
 Font installation no longer reaches into your system.
