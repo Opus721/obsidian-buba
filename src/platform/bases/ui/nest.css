@@ -120,31 +120,18 @@ body:is(.buba-tree-lines-grey, .buba-tree-lines-color)
 .buba-base-row.buba-base-add.buba-base-add-sub {
   padding-left: var(--buba-base-add-indent, calc(10px + var(--buba-base-depth, 1) * var(--buba-nest-step)));
 }
-body:not(.is-phone) .buba-base-list-row.buba-base-create-row.mod-child {
-  padding-inline-start: var(--buba-base-tree-start, 12px);
-}
-/* This is the same list-wide axis as the ordinary disclosure, even with no parent mounted. */
-body:not(.is-phone) .buba-base-list-row.buba-base-add.buba-base-add-sub {
-  gap: 8px;
-  padding-inline-start: calc(
-    var(--buba-base-tree-start, 12px) + var(--buba-base-depth, 1) * var(--buba-nest-step)
-  );
-}
-body:not(.is-phone) .buba-base-list-row.buba-base-add-sub > .buba-base-add-icon {
-  width: var(--buba-nest-toggle);
-  justify-content: center;
-}
-/* A leaf uses the empty disclosure slot for its first child. Tab reaches the button even before hover. */
+/* The disclosure track is reserved on leaves. The first-child action follows the title and remains tabbable. */
 body:not(.is-phone) .buba-base-nest > button.buba-base-nest-arrow {
   padding: 0;
   border: 0;
   box-shadow: none;
   background: transparent;
 }
-.buba-base-list-row .buba-base-nest > button.buba-base-add-first-subitem {
+.buba-base-list-row .buba-base-list-title > button.buba-base-add-first-subitem {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex: none;
   width: var(--buba-nest-toggle);
   height: var(--buba-nest-toggle);
   padding: 0;
@@ -155,8 +142,8 @@ body:not(.is-phone) .buba-base-nest > button.buba-base-nest-arrow {
   opacity: 0;
   cursor: pointer;
 }
-.buba-base-list-row:hover .buba-base-nest > button.buba-base-add-first-subitem,
-.buba-base-list-row:focus-within .buba-base-nest > button.buba-base-add-first-subitem {
+.buba-base-list-row:hover .buba-base-list-title > button.buba-base-add-first-subitem,
+.buba-base-list-row:focus-within .buba-base-list-title > button.buba-base-add-first-subitem {
   opacity: 1;
 }
 .buba-base-add-first-subitem svg {

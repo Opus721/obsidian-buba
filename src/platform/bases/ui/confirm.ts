@@ -43,7 +43,7 @@ export class ChoiceModal<T> extends Modal {
     this.done = done;
     this.list = list;
     this.cancelText = cancelText;
-    this.containerEl.addClass('mod-confirmation');
+    this.containerEl.addClass('mod-confirmation', 'buba-section-confirm-host');
     this.modalEl.addClass('buba-section-confirm');
   }
 

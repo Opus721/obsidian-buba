@@ -316,10 +316,10 @@ async function apply(c: Change, back: boolean): Promise<void> {
     case 'delete':
       if (back) await bringBackAll(c.app, c.asides);
       else
-        for (const a of c.asides) {
+        for (const [i, a] of c.asides.entries()) {
           // Redone: the row brought back goes aside again.
           const file = c.app.vault.getFileByPath(rowPath(a.baseId, a.rowId, a.root));
-          if (file) await setAside(c.app, c.store, file);
+          if (file) c.asides[i] = await setAside(c.app, c.store, file);
         }
       return;
     case 'move':

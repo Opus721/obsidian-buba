@@ -55,6 +55,8 @@ export const ERRORS = {
   'secret-like': 'The text looks like a key',
   'not-author': 'Only its author edits a comment',
   'idem-mismatch': 'The operation key was used with another input',
+  'idem-unverified':
+    'This operation key was used before. The original input is unavailable. Check the existing change before sending another request.',
   internal: 'Internal Buba error',
 } as const;
 

@@ -16,6 +16,7 @@ import {
   type EventRef,
   type TAbstractFile,
 } from 'obsidian';
+import { requireRowFileIndex, requireUnusedRowFiles } from './row-file-references.ts';
 import {
   admitMilestoneEdit,
   admitMilestoneField,
@@ -2462,6 +2463,8 @@ export class BasesStore {
       history?: false;
       /** At the end of an unsorted table or of the group that requested creation. */
       append?: AppendPosition;
+      /** Manual place chosen by the source base when duplicating outside a table view. */
+      rank?: string;
       /** A desktop table shows the new row and its links before Obsidian indexes its note. */
       showOnCreate?: boolean;
       /** A scheduled row publishes its header and body together so concurrent runs see a complete note. */
@@ -2509,7 +2512,8 @@ export class BasesStore {
             id,
           )
         : undefined;
-      if (appendRank) fm[RANK_KEY] = appendRank;
+      const placement = appendRank ?? from.rank;
+      if (placement) fm[RANK_KEY] = placement;
       //                                                                                                          
       const uid = this.numbers?.field(this, baseId);
       let numbered = false;
@@ -2847,6 +2851,10 @@ export class BasesStore {
       const rowId = this.rowId(file);
       const path = file.path;
       const files = this.filesDir(baseId, file);
+      if (this.app.vault.getAbstractFileByPath(files)) {
+        requireRowFileIndex(this.app);
+        requireUnusedRowFiles(this.app, path, files);
+      }
       // The line is written here, with its author: the vault's «delete» event (in any store) writes none.
       this.history?.expect(path, null);
       try {
@@ -2862,7 +2870,10 @@ export class BasesStore {
       if (this.newer(baseId) || this.app.vault.getFileByPath(path)) return false;
       this.history?.deleted(this, baseId, rowId, author, opts.to);
       const dir = this.app.vault.getAbstractFileByPath(files);
-      if (dir) await this.app.fileManager.trashFile(dir);
+      if (dir) {
+        requireUnusedRowFiles(this.app, path, files);
+        await this.app.fileManager.trashFile(dir);
+      }
       return true;
     } finally {
       finish();

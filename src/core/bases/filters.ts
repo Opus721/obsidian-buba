@@ -5,7 +5,7 @@
 function conditions(filter: unknown): string[] {
   if (typeof filter === 'string') return [filter];
   if (filter && typeof filter === 'object' && Array.isArray((filter as { and?: unknown }).and))
-    return ((filter as { and: unknown[] }).and ?? []).filter((c): c is string => typeof c === 'string');
+    return (filter as { and: unknown[] }).and.flatMap(conditions);
   return [];
 }
 
@@ -40,6 +40,23 @@ function literal(text: string, links: LinkWriter): unknown {
 const keyOf = (quoted: string | undefined, dotted: string | undefined, bare: string | undefined) =>
   quoted !== undefined ? (JSON.parse(quoted) as string) : (dotted ?? bare)!;
 
+// Several positive conditions may describe one list. A disagreement on a scalar has no safe default.
+function mergeDefault(out: Map<string, unknown>, key: string, value: unknown): void {
+  if (!out.has(key)) {
+    out.set(key, value);
+    return;
+  }
+  const before = out.get(key);
+  if (Array.isArray(before) && Array.isArray(value)) {
+    const previousValues: unknown[] = before;
+    const nextValues: unknown[] = value;
+    out.set(key, [...new Set([...previousValues, ...nextValues])]);
+  } else if (before !== value) out.set(key, undefined);
+}
+
+const assignedDefaults = (out: Map<string, unknown>): Record<string, unknown> =>
+  Object.fromEntries([...out].filter(([, value]) => value !== undefined));
+
 /**
  * Frontmatter values implied by a serialized filter's `and` conditions: `key == value` (text, number,
  * checkbox, link) sets the value; `key.contains(value)` and `list(key).contains(value)` (multi-select,
@@ -48,14 +65,14 @@ const keyOf = (quoted: string | undefined, dotted: string | undefined, bare: str
  * such a row shown until it is opened again (review 2A, N9).
  */
 export function filterDefaults(filter: unknown, links: LinkWriter = {}): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
+  const out = new Map<string, unknown>();
   for (const condition of conditions(filter)) {
     const eq = EQUALS.exec(condition);
     if (eq) {
       const key = keyOf(eq[1], eq[2], eq[3]);
       if (key.startsWith('file.') || key.startsWith('formula.')) continue;
       const value = literal(eq[4]!, links);
-      if (value !== undefined) out[key.replace(/^note\./, '')] = value;
+      if (value !== undefined) mergeDefault(out, key, value);
       continue;
     }
     const has = CONTAINS.exec(condition);
@@ -64,12 +81,10 @@ export function filterDefaults(filter: unknown, links: LinkWriter = {}): Record<
       if (key.startsWith('file.') || key.startsWith('formula.') || key === 'this') continue;
       const value = literal(has[7]!, links);
       if (value === undefined) continue;
-      const list = Array.isArray(out[key]) ? (out[key] as unknown[]) : [];
-      if (!list.includes(value)) list.push(value);
-      out[key] = list;
+      mergeDefault(out, key, [value]);
     }
   }
-  return out;
+  return assignedDefaults(out);
 }
 
 /* 

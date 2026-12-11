@@ -12,7 +12,7 @@ import { passportGuide } from '../core/generation/guide.ts';
 import { registerBubaCli } from '../platform/cli.ts';
 import { deviceId } from '../platform/device.ts';
 import { actionJournal, type ActionJournal } from '../platform/files/action-journal.ts';
-import { claimRequest, releaseRequest } from '../platform/inbox.ts';
+import { claimRequest, finishPassportFile, releaseRequest } from '../platform/inbox.ts';
 import { refLocator, writePassport } from '../platform/passport-write.ts';
 import { passportStorage } from '../platform/passports.ts';
 import type { CanvasJournal } from '../platform/canvas-write.ts';
@@ -54,19 +54,21 @@ export function registerPassport(plugin: Plugin): void {
             : `${file} is being taken by the inbox; check with buba:passport-get`,
         );
       try {
-        if (!(await app.vault.adapter.exists(file)))
+        const original = await app.vault.adapter.stat(file);
+        if (original?.type !== 'file')
           throw new CliError(
             'not-found',
             isInboxDraft(file)
               ? file
               : `${file}: the inbox takes a .json request on its own and may have taken it; check with buba:passport-get, and next time name the request .json.tmp`,
           );
-        if (((await app.vault.adapter.stat(file))?.size ?? 0) > REQUEST_MAX_BYTES)
+        if (original.size > REQUEST_MAX_BYTES)
           throw new CliError('too-large', `${file} is larger than ${REQUEST_MAX_BYTES / 1024} KB, not read`);
-        const call = passportRequestText(await app.vault.adapter.read(file), query.canvas);
+        const text = await app.vault.adapter.read(file);
+        const call = passportRequestText(text, query.canvas);
         const answer = await writePassport(app, passportStorage(plugin), call, record);
-        await app.vault.adapter.remove(file);
-        return { ...answer, file };
+        const retainedRequest = await finishPassportFile(plugin, file, original, text);
+        return { ...answer, file, ...(retainedRequest ? { retainedRequest } : {}) };
       } finally {
         releaseRequest(file);
       }

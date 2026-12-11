@@ -12,6 +12,16 @@
   overflow-y: auto;
 }
 
+.buba-grid .buba-tile.is-folder.is-being-dragged-over::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: var(--layer-cover);
+  border-radius: var(--buba-radius-small);
+  pointer-events: none;
+  background-color: color-mix(in oklch, var(--interactive-accent) 10%, transparent);
+}
+
 /* While files from the system file manager are dragged over the body (import-drop.ts sets
    `is-being-dragged-over` on the body and `buba-drop-over` on the view), its visible part is covered with Obsidian's accent color at 10 %, like the Bases
    view and folder rows in the tree. The overlay sits on the view in the body's cell, not inside the body: the

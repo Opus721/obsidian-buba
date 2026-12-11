@@ -594,6 +594,8 @@ export function moveTags(
   const moves: { from: string; to: string }[] = [];
   const merges: string[] = [];
   const merged: string[] = [];
+  const planned = new Map<string, { from: string; to: string }>();
+  const collisions: string[] = [];
   for (const tag of tags) {
     const name = groupedName(tag, group);
     if (name === tag) continue;
@@ -608,7 +610,14 @@ export function moveTags(
       merges.push(files ? t('moveMergeHasFiles', { ...names, count: files }) : t('moveMergeNoFiles', names));
       merged.push(tag);
     }
-    moves.push({ from: tag, to: plan.to });
+    const key = tagKey(plan.to)!;
+    const first = planned.get(key);
+    if (plan.kind === 'rename' && first) {
+      collisions.push(t('moveMergePlanned', { first: first.from, second: tag, to: first.to }));
+    } else if (!first) {
+      planned.set(key, { from: tag, to: plan.to });
+    }
+    moves.push({ from: tag, to: first?.to ?? plan.to });
   }
   if (!moves.length) return;
   //                                                                                                   
@@ -618,6 +627,7 @@ export function moveTags(
     merges.length <= MERGE_LINES
       ? merges
       : [t('moveMergeMany', { count: merged.length, tags: merged.map((tag) => `«${tag}»`).join(', ') })];
+  lines.push(...collisions);
   const title = group === null ? t('removeFromGroup') : t('moveToGroup');
   const choices = moveChoices(storage, moves, group, exists);
   if (choices.length)

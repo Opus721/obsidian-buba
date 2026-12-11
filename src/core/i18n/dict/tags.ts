@@ -124,6 +124,7 @@ const en = {
     one: 'Tag "{to}" already exists on {count} file — "{tag}" will merge into it.',
     other: 'Tag "{to}" already exists on {count} files — "{tag}" will merge into it.',
   },
+  moveMergePlanned: '“{first}” and “{second}” will merge into “{to}”. It will keep the color of “{first}”.',
   moveMergeNoFiles: 'Tag "{to}" already exists and has no files — "{tag}" will merge into it.',
   moveToGroup: 'Move to group',
   moveMergeMany: {
@@ -345,6 +346,7 @@ export const strings: Dictionary<typeof en> = {
       many: 'Метка «{to}» уже есть у {count} файлов — «{tag}» сольётся с ней.',
       other: 'Метка «{to}» уже есть у {count} файла — «{tag}» сольётся с ней.',
     },
+    moveMergePlanned: '«{first}» и «{second}» сольются в «{to}». Сохранится цвет метки «{first}».',
     moveMergeNoFiles: 'Метка «{to}» уже есть, файлов у неё нет — «{tag}» сольётся с ней.',
     moveToGroup: 'В группу',
     moveMergeMany: {

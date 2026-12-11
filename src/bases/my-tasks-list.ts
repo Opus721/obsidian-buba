@@ -261,7 +261,7 @@ export class MyTasksList {
         for (const path of revealParents) this.#open.set(path, true);
       } else revealParents.clear();
     }
-    this.#layout.setData(groups, property, tree?.arrange ?? null);
+    this.#layout.setData(groups, property, tree?.arrange ?? null, mode.show === 'nested');
     this.#actions?.rows.sync();
     this.#schedule();
   }

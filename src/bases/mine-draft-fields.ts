@@ -601,11 +601,12 @@ function openChoices(app: App, anchor: HTMLElement, options: ChoicePicker, chang
   const keys = pickerKeys(input, list, '.buba-base-picker-choice', { scrollResults: true });
   const draw = () => {
     list.empty();
-    const query = input.value.trim().toLocaleLowerCase();
+    const typed = input.value.trim();
+    const query = typed.toLocaleLowerCase();
     const picked = options.read();
     const choices = options
-      .choices(query)
-      .filter((choice) => choice.queryAlias === query || choice.label.toLocaleLowerCase().includes(query));
+      .choices(typed)
+      .filter((choice) => choice.queryAlias === typed || choice.label.toLocaleLowerCase().includes(query));
     const groups = new Map<string | undefined, Choice[]>();
     for (const choice of choices) {
       const group = groups.get(choice.group);

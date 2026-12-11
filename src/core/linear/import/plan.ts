@@ -94,11 +94,14 @@ export async function planLinearImport(input: LinearImportInput): Promise<Linear
   for (const blob of sortedInput.blobs) {
     const source = model.sources.get(`${blob.sourceType}:${blob.sourceId}`)!;
     const owner = importOwner(model, source);
-    if (!owner) {
+    const cycle = model.cycles.get(source.key);
+    const base = owner?.base.id ?? cycle?.base.id;
+    if (!base) {
       fail('blob-owner-missing', source.type, source.id);
       continue;
     }
-    const path = `${rowFilesDir(owner.base.id, owner.id)}/${blob.sha256}${blob.extension ? `.${blob.extension}` : ''}`;
+    const dir = owner ? rowFilesDir(base, owner.id) : `${basePaths(base).dir}/linear-cycle-files`;
+    const path = `${dir}/${blob.sha256}${blob.extension ? `.${blob.extension}` : ''}`;
     if (!materialized.has(path)) {
       materialized.add(path);
       materializations.push({
@@ -109,10 +112,17 @@ export async function planLinearImport(input: LinearImportInput): Promise<Linear
         beforeSha256: null,
       });
     }
-    const link = fileLink(path, path.split('/').at(-1)!);
-    const files = Array.isArray(owner.fm.Files) ? (owner.fm.Files as string[]) : [];
-    owner.fm.Files = [...new Set([...files, link])];
-    const scoped = ownerFiles.get(owner.id) ?? {};
+    if (owner) {
+      const link = fileLink(path, path.split('/').at(-1)!);
+      const files = Array.isArray(owner.fm.Files) ? (owner.fm.Files as string[]) : [];
+      owner.fm.Files = [...new Set([...files, link])];
+    } else if (cycle) {
+      const files = (cycle.metadata.files ??= []) as { url: string; path: string }[];
+      if (!files.some((file) => file.url === blob.url && file.path === path))
+        files.push({ url: blob.url, path });
+    }
+    const scope = owner?.id ?? source.targetId;
+    const scoped = ownerFiles.get(scope) ?? {};
     const previous = Object.hasOwn(scoped, blob.url) ? scoped[blob.url] : undefined;
     if (previous && previous.path !== path) fail('source-blob-address-conflict', source.type, source.id);
     Object.defineProperty(scoped, blob.url, {
@@ -121,7 +131,7 @@ export async function planLinearImport(input: LinearImportInput): Promise<Linear
       writable: true,
       configurable: true,
     });
-    ownerFiles.set(owner.id, scoped);
+    ownerFiles.set(scope, scoped);
     if (!Object.hasOwn(links.files, blob.url))
       Object.defineProperty(links.files, blob.url, { value: { path }, enumerable: true });
     const fileMappings = model.mapping.files ?? {};
@@ -135,8 +145,8 @@ export async function planLinearImport(input: LinearImportInput): Promise<Linear
       scopedFiles.push({
         sourceType: blob.sourceType,
         sourceId: blob.sourceId,
-        base: owner.base.id,
-        row: owner.id,
+        base,
+        ...(owner ? { row: owner.id } : {}),
         path,
         sha256: blob.sha256,
         bytes: blob.bytes,

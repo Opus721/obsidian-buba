@@ -1996,9 +1996,16 @@ export class TreeView extends ItemView {
 
   #spaceMenu(at: MenuAt): void {
     const menu = new Menu();
-    //                                                              
-    const root = this.#viewRoot();
-    addNewFolderItem(menu, () => this.#newFolder(root));
+    // On a module tab, blank space belongs to its sections just as their headers do.
+    const tab = this.#assets.treeTabs().find((candidate) => candidate.id === this.#tab);
+    const sections =
+      tab && this.#assets.treeSections().filter((section) => tab.sections.includes(section.id));
+    if (sections?.some((section) => typeof section.menu === 'function')) {
+      for (const section of sections) section.menu?.(menu);
+    } else {
+      const root = this.#viewRoot();
+      addNewFolderItem(menu, () => this.#newFolder(root));
+    }
     showRowMenu(menu, 'evt' in at ? { evt: at.evt } : { x: at.x, y: at.y });
   }
 

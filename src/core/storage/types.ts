@@ -179,6 +179,8 @@ export interface FileComment {
    * number — reactions and agent commands go by it (spine §4.7).
    */
   first?: string;
+  /** First known revision of the thread this reply names, derived while folding the journal. */
+  threadFirst?: string;
   /** Reactions, in the order they were set (`comment.react`): an emoji and who set it (`person`, absent — «me»). */
   reactions?: CommentReaction[];
 }
@@ -609,7 +611,13 @@ export interface FileWork {
   removeWork(path: string, id: string): Promise<void>;
 }
 
+/** A confirmed batch and its Undo restore individual scores in one guarded journal write. */
+export interface FileRatings {
+  setFileRatings(ratings: ReadonlyMap<string, Rating>, guard: JournalGuard): Promise<void>;
+}
+
 export type StorageEngine = TagStorage &
+  FileRatings &
   TagQueries &
   FileLinks &
   FileMarks &

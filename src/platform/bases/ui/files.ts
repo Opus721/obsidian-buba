@@ -5,12 +5,15 @@ import { Menu, Notice, Platform, setIcon, TFile, type App } from 'obsidian';
 import { FILE_SIZE_LIMIT, nameList, splitUpload } from '../../../core/bases/limits.ts';
 import { parseLink } from '../../../core/bases/links.ts';
 import { asList } from '../../../core/bases/values.ts';
-import { BASES_DIR } from '../../../core/bases/paths.ts';
+import { BASES_DIR, safeName } from '../../../core/bases/paths.ts';
+import { pageFilesPath, pageIdOf } from '../../../core/bases/pages.ts';
+import { sha256Hex } from '../../../core/link/sign.ts';
+import type { BasesStore } from '../store.ts';
 import { t } from '../../../core/i18n/dict/bases.ts';
+import { hasBubaDragData, isOwnTileDrag, readBubaDragPaths } from '../../canvas-drag.ts';
+import { t as actions } from '../../../core/i18n/dict/actions.ts';
 import { quickLook } from '../../files/quick-look.ts';
 import { onMiddleClick } from '../../middle-click.ts';
-import { previewBuilds, previewKind } from '../../previews/plan.ts';
-import type { PreviewStore } from '../../previews/store.ts';
 import type { Db } from './db.ts';
 import { openVaultFile } from './vault-open.ts';
 import { asStep, historyOf, takeBack, type Change } from './history.ts';
@@ -19,16 +22,15 @@ import { errorText } from './refused.ts';
 import { setFileAside } from './row-delete.ts';
 import './files.css';
 
-export const IMAGE_EXT: ReadonlySet<string> = new Set([
-  'png',
-  'jpg',
-  'jpeg',
-  'gif',
-  'webp',
-  'bmp',
-  'svg',
-  'avif',
-]);
+export {
+  IMAGE_EXT,
+  isImage,
+  fileIcon,
+  setPreviews,
+  hasPreview,
+  PICTURE_EVENT,
+  renderThumb,
+} from '../../previews/file-thumbnail.ts';
 
 /** Each module's file size limit, by its collection root (engine.md E7): read at the moment of an upload. */
 const limits = new Map<string, () => number>();
@@ -62,144 +64,6 @@ export function filesOf(db: Db, row: TFile, prop: string): TFile[] {
     if (f) out.push(f);
   }
   return out;
-}
-
-export function isImage(f: TFile): boolean {
-  return IMAGE_EXT.has(f.extension.toLowerCase());
-}
-
-/** Lucide icon of a file (or of an extension). */
-export function fileIcon(f: TFile | string): string {
-  const e = (typeof f === 'string' ? f : f.extension).toLowerCase();
-  if (IMAGE_EXT.has(e)) return 'image';
-  if (['mp4', 'mov', 'webm', 'mkv', 'avi'].includes(e)) return 'file-video';
-  if (['mp3', 'wav', 'ogg', 'm4a', 'flac'].includes(e)) return 'file-audio';
-  if (e === 'pdf') return 'file-text';
-  if (['zip', 'rar', '7z'].includes(e)) return 'file-archive';
-  if (['xls', 'xlsx', 'csv'].includes(e)) return 'file-spreadsheet';
-  return 'file';
-}
-
-// ---------- previews ----------
-
-/**
- * Buba's preview store (src/platform/previews, as the asset grid uses it): a 512 px picture of an image, a video
- * frame, the first PDF page, a PSD's own thumbnail, kept on the device. Set by index.ts; without it (tests) the
- * picture is read whole as before.
- */
-let previews: PreviewStore | null = null;
-/** Thumbnails on screen by file path; a preview that gets ready is put into those still drawn. */
-const drawn = new Map<string, Set<HTMLElement>>();
-/** The module's one request to the store: the store keeps one list per consumer. */
-const CONSUMER = { name: 'bases' };
-let asking = 0;
-
-/** Hands the module the preview store; returns the undo (plugin unload). */
-export function setPreviews(store: PreviewStore): () => void {
-  previews = store;
-  const offReady = store.onReady((path) => redraw(path));
-  const offRemoved = store.onRemoved((path) => redraw(path));
-  return () => {
-    offReady();
-    offRemoved();
-    window.cancelAnimationFrame(asking);
-    store.want([], CONSUMER);
-    drawn.clear();
-    previews = null;
-  };
-}
-
-/** Whether the store makes a preview of `f` (an image, a video, a PDF, a PSD…). */
-export function hasPreview(f: TFile): boolean {
-  return !!previewKind(f.extension) && previewBuilds(f.extension, Platform.isIosApp);
-}
-
-/**
- * Asks the store for the previews of the thumbnails on screen — only those: rows the view no longer draws
- * (scrolled away, closed) leave the list at the next ask, once a frame.
- */
-function askSoon(): void {
-  if (asking || !previews) return;
-  asking = window.requestAnimationFrame(() => {
-    asking = 0;
-    for (const [path, els] of drawn) {
-      for (const el of els) if (!el.isConnected) els.delete(el);
-      if (!els.size) drawn.delete(path);
-    }
-    previews?.want([...drawn.keys()], CONSUMER);
-  });
-}
-
-/** The event a thumbnail sends up when its picture comes after it was drawn (a phone's board shows the cover then). */
-export const PICTURE_EVENT = 'buba-base-picture';
-
-function redraw(path: string): void {
-  const els = drawn.get(path);
-  if (!els) return;
-  for (const el of els) {
-    if (!el.isConnected) continue;
-    const had = el.hasClass('has-preview');
-    picture(el, path);
-    if (had !== el.hasClass('has-preview'))
-      el.dispatchEvent(new CustomEvent(PICTURE_EVENT, { bubbles: true }));
-  }
-}
-
-/** The picture of a thumbnail: the preview when the device has it, the file's icon until then (or for good). */
-function picture(el: HTMLElement, path: string): void {
-  const ready = previews?.get(path);
-  el.querySelector(':scope > .buba-base-thumb-picture')?.remove();
-  const box = el.createDiv({ cls: 'buba-base-thumb-picture' });
-  el.prepend(box);
-  el.toggleClass('has-preview', !!ready);
-  if (ready) {
-    const img = box.createEl('img', { attr: { src: ready.url, alt: '', draggable: 'false' } });
-    if (ready.width > 0 && ready.height > 0) img.style.aspectRatio = `${ready.width} / ${ready.height}`;
-  } else setIcon(box.createSpan({ cls: 'buba-base-thumb-icon' }), fileIcon(el.dataset.ext ?? ''));
-}
-
-/** A thumbnail of a file with no picture: its icon and its extension. */
-function fileTile(el: HTMLElement, f: TFile): void {
-  el.addClass('is-file');
-  setIcon(el.createSpan({ cls: 'buba-base-thumb-icon' }), fileIcon(f.extension.toLowerCase()));
-  el.createSpan({ cls: 'buba-base-thumb-ext', text: f.extension.toUpperCase() });
-}
-
-/**
- * A thumbnail: the device preview of a picture, a video (with a play mark), a PDF (with its extension); an SVG is
- * itself; anything else an icon with its extension. Previews are asked for only while the thumbnail is on screen.
- */
-export function renderThumb(app: App, parent: HTMLElement, f: TFile, cls = 'buba-base-thumb'): HTMLElement {
-  const el = parent.createDiv({ cls });
-  el.setAttr('aria-label', f.name);
-  const ext = f.extension.toLowerCase();
-  if (previews && hasPreview(f)) {
-    el.dataset.ext = ext;
-    el.addClass('is-preview');
-    picture(el, f.path);
-    let els = drawn.get(f.path);
-    if (!els) drawn.set(f.path, (els = new Set()));
-    els.add(el);
-    askSoon();
-    if (fileIcon(ext) === 'file-video')
-      setIcon(el.createSpan({ cls: 'buba-base-thumb-badge mod-play' }), 'play');
-    else if (!isImage(f)) el.createSpan({ cls: 'buba-base-thumb-badge', text: f.extension.toUpperCase() });
-  } else if (isImage(f)) {
-    const img = el.createEl('img', {
-      attr: { src: app.vault.getResourcePath(f), loading: 'lazy', draggable: 'false' },
-    });
-    //                                                                                                    
-    //                                         
-    img.addEventListener(
-      'error',
-      () => {
-        img.remove();
-        fileTile(el, f);
-      },
-      { once: true },
-    );
-  } else fileTile(el, f);
-  return el;
 }
 
 /** A value of a «Files» field of `row` is a link to the file at `path`. */
@@ -347,6 +211,29 @@ export async function saveAsAttachments(
   return added;
 }
 
+/** Section-page uploads keep their original name under a content fingerprint. Prior shared attachments stay in place. */
+export async function savePageFiles(store: BasesStore, page: TFile, files: File[]): Promise<TFile[]> {
+  const id = pageIdOf(page.path);
+  if (!id || safeName(id, '') !== id) throw new Error(t('pageFilesUnverified'));
+  const added: TFile[] = [];
+  for (const file of limited(BASES_DIR, files)) {
+    try {
+      const bytes = await file.arrayBuffer();
+      const digest = (await sha256Hex(new Uint8Array(bytes))).slice(0, 24);
+      const folder = `${pageFilesPath(id)}/${digest}`;
+      await store.ensureFolder(folder);
+      if (store.app.vault.getFileByPath(page.path) !== page) throw new Error(t('pageFilesUnverified'));
+      const [base, ext] = splitName(safeName(file.name, 'file'));
+      added.push(await store.app.vault.createBinary(store.freePath(folder, base, ext), bytes));
+    } catch (error) {
+      if (!added.length) throw error;
+      new Notice(t('uploadFailed', { error: errorText(error) }));
+      break;
+    }
+  }
+  return added;
+}
+
 /** Uploads files from the computer (file input or a drop from the system). */
 export async function uploadFiles(db: Db, row: TFile, prop: string, files: File[]): Promise<void> {
   if (lockedFor(db, row)) return;
@@ -355,24 +242,28 @@ export async function uploadFiles(db: Db, row: TFile, prop: string, files: File[
   await save(db, row, prop, added);
 }
 
-/** Copies vault files into the row (a drop from Obsidian's file list). */
-export async function copyVaultFiles(db: Db, row: TFile, prop: string, files: TFile[]): Promise<void> {
-  if (lockedFor(db, row) || (await db.store.rowFormatHeld(row))) return;
-  const take = limited(
-    db.store.root,
-    files.map((f) => ({ name: f.name, size: f.stat.size, file: f })),
-  );
-  if (!take.length) return;
-  const folder = db.filesFolder(row);
-  await db.store.ensureFolder(folder);
-  const added: TFile[] = [];
-  await allOrNone(db, added, async () => {
-    for (const { file } of take) {
-      if (await db.store.rowFormatHeld(row)) db.store.refuse(db.store.baseIdOf(row.path)!, 'row-write');
-      added.push(await db.app.vault.copy(file, db.store.freePath(folder, file.basename, file.extension)));
+/** Vault items already exist on disk. Only append links, including the current value when concurrent edits land. */
+async function linkVaultFiles(db: Db, row: TFile, prop: string, files: TFile[]): Promise<void> {
+  const field = db.schemaOf(row, prop);
+  if (field.type !== 'files' || lockedFor(db, row) || (await db.store.rowFormatHeld(row))) return;
+  const append = (links: string[]): string[] => {
+    const seen = new Set(
+      links.map((value) => {
+        const target = parseLink(value);
+        return target && db.resolve(target.path, row.path)?.path;
+      }),
+    );
+    const next = [...links];
+    for (const file of files) {
+      if (seen.has(file.path) || db.app.vault.getFileByPath(file.path) !== file) continue;
+      next.push(db.fileLink(file));
+      seen.add(file.path);
     }
-  });
-  await save(db, row, prop, added);
+    return next;
+  };
+  const current = asList(db.raw(row, prop)).filter((v): v is string => typeof v === 'string');
+  const next = append(current);
+  if (next.length > current.length) await db.writePickerValues(row, prop, field, next, append);
 }
 
 /** What the system's file chooser offers: anything, the camera at once, or photos and videos. */
@@ -439,33 +330,52 @@ export function draggedVaultFiles(app: App): TFile[] {
 
 export function makeDropTarget(el: HTMLElement, db: Db, row: () => TFile | null, prop: string): void {
   el.addEventListener('dragover', (e) => {
+    if (!dragsFiles(db.app, e)) return;
     e.preventDefault();
     el.addClass('is-drop');
   });
   el.addEventListener('dragleave', () => el.removeClass('is-drop'));
   el.addEventListener('drop', (e) => {
+    if (!dragsFiles(db.app, e)) return;
     e.preventDefault();
     e.stopPropagation();
     el.removeClass('is-drop');
     const r = row();
-    if (r) takeDrop(db, r, prop, e);
+    if (r) void takeDrop(db, r, prop, e);
   });
 }
 
 /** Whether a drag carries files: from the system or from Obsidian's file list. */
 export function dragsFiles(app: App, e: DragEvent): boolean {
-  return draggedVaultFiles(app).length > 0 || !!e.dataTransfer?.types.includes('Files');
+  return (
+    hasBubaDragData(e.dataTransfer) ||
+    draggedVaultFiles(app).length > 0 ||
+    !!e.dataTransfer?.types.includes('Files')
+  );
 }
 
-/** Adds the files of a drop to the field `prop` of `row`: vault files are copied, files from the system uploaded. */
-export function takeDrop(db: Db, row: TFile, prop: string, e: DragEvent): void {
-  const vaultFiles = draggedVaultFiles(db.app);
-  const task = vaultFiles.length
-    ? copyVaultFiles(db, row, prop, vaultFiles)
-    : e.dataTransfer?.files.length
-      ? uploadFiles(db, row, prop, Array.from(e.dataTransfer.files))
-      : Promise.resolve();
-  task.catch((err: unknown) => new Notice(t('addFileFailed', { error: errorText(err) })));
+/** A vault drag links its existing files. Files from disk are uploaded into the row's folder. */
+export async function takeDrop(db: Db, row: TFile, prop: string, e: DragEvent): Promise<void> {
+  try {
+    const dt = e.dataTransfer;
+    if (hasBubaDragData(dt)) {
+      if (!isOwnTileDrag(dt)) {
+        new Notice(actions('otherVaultTiles'));
+        return;
+      }
+      const files = (readBubaDragPaths(dt) ?? [])
+        .map((path) => db.app.vault.getFileByPath(path))
+        .filter((f): f is TFile => !!f);
+      if (files.length) await linkVaultFiles(db, row, prop, files);
+      else new Notice(t('dropVaultFiles'));
+      return;
+    }
+    const files = draggedVaultFiles(db.app);
+    if (files.length) await linkVaultFiles(db, row, prop, files);
+    else if (dt?.files.length) await uploadFiles(db, row, prop, Array.from(dt.files));
+  } catch (err) {
+    new Notice(t('addFileFailed', { error: errorText(err) }));
+  }
 }
 
 /* 

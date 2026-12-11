@@ -30,15 +30,18 @@ export function registerBubaCli(
   run: CliAction,
 ): void {
   if (!Platform.isDesktopApp) return;
-  const all: CliFlags = { ...flags, format: FORMAT_FLAG };
+  const fieldFormat = Object.hasOwn(flags, 'format');
+  const all: CliFlags = fieldFormat ? flags : { ...flags, format: FORMAT_FLAG };
   const declared = Object.keys(all);
   plugin.registerCliHandler(`buba:${action}`, description, all, async (params) => {
     let vault = '';
     try {
       vault = plugin.app.vault.getName();
       checkFlags(params, declared);
-      checkFormat(params);
-      return answer(vault, await run(params));
+      // The field commands own format=usd|percent|…; Obsidian's format=json still selects a JSON answer.
+      if (!fieldFormat) checkFormat(params);
+      const { format, ...other } = params;
+      return answer(vault, await run(fieldFormat && format === 'json' ? other : params));
     } catch (error) {
       return failure(vault, error);
     }

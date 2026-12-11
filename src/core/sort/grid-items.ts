@@ -52,6 +52,7 @@ export function gridItems<F extends GridFile>(
   compare: ((a: F, b: F) => number) | undefined,
   dir: SortDir,
   then?: ThenSort<F>,
+  folderDir: SortDir = 'asc',
 ): GridItem<F>[] {
   const seen = new Set<string>();
   const files: F[] = [];
@@ -70,6 +71,7 @@ export function gridItems<F extends GridFile>(
   return withFoldersFirst(
     folders,
     ordered.map((file) => ({ kind: 'file' as const, path: file.path, file })),
+    folderDir,
   );
 }
 

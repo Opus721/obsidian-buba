@@ -18,6 +18,7 @@ export function needsOwnSort(field: Pick<FieldSchema, 'type' | 'reverseOf'> & { 
     field.prop === MARK_PROP ||
     field.type === 'rollup' ||
     field.type === 'status' ||
+    field.type === 'select' ||
     field.type === 'priority' ||
     // «Created», «Last edited» (G22): their values are worked out by the module — in this device's time, with
     // their fallbacks — and are not what the notes hold.

@@ -399,6 +399,7 @@ function commentsOut(world: OpsWorld, row: RowAt): CommentOut[] {
     ...(c.by ? { by: c.by } : {}),
     ...(c.role ? { role: c.role } : {}),
     ...(c.person ? { person: c.person } : {}),
+    ...(world.kind === 'vault' && c.files?.length ? { files: [...c.files] } : {}),
     ...(c.source ? { source: commentSourceForRead(c.source)! } : {}),
     ...(c.provenanceUnknown ? { provenanceUnknown: true as const } : {}),
     ...(c.kind ? { kind: c.kind } : {}),
@@ -421,6 +422,7 @@ export async function rowOut(reading: Reading, row: RowAt, full: boolean): Promi
   const access = reading.access(row);
   const values: Record<string, unknown> = {};
   for (const field of seen.fields(row.baseId)) {
+    if (field.prop === TITLE_PROP) continue; // The row's title is already a top-level field.
     const value = access.value(field);
     if (full || !(isEmpty(value) || value === false))
       Object.defineProperty(values, fieldName(field), {
@@ -505,6 +507,7 @@ export function bases(world: OpsWorld, _caller: OpsCaller, input: OpsInput = {})
       count: list.length,
       bases: list.map((b) => {
         const fields = seen.fields(b.id);
+        const title = fields.find((field) => field.prop === TITLE_PROP) ?? TITLE_FIELD;
         const role = roleOut(b, fields);
         const uid = uidField(fields);
         return {
@@ -522,7 +525,9 @@ export function bases(world: OpsWorld, _caller: OpsCaller, input: OpsInput = {})
             ? { prefix: uid.prefix, ...(uid.prefixPast?.length ? { prefixPast: uid.prefixPast } : {}) }
             : {}),
           rows: seen.rows(b.id).length,
-          fields: [TITLE_FIELD, ...fields].map((f) => fieldInfo(f, name, milestones.fieldScope(b.id, f))),
+          fields: [title, ...fields.filter((f) => f.prop !== TITLE_PROP)].map((f) =>
+            fieldInfo(f, name, milestones.fieldScope(b.id, f)),
+          ),
         };
       }),
     };

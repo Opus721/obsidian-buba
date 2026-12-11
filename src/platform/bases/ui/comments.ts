@@ -2,7 +2,7 @@
 // one thread view (src/platform/comments/threads.ts) and views show a comment mark beside a row title, as in
 // Notion. The storage is the plugin's, set once by src/bases/index.ts; without it (journals failed to open)
 // there are no marks and the page says comments are unavailable.
-import { Platform, setIcon, type App, type Plugin } from 'obsidian';
+import { Platform, setIcon, type App, type Plugin, type TFile } from 'obsidian';
 import { commentBadge, discussionCounts, type CommentBadge } from '../../../core/comments/comments.ts';
 import { t } from '../../../core/i18n/dict/bases.ts';
 import {
@@ -24,11 +24,13 @@ const listeners = new Set<(paths: string[]) => void>();
                                                                                                 
  */
 const counts = new Map<string, number>();
+const badgeDrafts = new Map<TFile | string, ThreadsState>();
 
 /** Called once at registration; returns the unsubscribe for plugin unload. */
 export function setRowComments(plugin: Plugin, next: CommentStorage | undefined): () => void {
   owner = plugin;
   storage = next;
+  badgeDrafts.clear();
   counts.clear();
   const off = next?.onChange((paths) => {
     if (paths.length) for (const path of paths) counts.delete(path);
@@ -38,6 +40,7 @@ export function setRowComments(plugin: Plugin, next: CommentStorage | undefined)
   return () => {
     off?.();
     storage = undefined;
+    badgeDrafts.clear();
     counts.clear();
   };
 }
@@ -114,11 +117,13 @@ export function openThread(
   const plugin = owner;
   if (!storage || !plugin) return;
   const pop = new Popover(app, anchor, 'buba-base-thread-pop', 400);
+  const row = app.vault.getFileByPath(path);
+  const draftKey = row ?? path;
   const host: ThreadsHost = {
     plugin,
     storage,
-    path: () => path,
-    ...(attach ? { attach } : {}),
+    path: () => row?.path ?? path,
+    ...(attach ? { attach, deferAttachments: true } : {}),
     openFile: (to) => {
       const f = app.vault.getFileByPath(to);
       if (f) openAttachment(app, f, false, () => pop.close());
@@ -126,7 +131,9 @@ export function openThread(
   };
   let open = true;
   attachmentTabs(app, pop.el);
-  const panel = openDiscussions(pop.el, host, newThreadsState(), {
+  const state = badgeDrafts.get(draftKey) ?? newThreadsState();
+  badgeDrafts.set(draftKey, state);
+  const panel = openDiscussions(pop.el, host, state, {
     still: true,
     onClose: () => {
       open = false;
@@ -135,6 +142,10 @@ export function openThread(
   });
   pop.onClose = () => {
     if (open) panel.close();
+    const inUse = [...state.drafts.values()].some(
+      (draft) => draft.text || draft.files.length || draft.saving || draft.views.size,
+    );
+    if (!inUse && badgeDrafts.get(draftKey) === state) badgeDrafts.delete(draftKey);
   };
   pop.place(anchor);
 }

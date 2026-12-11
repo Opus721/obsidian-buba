@@ -1,0 +1,92 @@
+.buba-markdown-block-handle,
+.buba-markdown-block-drop {
+  position: fixed;
+  z-index: var(--layer-menu);
+}
+.buba-markdown-block-handle {
+  width: var(--size-4-6);
+  height: var(--size-4-6);
+  padding: var(--size-2-2);
+  transform: translate(-100%, -50%);
+  color: var(--text-faint);
+  touch-action: none;
+  cursor: grab;
+}
+/* Keep the full pointer target while bringing the painted dots to the content edge. */
+.buba-markdown-block-handle > svg {
+  translate: var(--size-4-1) 0;
+  max-inline-size: var(--buba-grip-art-limit, none);
+  max-block-size: var(--buba-grip-art-limit, none);
+}
+.buba-markdown-block-handle:active {
+  cursor: grabbing;
+}
+.buba-markdown-block-drop {
+  height: var(--border-width);
+  background-color: var(--interactive-accent);
+  pointer-events: none;
+}
+.buba-markdown-block-handle[hidden],
+.buba-markdown-block-drop[hidden] {
+  display: none;
+}
+
+/* Keep the Markdown delimiter in the editor's document without a second visible row. */
+.buba-base-page-body .markdown-source-view.is-live-preview .cm-line.buba-list-separator {
+  block-size: 0;
+  min-block-size: 0;
+  margin-block: 0;
+  padding-block: 0;
+  line-height: 0;
+  overflow: hidden;
+}
+
+.buba-base-page-body .markdown-source-view.is-live-preview .cm-line.buba-orphan-list-fold .cm-fold-indicator {
+  display: none;
+}
+
+/* Extend just the native scroller's hit surface; keep the text rail and the table scroller in place. */
+body:not(.is-phone)
+  .buba-base-page-body
+  > .markdown-embed-content
+  > .markdown-source-view.mod-cm6
+  > .buba-block-editor
+  > .cm-scroller {
+  --buba-fold-lane: 16px;
+  margin-inline-start: calc(-1 * var(--buba-fold-lane));
+  padding-inline-start: var(--buba-fold-lane);
+  max-width: none;
+}
+body:not(.is-phone)
+  .buba-base-page-body
+  > .markdown-embed-content
+  > .markdown-source-view.mod-cm6
+  > .buba-block-editor.has-wide-block-rail
+  > .cm-scroller {
+  --buba-fold-lane: 48px;
+}
+body:not(.is-phone)
+  .buba-block-editor.has-wide-block-rail
+  > .cm-scroller
+  > .cm-sizer
+  > .cm-contentContainer
+  > .cm-content
+  > :is(.HyperMD-header, .HyperMD-list-line-1)
+  .cm-fold-indicator {
+  translate: -32px 0;
+}
+body:not(.is-phone) .buba-base-page.is-narrow .buba-base-page-doc:has(.buba-block-editor) {
+  padding-inline-start: max(calc(var(--size-4-4) + var(--size-4-3)), var(--buba-page-inline-pad));
+}
+.buba-markdown-block-handle.is-compact-rail {
+  width: 12px;
+  min-width: 0;
+  padding-inline: 0;
+}
+.buba-markdown-block-handle.is-compact-rail > svg {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  translate: none;
+  pointer-events: none;
+}

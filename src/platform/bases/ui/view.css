@@ -19,6 +19,15 @@
   padding: var(--buba-gap-group) var(--buba-pad);
   min-width: 0;
 }
+/* Keep Obsidian's navigation in place. The editable document heading is this leaf's title. */
+.workspace-leaf-content.buba-base-own-tab:has(> .view-content.buba-base-host > .buba-base-document-heading)
+  > .view-header
+  .view-header-title {
+  display: none;
+}
+.buba-base-document-name[contenteditable='plaintext-only'] {
+  cursor: text;
+}
 .buba-base-document-name {
   margin: 0;
   min-width: 0;
@@ -721,7 +730,7 @@ body.is-phone .buba-base-sticky-head > .buba-base-board-heads {
   width: var(--buba-base-edge-width, 0px);
   height: var(--buba-base-edge-height, 0px);
   pointer-events: none;
-  --buba-base-edge-color: color-mix(in srgb, var(--background-primary) 92%, transparent);
+  --buba-base-edge-color: var(--background-primary);
 }
 .buba-base-view-edges.has-clipped-left::before,
 .buba-base-view-edges.has-clipped-right::after {
@@ -962,6 +971,10 @@ body:not(.is-phone) .buba-base-table .buba-base-empty-state:not(.mod-search) {
 .buba-base-cell.is-editing {
   overflow: visible;
   padding: 0;
+}
+.buba-base-input[aria-invalid='true'] {
+  outline: 2px solid var(--text-error);
+  outline-offset: -2px;
 }
 .buba-base-input {
   width: 100%;
@@ -1688,39 +1701,25 @@ body.is-phone
   align-items: center;
   gap: 6px;
 }
-/* Start «New» and the creation row at the measured title text inset (rows-layout.ts #alignLeads). */
-body:not(.is-phone) .buba-base-list-row.buba-base-add:not(.buba-base-add-sub) {
-  gap: 6px;
-  padding-left: var(--buba-base-lead-text, 30px);
+/* The root action starts at the row inset even before a filtered list has its first row. */
+body:not(.is-phone) .buba-base-list-scroll {
+  padding-block-start: var(--buba-gap-pair);
 }
-body:not(.is-phone) .buba-base-list-row.buba-base-add:not(.buba-base-add-sub) > span:last-child {
-  margin-left: 0;
+body:not(.is-phone) .buba-base-list-row.buba-base-add {
+  --buba-base-add-icon-size: var(--buba-icon);
+  gap: var(--buba-base-list-gap);
 }
-body:not(.is-phone) .buba-base-list-row.buba-base-create-row {
-  gap: 6px;
-  padding-left: var(--buba-base-lead-text, 30px);
-  font-weight: var(--font-medium);
+body:not(.is-phone) .buba-base-list-row.buba-base-add .buba-base-title {
+  font-weight: inherit;
 }
-body:not(.is-phone) .buba-base-list-row.buba-base-create-row.mod-child {
-  gap: 8px;
-}
-.buba-base-create-mark {
-  display: inline-flex;
+body:not(.is-phone) .buba-base-list-icon-slot {
   flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 14px;
-  height: 18px;
-  color: var(--text-faint);
+  inline-size: var(--buba-icon);
 }
-.mod-child .buba-base-create-mark {
-  width: var(--buba-nest-toggle);
+.buba-base-create-row .buba-base-title {
+  flex: 1;
 }
-.buba-base-create-mark svg {
-  width: 14px;
-  height: 14px;
-}
-.buba-base-create-row > input.buba-base-create-input {
+.buba-base-create-row input.buba-base-create-input {
   flex: 1;
   min-width: 0;
   height: 100%;
@@ -1801,7 +1800,8 @@ body.is-phone .buba-base-list .buba-base-group-head:not(.is-sub) .buba-base-grou
 .buba-base-list.is-compact-values .has-compact-marker > .buba-base-list-value {
   display: none;
 }
-.buba-base-list.is-compact-values > .buba-base-list-row.is-aligned:not(.buba-base-add) {
+.buba-base-list.is-compact-values > .buba-base-list-row.is-aligned:not(.buba-base-add),
+body:not(.is-phone) .buba-base-list.is-compact-values > .buba-base-list-row.is-aligned.buba-base-add {
   column-gap: 6px;
 }
 .buba-base-list.is-compact-values .has-compact-marker > .buba-base-list-compact-marker {

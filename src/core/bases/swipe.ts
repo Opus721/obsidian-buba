@@ -5,6 +5,7 @@
 import { weekStart, type CivilDate } from './dates.ts';
 import { addDays, weekdayOf } from './days.ts';
 import type { FieldSchema } from './fields.ts';
+import { dueDateField } from './roles.ts';
 
 /** The finger moves this far before the gesture is a swipe or a scroll. */
 export const SWIPE_DECIDE_PX = 10;
@@ -58,15 +59,22 @@ export function swipeOffset(dx: number, fields: SwipeFields): number {
 }
 
 /**
- * The fields the swipes use: the first status field and the first date field of the base, those shown in the
- * view first (`shown` — property ids in order). A base without either swipes only the other way, or not at all.
+ * Use the tracker's configured status and due date. Where neither role nor a conventional due date is known,
+ * the first visible editable field keeps ordinary bases' existing swipe behavior.
  */
-export function swipeFields(fields: readonly FieldSchema[], shown: readonly string[]): SwipeFields {
-  const pick = (type: FieldSchema['type']) => {
-    const own = fields.filter((f) => f.type === type && f.prop.startsWith('note.') && !f.reverseOf);
-    return shown.find((p) => own.some((field) => field.prop === p)) ?? own[0]?.prop ?? null;
-  };
-  return { status: pick('status'), date: pick('date') };
+export function swipeFields(
+  fields: readonly FieldSchema[],
+  shown: readonly string[],
+  roles?: Readonly<Record<string, string>>,
+): SwipeFields {
+  const visible = shown.flatMap((p) => fields.filter((f) => f.prop === p));
+  const ordered = [...new Set([...visible, ...fields])];
+  const statuses = ordered.filter(
+    (f) => f.type === 'status' && f.prop.startsWith('note.') && !f.archived && !f.reverseOf,
+  );
+  const status = statuses.find((f) => f.id === roles?.status) ?? statuses[0];
+  const date = dueDateField(fields, { roleId: roles?.due, fallback: false }) ?? dueDateField(ordered);
+  return { status: status?.prop ?? null, date: date?.prop ?? null };
 }
 
 export type QuickDate = 'today' | 'tomorrow' | 'nextWeek';

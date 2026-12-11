@@ -116,7 +116,6 @@ export interface Remembered {
 /* 
                                                                                                                    
                                                                                                                 
-                                                       
  */
 export interface OpsMemory {
   recall(idem: string, print: string): Remembered | null | Promise<Remembered | null>;
@@ -158,7 +157,7 @@ function canonical(value: unknown): string {
 }
 
 /** The fingerprint of a call's input: the operation, the role, every key but `idem`. */
-export function inputPrint(name: WriteOp, caller: OpsCaller, input: OpsInput): string {
+export function inputPrint(name: WriteOp | 'task-done', caller: OpsCaller, input: OpsInput): string {
   const { idem: _idem, ...rest } = input;
   return textHash(canonical({ op: name, role: caller.role?.trim().toLowerCase() || null, input: rest }));
 }
@@ -193,22 +192,14 @@ function rowSummary(call: Call, row: RowAt): OpsAnswer {
   };
 }
 
-/**
- * The call written before with this key, as the world shows it: a line of the bases' logs (`oid`) or a comment of
- * the row (`idem`); `null` — none.
- */
-async function writtenBefore(call: Call, baseIds: readonly string[], row: RowAt | null): Promise<boolean> {
+/** Older log lines and synced comments retain the operation key but lack the original input fingerprint. */
+async function checkUnused(call: Call, baseIds: readonly string[], row: RowAt | null): Promise<void> {
   for (const baseId of new Set(baseIds))
     for (const { line } of await call.seen.lines(baseId))
-      if ('oid' in line && line.oid === call.oid) return true;
-  return !!row && call.world.comments(row.baseId, row.id).some((c) => c.idem === call.oid);
+      if ('oid' in line && line.oid === call.oid) throw refuse('idem-unverified');
+  if (row && call.world.comments(row.baseId, row.id).some((c) => c.idem === call.oid))
+    throw refuse('idem-unverified');
 }
-
-/** The answer to a repeat the world shows: nothing planned. */
-const again = (call: Call, row: RowAt | null): Planned => ({
-  answer: { oid: call.oid, changed: false, again: true, ...(row ? { row: rowSummary(call, row) } : {}) },
-  plan: null,
-});
 
 // ---------- reading the input ----------
 
@@ -493,13 +484,42 @@ function setSteps(
   let repeated: { status: string | null; due: string } | undefined;
   for (const [key, field] of byKey) {
     if (field.type !== 'status') continue;
-    const done = repeatOnDone(fields, field, fm[key], now.get(key), after, today);
+    const done = repeatOnDone(
+      fields,
+      field,
+      fm[key],
+      now.get(key),
+      after,
+      today,
+      call.seen.base(row.baseId)?.role?.fields.due,
+    );
     if (!done) continue;
     now.set(key, done.status);
     now.set(done.dueKey, done.due);
-    const due = fields.find((f) => noteKey(f.prop) === done.dueKey);
+    const due = fields.find((f) => f.id === done.dueId);
     if (due) byKey.set(done.dueKey, due);
     repeat = { done: civilText(today), next: done.due };
+    const range = done.end;
+    if (range && due) {
+      const end = fields.find((f) => f.prop === `note.${range.key}`);
+      if (range.value === undefined)
+        throw refuse('validation', 'the existing date range cannot be moved safely');
+      if (call.world.kind === 'vault') {
+        repeat.range = {
+          field: due.id,
+          endKey: range.key,
+          wasStart: fm[done.dueKey] ?? null,
+          wasEnd: fm[range.key] ?? null,
+          nextEnd: range.value,
+        };
+      } else if (!end) {
+        throw refuse('validation', 'the bound date range must be moved together on the device');
+      }
+      if (end) {
+        now.set(range.key, range.value);
+        byKey.set(range.key, end);
+      }
+    }
     repeated = { status: done.status, due: done.due };
     break;
   }
@@ -600,8 +620,7 @@ async function rowNew(call: Call): Promise<Planned> {
   if (baseRef === null) throw refuse('validation', 'base is needed: its name or id');
   const base = seenBase(call.seen, baseRef);
   writable(call, base.id);
-  const made = (await call.seen.lines(base.id)).find(({ line }) => 'oid' in line && line.oid === call.oid);
-  if (made) return again(call, made.line.op === 'row.new' ? call.seen.row(base.id, made.line.row) : null);
+  await checkUnused(call, [base.id], null);
   const template = textOf(call.input, 'template')?.trim() || null;
   if (template !== null && call.caller.via !== 'cmd')
     throw refuse('validation', 'the service makes rows without a template: leave template out');
@@ -644,7 +663,7 @@ async function rowNew(call: Call): Promise<Planned> {
 async function rowSet(call: Call): Promise<Planned> {
   const row = await namedRow(call);
   writable(call, row.baseId);
-  if (await writtenBefore(call, [row.baseId], row)) return again(call, row);
+  await checkUnused(call, [row.baseId], row);
   const titleFlag = textOf(call.input, 'title');
   const { title, changes } = await valueChanges(call, row.baseId, valuesOf(call.input), row.id);
   if (titleFlag === undefined && title === null && !changes.size)
@@ -666,6 +685,34 @@ async function rowSet(call: Call): Promise<Planned> {
   };
 }
 
+/** The local command's intent stays the same when a repeating task reopens or the status option is renamed. */
+async function taskDone(call: Call): Promise<Planned> {
+  const row = await namedRow(call);
+  const base = writable(call, row.baseId);
+  await checkUnused(call, [row.baseId], row);
+  const status = trackerRoles(call.seen.fields(row.baseId), base.role?.fields).status;
+  const done = status && roleOptions.done(status);
+  if (!status || !done) throw new CliError('not-tracker', 'the base has no status with a "Done" option');
+  const value = call.world.frontmatter(row.baseId, row.id)[noteKey(status.prop)!];
+  const state = taskState(status, value);
+  const answer = { oid: call.oid, changed: false, row: rowSummary(call, row) };
+  if (state === 'cancelled')
+    return {
+      answer: {
+        ...answer,
+        cancelled: true,
+        note: `The task is cancelled (${String(value)}), not done; to close it as done, set the status with buba:row-set`,
+      },
+      plan: null,
+    };
+  if (state === 'done') return { answer, plan: null };
+  const set = setSteps(call, row, null, new Map([[status, done.name]]));
+  return {
+    answer: { ...answer, changed: set.steps.length > 0, ...(set.repeated ? { repeated: set.repeated } : {}) },
+    plan: planOf(call, 'row-set', row.baseId, row.id, set.steps, set.repeat),
+  };
+}
+
 /**
  * `task-take` (linear-parity P6): the assignee becomes the caller's role and the status the first «In progress»
  * option. A cancelled task is not reopened (`cancelled`); a task in work with another assignee is refused with its
@@ -674,7 +721,7 @@ async function rowSet(call: Call): Promise<Planned> {
 async function taskTake(call: Call): Promise<Planned> {
   const row = await namedRow(call);
   writable(call, row.baseId);
-  if (await writtenBefore(call, [row.baseId], row)) return again(call, row);
+  await checkUnused(call, [row.baseId], row);
   const roles = trackerRoles(call.seen.fields(row.baseId));
   const status = roles.status;
   const progress = status && roleOptions.progress(status);
@@ -745,7 +792,7 @@ async function linkRow(call: Call): Promise<Planned> {
     forward = fwd;
     target = row;
   } else target = await rowIn(call, field.target!, ref, 'to');
-  if (await writtenBefore(call, [row.baseId, holder.baseId], row)) return again(call, row);
+  await checkUnused(call, [row.baseId, holder.baseId], row);
   if (holder.id === target.id && holder.baseId === target.baseId)
     throw new CliError('bad-value', `${fieldName(forward)}: a row cannot be linked to itself`);
   const key = noteKey(forward.prop)!;
@@ -783,7 +830,7 @@ async function linkRow(call: Call): Promise<Planned> {
 async function rowPr(call: Call): Promise<Planned> {
   const row = await namedRow(call);
   writable(call, row.baseId);
-  if (await writtenBefore(call, [row.baseId], row)) return again(call, row);
+  await checkUnused(call, [row.baseId], row);
   const fields = call.seen.fields(row.baseId);
   const pr = flag(call.input, 'pr')?.trim() || null;
   const branch = textOf(call.input, 'branch');
@@ -833,7 +880,7 @@ export function duplicateOption(status: FieldSchema | null | undefined): { name:
 async function rowDuplicate(call: Call): Promise<Planned> {
   const row = await namedRow(call);
   writable(call, row.baseId);
-  if (await writtenBefore(call, [row.baseId], row)) return again(call, row);
+  await checkUnused(call, [row.baseId], row);
   const fields = call.seen.fields(row.baseId);
   const field = devField(fields, 'roleDuplicateOf');
   if (!field || field.type !== 'relation' || field.reverseOf || field.target !== row.baseId)
@@ -872,7 +919,7 @@ async function rowDuplicate(call: Call): Promise<Planned> {
 async function rowText(call: Call): Promise<Planned> {
   const row = await namedRow(call);
   writable(call, row.baseId);
-  if (await writtenBefore(call, [row.baseId], row)) return again(call, row);
+  await checkUnused(call, [row.baseId], row);
   const how = flag(call.input, 'how')?.trim();
   if (!how || !(TEXT_HOWS as readonly string[]).includes(how))
     throw refuse('validation', `how is one of ${TEXT_HOWS.join(', ')}`);
@@ -948,7 +995,7 @@ function commentOf(call: Call, row: RowAt, id: string, missing: 'no-comment' | '
 /** `row-comment`: a comment of the agent, of a kind, an answer in a thread; a verdict only from the reviewer. */
 async function rowComment(call: Call): Promise<Planned> {
   const row = await namedRow(call);
-  if (await writtenBefore(call, [], row)) return again(call, row);
+  await checkUnused(call, [], row);
   const text = commentText(call.input);
   const kindText = flag(call.input, 'kind')?.trim() || null;
   if (kindText !== null && !(COMMENT_KINDS as readonly string[]).includes(kindText))
@@ -981,7 +1028,7 @@ async function rowComment(call: Call): Promise<Planned> {
 /** `comment-edit`: the caller's own comment gets a new text; anyone else's is refused (`not-author`). */
 async function commentEdit(call: Call): Promise<Planned> {
   const row = await namedRow(call);
-  if (await writtenBefore(call, [], row)) return again(call, row);
+  await checkUnused(call, [], row);
   const id = flag(call.input, 'comment')?.trim();
   if (!id) throw refuse('validation', 'comment is needed: its id');
   const comment = commentOf(call, row, id, 'no-comment');
@@ -1013,18 +1060,19 @@ const PLANNERS: Readonly<Record<WriteOp, (call: Call) => Promise<Planned>>> = {
  * A writing operation by name: its answer and its plan. The input is checked first — its keys, the caller's right
  * to write, the operation key, a repeat, text that looks like a key — then the row, the values and the version. Every
  * refusal is an `OpsError`. `memory` — the calls remembered by their key (the service's); without it a repeat is
- * found by the key in the log and in the comments.
+ * refused when its key is present in the log or comments and its input cannot be verified.
  */
 export async function callWrite(
-  name: OpName,
+  name: OpName | 'task-done',
   world: OpsWorld,
   caller: OpsCaller,
   input: OpsInput,
   memory?: OpsMemory,
 ): Promise<WriteResult> {
   try {
-    if (!isWriteOp(name)) throw refuse('not-found', `${name} is not a writing operation`);
-    onlyKeys(input, KEYS[name]);
+    if ((name === 'task-done' && caller.via !== 'cmd') || (name !== 'task-done' && !isWriteOp(name)))
+      throw refuse('not-found', `${name} is not a writing operation`);
+    onlyKeys(input, name === 'task-done' ? ['row', 'base', 'idem'] : KEYS[name]);
     mayWrite(world, caller);
     const oid = operationKey(input, caller, world.now());
     const print = inputPrint(name, caller, input);
@@ -1039,14 +1087,14 @@ export async function callWrite(
       throw refuse('secret-like', secret.place || 'the input', { field: secret.place, kind: secret.kind });
     const seen = new Seen(world);
     const call: Call = { world, seen, reading: new Reading(seen), caller, oid, input };
-    const out = await PLANNERS[name](call);
+    const out = await (name === 'task-done' ? taskDone(call) : PLANNERS[name](call));
     // One operation fits one answer of the service: a larger one would hold back every operation behind it.
     if (out.plan && planBytes(out.plan) > OP_BYTES_MAX)
       throw refuse(
         'too-large',
         `the change is ${planBytes(out.plan)} bytes, at most ${OP_BYTES_MAX}: write it in parts`,
       );
-    return { ...out, print, ...(out.answer.again ? { repeat: true as const } : {}) };
+    return { ...out, print };
   } catch (error) {
     throw asRefusal(error);
   }

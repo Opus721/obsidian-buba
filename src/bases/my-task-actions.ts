@@ -13,7 +13,7 @@ import { basePageProps } from '../platform/bases/ui/foreign.ts';
 import { defaultTemplate } from '../platform/bases/row-templates.ts';
 import { RowsController } from '../platform/bases/ui/row-select.ts';
 import { rowActionsMenu } from '../platform/bases/ui/row-actions-menu.ts';
-import { duplicateRow } from '../platform/bases/row-duplicate.ts';
+import { duplicateInSourceOrder } from '../platform/bases/ui/drop-executor.ts';
 import { historyOf } from '../platform/bases/ui/history.ts';
 import type { RowMenuAt } from '../platform/row-menus.ts';
 import { createAssignedTask, mineAssignment, openNewMineTask, writableKey } from './new-mine-task.ts';
@@ -207,15 +207,13 @@ export class MyTaskActions {
   async duplicate(files: readonly TFile[]): Promise<void> {
     if (!this.rows.writable(files)) return;
     const {
-      app,
       screens: { store },
     } = this.#host;
     try {
       await historyOf(store).batch(async (step) => {
         for (const file of files) {
           if (!this.#host.source(file) || !this.rows.writable([file])) throw new Error(t('saveFailed'));
-          const copy = await duplicateRow(app, store, file);
-          step.record({ kind: 'create', app, store, file: copy });
+          await duplicateInSourceOrder(store, file, step);
         }
       });
     } catch (error) {

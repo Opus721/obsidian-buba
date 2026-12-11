@@ -12,6 +12,7 @@ import { actionCross, setActionIcon, type ActionIcon } from '../platform/ui/cros
 import { iconButton } from '../platform/ui/icon-button.ts';
 import { obsidianLanguage } from '../platform/locale.ts';
 import { settingsOf } from '../platform/settings.ts';
+import { confirm } from '../platform/bases/ui/confirm.ts';
 import { workStorage, type WorkStorage } from '../platform/work.ts';
 import { foldHeading } from './fold.ts';
 import { copy } from './thumbs.ts';
@@ -94,9 +95,12 @@ function drawNote(
   if (note.by) meta.createSpan({ cls: 'buba-work-by', text: note.by });
   meta.createSpan({ text: `${note.by ? ' · ' : ''}${formatRelative(ms, now, language, look)}` });
   toolButton(head, actionCross, t('workDelete'), () => {
-    storage.removeWork(path, note.id).catch((error: unknown) => {
-      console.error('Buba: work note not deleted', error);
-      new Notice(t('workDeleteFailed'));
+    const text = note.text.length > 160 ? note.text.slice(0, 160) + '…' : note.text;
+    confirm(plugin.app, t('workDelete'), [text], t('workDelete'), () => {
+      void storage.removeWork(path, note.id).catch((error: unknown) => {
+        console.error('Buba: work note not deleted', error);
+        new Notice(t('workDeleteFailed'));
+      });
     });
   });
 

@@ -141,6 +141,15 @@ interface Cell {
   estimate?: number;
 }
 
+type BoardPosition = Pick<Cell, 'column' | 'lane'>;
+
+/** A first letter or timestamp bucket has no value to assign; a card can keep that axis while moving on the other. */
+function acceptsMove(from: BoardPosition, to: BoardPosition): boolean {
+  const accepts = (a: GroupData, b: GroupData) =>
+    b.key !== OTHER_GROUP && (a.key === b.key || (!a.fixed && !b.fixed));
+  return accepts(from.column, to.column) && accepts(from.lane, to.lane);
+}
+
 /** A press here edits or follows a link rather than drags the card. */
 const NO_DRAG = 'input, textarea, a, button, .buba-base-check, .buba-base-rel[tabindex]';
 /** Parts of a card with a tap of their own (a checkbox, a value, a sub-item, a link): a press there lights no card. */
@@ -252,14 +261,15 @@ export class BoardLayout {
     const file = this.#ctx.app.vault.getFileByPath(card.dataset.bubaOpen ?? '');
     const cell = this.#cells.find((c) => c.el?.contains(card));
     if (!file || !cell) return;
-    this.#ctx.rowMenu(at, file, (m) =>
+    this.#ctx.rowMenu(at, file, (m) => {
+      if (!this.#moveChoices(cell).length) return;
       m.addItem((i) =>
         i
           .setTitle(t('cardMoveTo'))
           .setIcon('move')
           .onClick(() => this.#moveSheet(cell, card, file)),
-      ),
-    );
+      );
+    });
   }
 
   /**
@@ -267,14 +277,27 @@ export class BoardLayout {
    * not shown. The row window's ↑ ↓ go through them (Notion's peek).
    */
   order(): string[] {
+    return this.cardOrder().paths;
+  }
+
+  /** A note may occur in multiple cells. Shift starts and ends at the copy the user clicked. */
+  cardOrder(card?: HTMLElement): { paths: string[]; at: number } {
+    const paths: string[] = [];
+    let at = -1;
     const data = this.#data;
-    if (!data) return [];
-    const out: string[] = [];
-    for (const lane of data.lanes) {
-      if (data.laneProp !== null && this.#collapsed(lane)) continue;
-      for (const column of data.columns) for (const e of data.cell(lane, column)) out.push(e.file.path);
-    }
-    return out;
+    const cell = card?.closest<HTMLElement>('.buba-base-column');
+    if (data)
+      for (const lane of data.lanes) {
+        if (data.laneProp !== null && this.#collapsed(lane)) continue;
+        for (const column of data.columns) {
+          const target = cell?.dataset.lane === lane.key && cell.dataset.column === column.key;
+          for (const { file } of data.cell(lane, column)) {
+            if (target && file.path === card?.dataset.bubaOpen) at = paths.length;
+            paths.push(file.path);
+          }
+        }
+      }
+    return { paths, at };
   }
 
   /** Materialize only the target cell. Both its column and its cards can be virtualized. */
@@ -1081,30 +1104,44 @@ export class BoardLayout {
     }
   }
 
-  /**
-   * «Move to…» of a card's menu: its column and lane picked from lists — a finger's way to drag a card (stage 7),
-   * also on a computer. «Others» takes no card, as when dropped.
-   */
-  #moveSheet(from: Cell, card: HTMLElement, file: TFile): void {
+  #moveChoices(from: Cell) {
     const data = this.#data;
-    if (!data) return;
-    const db = this.#ctx.db;
+    if (!data || this.#ctx.db.baseLocked() || !this.#cells.includes(from)) return [];
+    const sections = [
+      { prop: data.prop, axis: 'column' as const, groups: data.columns },
+      ...(data.laneProp ? [{ prop: data.laneProp, axis: 'lane' as const, groups: data.lanes }] : []),
+    ];
+    return sections
+      .map(({ prop, axis, groups }) => ({
+        prop,
+        axis,
+        groups: groups.filter((g) => acceptsMove(from, { column: from.column, lane: from.lane, [axis]: g })),
+      }))
+      .filter(({ axis, groups }) => groups.some((g) => g.key !== from[axis].key));
+  }
+
+  /** Context menu alternative to dragging, with the same writable destinations. */
+  #moveSheet(from: Cell, card: HTMLElement, file: TFile): void {
+    const choices = this.#moveChoices(from);
+    if (!choices.length) return;
     const pop = new Popover(this.#ctx.app, card, 'buba-base-menu', 260);
     popHeader(pop.el, t('cardMoveTo'));
-    const section = (prop: string, groups: GroupData[], current: string, to: (g: GroupData) => Cell) => {
-      pop.el.createDiv({ cls: 'buba-base-pop-section', text: db.displayName(prop) });
+    for (const { prop, axis, groups } of choices) {
+      pop.el.createDiv({ cls: 'buba-base-pop-section', text: this.#ctx.db.displayName(prop) });
       for (const g of groups) {
-        if (g.key === OTHER_GROUP) continue;
-        const row = menuRow(pop.el, { label: '', checked: g.key === current }, () => {
+        const current = g.key === from[axis].key;
+        const row = menuRow(pop.el, { label: '', checked: current }, () => {
           pop.close();
-          if (g.key !== current) void this.#move(file, from, to(g));
+          if (current) return;
+          const column = axis === 'column' ? g.key : from.column.key;
+          const lane = axis === 'lane' ? g.key : from.lane.key;
+          const to = this.#cells.find((c) => c.column.key === column && c.lane.key === lane);
+          if (to) void this.#move(file, from, to);
         });
         const label = row.querySelector<HTMLElement>('.buba-base-pop-label');
         if (label) g.label(label);
       }
-    };
-    section(data.prop, data.columns, from.column.key, (g) => ({ ...from, column: g }));
-    if (data.laneProp) section(data.laneProp, data.lanes, from.lane.key, (g) => ({ ...from, lane: g }));
+    }
   }
 
   // ---------- dragging a card ----------
@@ -1173,6 +1210,7 @@ export class BoardLayout {
     list.pin(key);
     let ghost: HTMLElement | null = null;
     let target: HTMLElement | null = null;
+    let hovered: HTMLElement | null = null;
     //                                                                                                       
     //                                                                 
     let bar: HTMLElement | null = null;
@@ -1219,9 +1257,11 @@ export class BoardLayout {
         const rects = cols.map((c) => c.getBoundingClientRect());
         next = cols[aimAside(x, y, rects, view, floor, touch)] ?? null;
       }
-      if (next !== target) {
+      if (next !== hovered) {
+        hovered = next;
+        const cell = next && this.#cells.find((c) => c.el === next);
         target?.removeClass('is-drop');
-        target = next;
+        target = cell && acceptsMove(from, cell) ? next : null;
         target?.addClass('is-drop');
       }
       placeBar(target, Math.min(Math.max(y, floor), view.bottom));
@@ -1283,14 +1323,7 @@ export class BoardLayout {
         target?.removeClass('is-drop');
         list.invalidate(key);
         const to = drop && target ? this.#cells.find((c) => c.el === target) : undefined;
-        // "Others" gathers many values: a card dropped there has no one value to take.
-        const gathered =
-          to &&
-          (to.column.key === OTHER_GROUP ||
-            to.lane.key === OTHER_GROUP ||
-            (to.column.fixed && to.column.key !== from.column.key) ||
-            (to.lane.fixed && to.lane.key !== from.lane.key));
-        if (to && !gathered) {
+        if (to && acceptsMove(from, to)) {
           void this.#move(file, from, to, before);
           // Only a drop into another column needs horizontal reveal. Reordering within a partially
           // visible column preserves exactly where the person left the board.
@@ -1318,9 +1351,17 @@ export class BoardLayout {
    * key (A5, `buba-rank`) between its new neighbours. One step of undo.
    */
   async #move(file: TFile, from: Cell, to: Cell, before?: string | null): Promise<void> {
-    const data = this.#data!;
+    const data = this.#data;
     const ctx = this.#ctx;
     const db = ctx.db;
+    if (
+      !data ||
+      db.baseLocked() ||
+      !this.#cells.includes(from) ||
+      !this.#cells.includes(to) ||
+      !acceptsMove(from, to)
+    )
+      return;
     const store = db.store;
     const keyOf = (f: TFile) => rankOf(store.frontmatter(f)[RANK_KEY], f.basename);
     const moved = to.column.key !== from.column.key || to.lane.key !== from.lane.key;

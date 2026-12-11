@@ -52,6 +52,7 @@ export function sortFiles<T extends SortableFile>(items: readonly T[], key: Sort
 export function withFoldersFirst<F extends { readonly name: string }, T>(
   folders: readonly F[],
   files: readonly T[],
+  dir: SortDir = 'asc',
 ): (F | T)[] {
-  return [...[...folders].sort(byName), ...files];
+  return [...[...folders].sort((a, b) => (dir === 'desc' ? byName(b, a) : byName(a, b))), ...files];
 }

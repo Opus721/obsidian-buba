@@ -6,6 +6,7 @@ import { t as tree } from '../../../core/i18n/dict/tree.ts';
 import type { PeopleStore } from '../people.ts';
 import type { BasesStore } from '../store.ts';
 import type { FieldNav } from './field-extra.ts';
+import { confirm } from './confirm.ts';
 import { makeSortable } from './drag.ts';
 import { addPerson } from './people-add.ts';
 import { avatar, personChip } from './people.ts';
@@ -244,13 +245,25 @@ function renderPersonEditor(
       saving = true;
       const remove = async () => {
         try {
-          await people.remove(p.id);
+          const live = current();
+          if (!live || live.me || refused()) return;
+          await people.remove(live.id);
           if (currentPage()) saved();
         } finally {
           saving = false;
         }
       };
-      void told(remove(), 'person');
+      confirm(
+        app,
+        t('deletePersonNamed', { name: p.name }),
+        [],
+        t('delete'),
+        () => void told(remove(), 'person'),
+        [],
+        () => {
+          saving = false;
+        },
+      );
     });
   name.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && !event.isComposing) submit();

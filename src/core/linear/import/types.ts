@@ -57,7 +57,8 @@ export interface LinearImportMapping {
       sourceType: string;
       sourceId: string;
       base: string;
-      row: string;
+      /** Omitted for a team cycle's file, preserved with the team's source metadata. */
+      row?: string;
       path: string;
       sha256: string;
       bytes: number;

@@ -3,6 +3,7 @@
 //                                                                                                              
 // when Buba speaks English. A base made by hand with the same names gets the same roles. No `obsidian` import.
 import { noteKey, propName, type FieldSchema, type SelectOption } from './fields.ts';
+import { SERVICE_KEYS } from './row.ts';
 import { groupOf } from './status.ts';
 import { isWord } from './words.ts';
 
@@ -23,17 +24,41 @@ const named = (f: FieldSchema, key: string) =>
   isWord(key, f.label ?? '') || isWord(key, propName(f.prop)) || isWord(key, noteKey(f.prop) ?? '');
 const hasOption = (f: FieldSchema, key: string) => !!f.options?.some((o) => isWord(key, o.name));
 
-export function trackerRoles(fields: readonly FieldSchema[]): TrackerRoles {
+/** Resolve an editable due date. An explicitly configured repeat precedes the tracker's binding. */
+export function dueDateField(
+  fields: readonly FieldSchema[],
+  options: { roleId?: string; dateProp?: string; fallback?: boolean } = {},
+): FieldSchema | null {
+  const ends = new Set(fields.filter((f) => f.type === 'date' && f.end).map((f) => f.end));
+  const dates = fields.filter((f) => {
+    const key = noteKey(f.prop);
+    return (
+      f.type === 'date' && !!key && !SERVICE_KEYS.has(key) && !f.archived && !f.reverseOf && !ends.has(key)
+    );
+  });
+  const configured = fields.find((f) => f.type === 'repeat' && !f.archived)?.dateField;
+  return (
+    dates.find((f) => f.prop === options.dateProp) ??
+    dates.find((f) => f.id === options.roleId) ??
+    dates.find((f) => f.prop === configured) ??
+    dates.find((f) => named(f, 'tplDue')) ??
+    (options.fallback === false ? null : (dates[0] ?? null))
+  );
+}
+
+export function trackerRoles(
+  fields: readonly FieldSchema[],
+  bindings?: Readonly<Record<string, string>>,
+): TrackerRoles {
+  const statuses = fields.filter(
+    (f) => f.type === 'status' && noteKey(f.prop) && !f.archived && !f.reverseOf,
+  );
   const status =
-    fields.filter((f) => f.type === 'status').sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))[0] ??
+    statuses.find((f) => f.id === bindings?.status) ??
+    statuses.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))[0] ??
     null;
   const repeat = fields.find((f) => f.type === 'repeat') ?? null;
-  const dates = fields.filter((f) => f.type === 'date');
-  const due =
-    (repeat?.dateField && dates.find((f) => f.prop === repeat.dateField)) ||
-    dates.find((f) => named(f, 'tplDue')) ||
-    dates[0] ||
-    null;
+  const due = dueDateField(fields, { roleId: bindings?.due });
   const selects = fields.filter((f) => f.type === 'select');
   return {
     status,

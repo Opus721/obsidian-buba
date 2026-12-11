@@ -6,6 +6,11 @@
 //                                                                                           
 import { Notice, type App, type TFile } from 'obsidian';
 import { basePaths, rowPath } from '../../../core/bases/paths.ts';
+import { noteKey } from '../../../core/bases/fields.ts';
+import { parseLink } from '../../../core/bases/links.ts';
+import { asList } from '../../../core/bases/values.ts';
+import { obsidianIndexing } from '../environment.ts';
+import { externalFileLink } from '../row-file-references.ts';
 import { t } from '../../../core/i18n/dict/bases.ts';
 import type { Author } from '../row-history.ts';
 import type { BasesStore } from '../store.ts';
@@ -14,6 +19,53 @@ import { lockNotice } from './refused.ts';
 import { historyOf } from './history.ts';
 import { prepareRowReceiptRestore, returnMovedRow } from '../row-receipt-restore.ts';
 import { rowFormatOfText } from '../row-format.ts';
+
+export class RowMoveBlocked extends Error {}
+
+/** A parent and child must both belong to the source base for its tree to survive a move. */
+function linkedSubitem(app: App, store: BasesStore, base: string, row: TFile, parentId: string): boolean {
+  const field = store.fieldById(base, parentId);
+  const key = field && noteKey(field.prop);
+  if (!key || field?.type !== 'relation' || field.target !== base || field.reverseOf) return false;
+  const parents = (file: TFile) =>
+    asList(store.frontmatter(file)[key]).flatMap((raw) => {
+      const link = parseLink(raw);
+      return link ? [link.path] : [];
+    });
+  const linksTo = (links: string[], source: TFile, target: TFile) =>
+    links.some(
+      (path) =>
+        path === target.basename ||
+        path === target.path ||
+        path + '.md' === target.path ||
+        app.metadataCache?.getFirstLinkpathDest?.(path, source.path)?.path === target.path,
+    );
+  const ownParents = parents(row);
+  return store
+    .rows(base)
+    .some(
+      (other) =>
+        other.path !== row.path && (linksTo(ownParents, row, other) || linksTo(parents(other), other, row)),
+    );
+}
+
+function guardRowMove(
+  app: App,
+  store: BasesStore,
+  base: string,
+  row: TFile,
+  folder: string,
+  hasFiles: boolean,
+): void {
+  const info = store.base(base);
+  const parentId = info?.subitems ?? info?.subitemsParentHint;
+  if (!hasFiles && typeof parentId !== 'string') return;
+  if (app.metadataCache && obsidianIndexing(app)) throw new RowMoveBlocked(t('rowFileLinksIndexing'));
+  if (typeof parentId === 'string' && linkedSubitem(app, store, base, row, parentId))
+    throw new RowMoveBlocked(t('rowMoveSubitems', { name: row.basename }));
+  const source = hasFiles && externalFileLink(app, row.path, folder, 'move');
+  if (source) throw new RowMoveBlocked(t('rowMoveExternalLink', { source }));
+}
 
 /**
  * Moves a row's note and files into `toBase`; `author` — who moved it, for the history. `false` — not a row, already
@@ -37,6 +89,7 @@ export async function relocate(
   await store.refuseMilestoneRemoval(file, toBase);
   const filesFrom = store.filesDir(from, file);
   const files = app.vault.getAbstractFileByPath(filesFrom);
+  guardRowMove(app, store, from, file, filesFrom, !!files);
   await store.ensureFolder(basePaths(toBase, store.root).rows);
   if (await store.rowFormatHeld(file)) return false;
   // Folder creation and the row read may yield to Sync or another store's durable format latch.
@@ -73,6 +126,8 @@ export async function relocate(
     if ((await app.vault.read(file)) !== owned || (provenance && !provenance.current())) return false;
     store.refuse(from, 'row-write');
     store.refuse(toBase, 'row-write');
+    if (app.vault.getAbstractFileByPath(filesFrom) !== files) return false;
+    guardRowMove(app, store, from, file, filesFrom, !!files);
     await app.vault.rename(file, to);
     if ((await app.vault.read(file)) !== owned) {
       await returnMovedRow(app, file, originalPath);
@@ -105,6 +160,8 @@ export async function relocate(
       await store.refuseFreshRow(file);
       store.refuse(from, 'row-write');
       store.refuse(toBase, 'row-write');
+      const source = externalFileLink(app, file.path, filesFrom, 'move');
+      if (source) throw new RowMoveBlocked(t('rowMoveExternalLink', { source }));
       await app.vault.rename(files, filesTo);
     } catch (error) {
       //                                                                                                         
@@ -157,7 +214,8 @@ export async function moveRows(
         step.record({ kind: 'move', app, store, file, from, to: toBase });
         moved++;
       } catch (error) {
-        console.error('Buba: row not moved', file.path, error);
+        if (error instanceof RowMoveBlocked) new Notice(error.message);
+        else console.error('Buba: row not moved', file.path, error);
       }
     }
   });

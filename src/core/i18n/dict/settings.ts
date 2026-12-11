@@ -2,6 +2,8 @@
 import { translator, type Dictionary } from '../index.ts';
 
 const en = {
+  settingsReadOnly:
+    'Buba could not read data.json. Settings are read-only until the file is repaired and reloaded.',
   gridKeys: 'Grid hotkeys',
   gridKeysIntro: 'While the grid has focus:',
   gridKeyTag: 'T — tag',
@@ -156,6 +158,8 @@ const en = {
 export const strings: Dictionary<typeof en> = {
   en,
   ru: {
+    settingsReadOnly:
+      'Buba не удалось прочитать data.json. Настройки доступны только для чтения. Исправьте файл и перезагрузите плагин.',
     gridKeys: 'Клавиши в сетке',
     gridKeysIntro: 'Пока в фокусе сетка:',
     gridKeyTag: 'T — метка',

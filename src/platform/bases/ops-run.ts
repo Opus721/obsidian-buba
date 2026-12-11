@@ -274,7 +274,22 @@ export async function runPlan(target: OpsTarget, plan: OpsPlan, as: RunAs): Prom
       const list = listAfter(asList(now()[key]), step);
       changes[key] = list.length ? list : null;
     }
-  if (Object.keys(changes).length) await store.writeMany(file, changes, { author, guard: as.nativeGuard });
+  let guard = as.nativeGuard;
+  const range = plan.repeat?.range;
+  if (range) {
+    const date = store.fields(plan.base).find((f) => f.id === range.field && f.type === 'date');
+    const key = date && noteKey(date.prop);
+    if (!key || date.end !== range.endKey) throw refuse('stale', 'the date range binding changed');
+    changes[range.endKey] = range.nextEnd;
+    guard = (actual) =>
+      store
+        .fields(plan.base)
+        .some((f) => f.id === range.field && f.prop === date.prop && f.end === range.endKey) &&
+      JSON.stringify(actual[key] ?? null) === JSON.stringify(range.wasStart) &&
+      JSON.stringify(actual[range.endKey] ?? null) === JSON.stringify(range.wasEnd) &&
+      (!as.nativeGuard || as.nativeGuard(actual));
+  }
+  if (Object.keys(changes).length) await store.writeMany(file, changes, { author, guard });
   if (title !== null && title !== store.title(file)) await store.setTitle(file, title, { author });
   if (plan.repeat) {
     const done = parseCivil(plan.repeat.done);

@@ -5,6 +5,7 @@ import { TFile, TFolder, type App } from 'obsidian';
 import { civilToday, type CivilDate } from '../../core/bases/dates.ts';
 import { civilText } from '../../core/bases/days.ts';
 import { noteKey } from '../../core/bases/fields.ts';
+import { dueDateField } from '../../core/bases/roles.ts';
 import { newId } from '../../core/bases/ids.ts';
 import { basePaths, rowPath } from '../../core/bases/paths.ts';
 import {
@@ -173,7 +174,7 @@ export function nowCivil(now = new Date()): CivilDate {
 
 /**
  * A row made from a template: its properties over the base's defaults, its text, and `values` on top (a view's
- * filter). An occurrence of a schedule passes its seeded id and time; the first date field without a value gets the
+ * filter). An occurrence of a schedule passes its seeded id and time; an empty due field gets the
  * occurrence's day. `backup` — the copy of the schedule's run that makes it (made.ts); a person's row has none.
  */
 export async function rowFromTemplate(
@@ -203,7 +204,7 @@ export async function rowFromTemplate(
   if (occurrence && typeof tfm[CREATED_BY_KEY] === 'string' && tfm[CREATED_BY_KEY])
     own[CREATED_BY_KEY] = tfm[CREATED_BY_KEY];
   if (occurrence) {
-    const date = fields.find((f) => f.type === 'date' && noteKey(f.prop));
+    const date = dueDateField(fields, { roleId: store.base(t.baseId)?.role?.fields.due });
     const key = date ? noteKey(date.prop)! : null;
     if (key && (own[key] === undefined || own[key] === null || own[key] === ''))
       own[key] = civilText(

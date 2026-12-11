@@ -22,6 +22,7 @@ import type { History } from '../../core/bases/history.ts';
 import { openVaultFile } from './ui/vault-open.ts';
 import { onMiddleClick } from '../middle-click.ts';
 import { t } from '../../core/i18n/dict/bases.ts';
+import { watchViewFiles } from './yaml.ts';
 import { watchLinkResolver } from './environment.ts';
 import { msToMidnight } from '../../core/bases/dates.ts';
 import { locateAny } from '../../core/bases/paths.ts';
@@ -121,6 +122,7 @@ const started = new WeakSet<Plugin>();
 export function startEngine(plugin: Plugin): void {
   if (started.has(plugin)) return;
   started.add(plugin);
+  watchViewFiles(plugin);
   plugin.register(() => started.delete(plugin));
   const storage = (plugin as Plugin & { storage?: BubaStorage & CommentStorage }).storage;
   // File thumbnails take Buba's device previews, as the asset grid does: a video frame, a PDF page, small pictures.

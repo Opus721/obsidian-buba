@@ -1,5 +1,5 @@
 // Files from the file manager dropped on the grid body, and files pasted with Ctrl+V while the grid body has
-// focus, are written through `importFiles`: into the open folder; for "All files", where Obsidian puts
+// focus, are written through `importFiles`: into a directly targeted folder tile or the open folder; for "All files", where Obsidian puts
 // attachments; for another module's source, into the folder open before it, followed by that source's "accept
 // added" step. Buba tiles dropped on the grid are not an import (`hasBubaDragData`). The grid draws new tiles
 // itself: the file index follows vault events. Added files become the grid's selection and the first is
@@ -30,23 +30,34 @@ const VIEW_OVER = 'buba-drop-over';
 const REFUSED_MS = 10_000;
 
 export function registerImportDrop(plugin: Plugin, assets: BubaAssets): void {
+  let lit: HTMLElement | null = null;
+  const light = (tile: HTMLElement | null) => {
+    if (lit === tile) return;
+    lit?.removeClass(OVER);
+    tile?.addClass(OVER);
+    lit = tile;
+  };
   onGridEvent(plugin, assets, 'dragover', (evt, { view, body }) => {
     const dt = evt.dataTransfer;
     if (!fromDisk(dt)) return;
     evt.preventDefault();
     dt.dropEffect = 'copy';
-    over(view, body, true);
+    const tile = folderTile(evt.target);
+    light(tile);
+    over(view, body, !tile);
   });
   onGridEvent(plugin, assets, 'dragleave', (evt, { view, body }) => {
     const to = evt.relatedTarget as Node | null;
+    if (lit && !lit.contains(to)) light(null);
     if (!to || !body.contains(to)) over(view, body, false);
   });
   onGridEvent(plugin, assets, 'drop', (evt, { view, body }) => {
+    light(null);
     over(view, body, false);
     const dt = evt.dataTransfer;
     if (!fromDisk(dt)) return;
     evt.preventDefault();
-    void put(view, assets, readDropped(dt));
+    void put(view, assets, readDropped(dt), folderTile(evt.target)?.dataset.path);
   });
   onGridEvent(plugin, assets, 'paste', (evt, { view }) => {
     if (!evt.clipboardData) return;
@@ -55,6 +66,10 @@ export function registerImportDrop(plugin: Plugin, assets: BubaAssets): void {
     evt.preventDefault();
     void put(view, assets, files);
   });
+}
+
+function folderTile(target: EventTarget | null): HTMLElement | null {
+  return (target as Element | null)?.closest?.<HTMLElement>('.buba-tile.is-folder[data-path]') ?? null;
 }
 
 function over(view: GridLeafView, body: HTMLElement, on: boolean): void {
@@ -105,9 +120,14 @@ export function gridTarget(view: GridLeafView, assets: BubaAssets): GridTarget {
   };
 }
 
-async function put(view: GridLeafView, assets: BubaAssets, files: EventFiles): Promise<void> {
+async function put(
+  view: GridLeafView,
+  assets: BubaAssets,
+  files: EventFiles,
+  tileFolder?: string,
+): Promise<void> {
   const { folder, accept } = gridTarget(view, assets);
-  await importInto(view.app, folder, files, { accept, view });
+  await importInto(view.app, tileFolder ?? folder, files, { accept, view });
 }
 
 /**

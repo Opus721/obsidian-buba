@@ -137,6 +137,8 @@ export interface HistoryOut {
  */
 export interface CommentOut {
   id: string;
+  /** Vault-relative attachment paths in the local CLI. */
+  files?: string[];
   text: string;
   at: string;
   device: string;

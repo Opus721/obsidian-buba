@@ -18,7 +18,12 @@ function filesUnder(folder: TFolder): TFile[] {
 }
 
 /** Makes the copy of `file`, a row of a base; returns the new row's note. */
-export async function duplicateRow(app: App, store: BasesStore, file: TFile): Promise<TFile> {
+export async function duplicateRow(
+  app: App,
+  store: BasesStore,
+  file: TFile,
+  position?: { rank: string; onCreated: (file: TFile) => void },
+): Promise<TFile> {
   const baseId = store.baseIdOf(file.path);
   if (!baseId) throw new Error(`${file.path} is not a row`);
   const fm: Frontmatter = { ...store.frontmatter(file) };
@@ -50,7 +55,11 @@ export async function duplicateRow(app: App, store: BasesStore, file: TFile): Pr
   }
   const values = relinkedNames(duplicateValues(fm, fromDir, toDir), byName) as Frontmatter;
   //                                                                                                 
-  const copy = await store.createRow(baseId, store.title(file), values, { id, body });
+  const copy = await store.createRow(baseId, store.title(file), values, {
+    id,
+    body,
+    ...(position && { ...position, publishComplete: true, showOnCreate: true }),
+  });
   const relink = (text: string) =>
     relinkedNames(relinked(text, `${fromDir}/`, `${toDir}/`), byName) as string;
   if (relink(body) !== body)

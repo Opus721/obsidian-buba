@@ -3,6 +3,39 @@
 //                                                                                                                     
 //                                                                                        
 import { parseCivil, type CivilDate } from './dates.ts';
+import { addDays, civilText, compareDays } from './days.ts';
+import { SERVICE_KEYS } from './row.ts';
+
+/** Move the end with its start in local calendar days/minutes. Undefined means the existing pair cannot safely move. */
+export function movedDateEnd(
+  key: string,
+  was: CivilDate | null,
+  endValue: unknown,
+  next: CivilDate | null,
+): string | null | undefined {
+  if (SERVICE_KEYS.has(key) || ['__proto__', 'constructor', 'prototype'].includes(key)) return undefined;
+  if (endValue == null || endValue === '') return null;
+  const end = parseCivil(endValue);
+  if (!was || !end) return undefined;
+  const days = compareDays(end, was);
+  const minutes = (d: CivilDate) => (d.hour ?? 0) * 60 + (d.minute ?? 0);
+  if (
+    days < 0 ||
+    (days === 0 && was.hour !== undefined && end.hour !== undefined && minutes(end) < minutes(was))
+  )
+    return undefined;
+  if (!next) return null;
+  const change = compareDays(next, was);
+  if (end.hour === undefined || was.hour === undefined || next.hour === undefined)
+    return civilText(addDays(end, change));
+  const moved = minutes(end) + minutes(next) - minutes(was);
+  const clock = ((moved % 1440) + 1440) % 1440;
+  return civilText({
+    ...addDays(end, change + Math.floor(moved / 1440)),
+    hour: Math.floor(clock / 60),
+    minute: clock % 60,
+  });
+}
 
 export interface DateValue {
   date: CivilDate;

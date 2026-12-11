@@ -2,6 +2,10 @@
    geometry from tree.css); our parts are the row buttons, the drop marks and the empty hint. The buttons show
    on hover on a computer and always on a touch screen, where there is no hover. */
 
+.buba-tree-section[data-section='bases'] > .buba-tree-section-header > .buba-tree-section-actions {
+  opacity: 1;
+}
+
 .buba-section-actions {
   opacity: 0;
 }
@@ -205,6 +209,7 @@ body.is-mobile .buba-template-item .buba-template-icon {
   opacity: 0;
 }
 .buba-doc-child:hover .buba-doc-child-more,
+.buba-doc-child:focus-within .buba-doc-child-more,
 .is-mobile .buba-doc-child-more {
   opacity: 1;
 }

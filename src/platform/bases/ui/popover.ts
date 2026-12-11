@@ -150,7 +150,12 @@ function hideCover(el: HTMLElement | null): void {
 /** Obsidian appends each modal above the previous layer. Its controls and backdrop handle their own events. */
 function hostOwnsEvent(target: EventTarget | null, top: Popover): boolean {
   if (!isA(target, Element)) return false;
-  if (target.closest('.menu, .modal-container.buba-color-picker-host')) return true;
+  if (
+    target.closest(
+      '.menu, .modal-container.buba-color-picker-host, .modal-container.buba-section-confirm-host',
+    )
+  )
+    return true;
   const modal = Platform.isPhone && target.closest('.modal-container');
   if (!modal || modal.contains(top.el) || !modal.parentElement) return false;
   const siblings = Array.from(modal.parentElement.children);

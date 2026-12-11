@@ -4,6 +4,7 @@
 // core/bases/swipe.ts. A touch at the left edge stays Obsidian's (it opens the left sidebar): elsewhere on the row
 // `data-ignore-swipe` keeps Obsidian's own swipe off for that touch.
 import { setIcon, type App, type TFile } from 'obsidian';
+import { movedDateEnd } from '../../../core/bases/date-value.ts';
 import { civilToday, parseCivil } from '../../../core/bases/dates.ts';
 import { civilText } from '../../../core/bases/days.ts';
 import { valueGroup } from '../../../core/bases/status.ts';
@@ -207,6 +208,8 @@ export function dateSheet(
   const field = db.displayName(prop);
   const raw = db.raw(file, prop);
   const was = parseCivil(raw);
+  const { id: fieldId, end: endKey } = db.schema(prop);
+  const endRaw = endKey ? db.raw(file, `note.${endKey}`) : null;
   const dates = quickDates(civilToday(), intlLanguage(), was);
   const label: Record<QuickDate, string> = {
     today: t('dateToday'),
@@ -215,7 +218,23 @@ export function dateSheet(
   };
   const write = (value: string | null, text: string) => {
     pop.close();
-    asStep((step) => db.write(file, prop, value, step), historyOf(db.store))
+    const values: [string, unknown][] = [[prop, value]];
+    const expected: Record<string, unknown> = { [prop]: raw };
+    let valid = true;
+    if (endKey) {
+      const end = movedDateEnd(endKey, was, endRaw, parseCivil(value));
+      valid = end !== undefined;
+      values.push([`note.${endKey}`, end]);
+      expected[`note.${endKey}`] = endRaw;
+    }
+    asStep(
+      (step) =>
+        db.writeRow(file, values, step, expected, undefined, () => {
+          const current = db.schema(prop);
+          return valid && current.id === fieldId && current.type === 'date' && current.end === endKey;
+        }),
+      historyOf(db.store),
+    )
       // Nothing written (the same date), nothing to undo: no notice saying the date changed.
       .then((step) => step.length && undoNotice(text, () => takeBack(step)))
       .catch(() => undefined); // a refusal is told by `write`

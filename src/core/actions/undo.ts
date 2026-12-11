@@ -13,7 +13,7 @@
 //                                                                                                          
 //                                                                                              
 import { t } from '../i18n/dict/actions.ts';
-import type { BubaStorage, FileLinks, FileMarks, FilePassports, FileWork } from '../storage/types.ts';
+import type { BubaStorage, FileLinks, FileMarks, FilePassports, FileWork, Rating } from '../storage/types.ts';
 import type { MoveOp } from './journal.ts';
 
 /** Stack depth, as in the Obsidian canvas. */
@@ -82,7 +82,12 @@ export type UncreateStep = {
  * stack, so Ctrl+Z does not quietly undo an older action instead.
  */
 export type FixedStep = { kind: 'fixed'; ops: readonly never[] };
-export type Step = MovesStep | TrashStep | CreateStep | UncreateStep | FixedStep;
+/** Each original file keeps its own previous score in a confirmed mixed-rating edit. */
+export type RatingStep = {
+  kind: 'rating';
+  ops: { path: string; item: object; before: Rating; after: Rating }[];
+};
+export type Step = MovesStep | TrashStep | CreateStep | UncreateStep | FixedStep | RatingStep;
 
 /** Why undo or redo skips a move: `missing` (no file), `changed` (file changed), `taken` (name taken). */
 export type CheckReason = 'missing' | 'changed' | 'taken';
@@ -278,6 +283,7 @@ export function createdLines(
  */
 export function stepTitle(step: Step): string {
   if (step.kind === 'fixed') return t('stepFixed');
+  if (step.kind === 'rating') return t('stepRatings', { count: step.ops.length });
   if (step.kind === 'create' || step.kind === 'uncreate') {
     const paths =
       step.kind === 'create' ? step.ops.map(({ path }) => path) : step.ops.map(({ from }) => from);

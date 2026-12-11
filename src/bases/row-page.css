@@ -960,8 +960,11 @@ textarea.buba-base-page-title + .buba-base-page-discussion {
 .buba-base-page-tab > .buba-tab-icon {
   flex: none;
 }
-.buba-base-page-tabs > .buba-base-page-tab > .buba-tab-text {
-  translate: 0 calc(-1 * var(--size-2-1));
+.buba-base-page-tabs > .buba-base-page-tab > :is(.buba-tab-icon, .buba-tab-text) {
+  translate: 0 -1px;
+}
+.buba-base-page-tabs > .buba-base-page-tab[data-tab='content'] > .buba-tab-text {
+  translate: none;
 }
 .buba-page-tab-link-action > .buba-base-pop-label {
   white-space: normal;
@@ -1017,10 +1020,28 @@ body:not(.is-phone) .buba-base-page-tabs:not(:hover):not(:focus-within) .buba-ba
 .buba-base-page-body .markdown-source-view.mod-cm6 .cm-scroller {
   padding: 0;
 }
+/* A cloned inline-code box paints its end padding on every wrapped line. In a narrow native editor
+   the paint can reach beyond the text rail and give the whole body a horizontal scrollbar. */
+.buba-base-page-body .cm-s-obsidian .cm-inline-code {
+  box-decoration-break: slice;
+}
 /* The outer page owns vertical scrolling. The embedded editor itself must not reserve another gutter and narrow
    just the text's rail (Obsidian gives its own editor a stable gutter by default). */
 .buba-base-page-body > .markdown-embed-content > .markdown-source-view > .cm-editor > .cm-scroller {
   scrollbar-gutter: auto;
+}
+/* Obsidian extends the table widget by one drag handle on both sides. Inside a Buba page the
+   editor ends at the text rail. Keep the leading handle and the table's native inner scroller. */
+.buba-base-page-body
+  > .markdown-embed-content
+  > .markdown-source-view
+  > .cm-editor
+  > .cm-scroller
+  > .cm-sizer
+  > .cm-contentContainer
+  > .cm-content
+  > .cm-table-widget {
+  margin-inline-end: 0 !important;
 }
 /* On a phone Obsidian gives a note's scroller room for its floating header (`--view-top-spacing-markdown`): the
    page text is under the page's own heading, so that room was 110 px of nothing (bases review 5, N5). */
@@ -1065,6 +1086,21 @@ body:not(.is-phone) .buba-base-page-tabs:not(:hover):not(:focus-within) .buba-ba
       pointer-events: none;
     }
   }
+}
+
+/* Live Preview paints the quote bar on the line itself. Keep its source prefix
+   selectable and at its native width without painting a second chevron on focus. */
+.buba-base-page-body
+  > .markdown-embed-content
+  > .markdown-source-view.is-live-preview
+  > .cm-editor
+  > .cm-scroller
+  > .cm-sizer
+  > .cm-contentContainer
+  > .cm-content
+  > .HyperMD-quote.cm-active
+  > .cm-formatting-quote {
+  color: transparent;
 }
 
 /*                                                                                                                 

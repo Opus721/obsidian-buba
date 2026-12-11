@@ -218,7 +218,9 @@ export class ColorPickerModal extends Modal {
   }
 
   override onClose(): void {
-    this.#applyPalette();
+    const typed = this.#target();
+    if (typed !== null && typed !== this.#selected) this.#pick(typed);
+    else this.#applyPalette();
     this.contentEl.empty();
     if (this.#picked) rememberColor(this.app, this.#color(this.#selected));
     this.#options.onClose?.();
@@ -402,7 +404,7 @@ export class ColorPickerModal extends Modal {
   }
 
   /**
-   * Typed into the HEX field: a valid color goes into the picker and applies on Enter; the typed text is not
+   * Typed into the HEX field: a valid color goes into the picker and applies on Enter or close; the typed text is not
    * rewritten.
    */
   #typed(text: string): void {

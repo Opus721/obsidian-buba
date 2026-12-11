@@ -4,7 +4,10 @@
 // priority after `!` (a word or !1–!4) and a project after `#`, matched by its title. Russian and English words
 // both work whatever the language of Buba: what a person types has no language setting. No `obsidian` import.
 import type { CivilDate } from './dates.ts';
-import { addDays, compareDays, daysInMonth, weekdayOf } from './days.ts';
+import { parseTypedDate } from './calendar.ts';
+import { parseTime } from './date-value.ts';
+import { intlLanguage } from './values.ts';
+import { addDays, daysInMonth, weekdayOf } from './days.ts';
 import { PRIORITIES, type Priority } from './status.ts';
 import { isWord } from './words.ts';
 
@@ -105,23 +108,18 @@ function inUnits(today: CivilDate, n: number, unit: 'day' | 'week' | 'month'): C
   return { year, month, day: Math.min(today.day, daysInMonth(year, month)) };
 }
 
-/** A date written as digits: 25.10, 25.10.26, 25.10.2026, 2026-10-25; a day-and-month already past is next year's. */
-function digitsDate(w: string, today: CivilDate): CivilDate | null {
-  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(w);
-  if (m) return valid(+m[1]!, +m[2]!, +m[3]!);
-  m = /^(\d{1,2})[./](\d{1,2})(?:[./](\d{2}|\d{4}))?$/.exec(w);
-  if (!m) return null;
-  const day = +m[1]!;
-  const month = +m[2]!;
-  if (m[3] !== undefined) return valid(m[3].length === 2 ? 2000 + +m[3] : +m[3], month, day);
-  const d = valid(today.year, month, day);
-  if (d && compareDays(d, today) < 0) return valid(today.year + 1, month, day);
-  return d;
-}
-
-function valid(year: number, month: number, day: number): CivilDate | null {
-  if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) return null;
-  return { year, month, day };
+/** Dotted numbers with a one-digit month also look like versions and decimal quantities in a title. */
+function digitsDate(w: string, today: CivilDate, explicit = false): CivilDate | null {
+  if (!explicit && /^\d{1,2}\.\d$/.test(w)) return null;
+  const language = intlLanguage();
+  const date = parseTypedDate(w, language, today);
+  // A yearless February 29 keeps its next real occurrence, including across a non-leap century.
+  if (!/^\d{1,2}[./]\d{1,2}$/.test(w)) return date;
+  const leap = parseTypedDate(w, language, { year: 2000, month: 1, day: 1 });
+  if (leap?.month !== 2 || leap.day !== 29) return date;
+  let year = today.year + Number(today.month > 2);
+  while (daysInMonth(year, 2) < 29) year++;
+  return { year, month: 2, day: 29 };
 }
 
 interface DateHit {
@@ -138,11 +136,17 @@ function dateAt(ws: Word[], i: number, today: CivilDate): DateHit | null {
   if (isWord('qaTomorrow', w)) return { due: addDays(today, 1), from: i, to: i };
   if (isWord('qaAfterTomorrow', w)) return { due: addDays(today, 2), from: i, to: i };
   const day = weekdayOfWord(w);
-  if (day !== null) return { due: nextWeekday(today, day), from: i, to: i };
+  if (day !== null && !/^[a-z]{2,5}$/.test(w)) return { due: nextWeekday(today, day), from: i, to: i };
   //                                                                            
   if (isWord('qaOn', w) && ws[i + 1]) {
-    const d = weekdayOfWord(bare(ws[i + 1]!.lower));
+    const next = bare(ws[i + 1]!.lower);
+    const d = weekdayOfWord(next);
     if (d !== null) return { due: nextWeekday(today, d), from: i, to: i + 1 };
+    if (isWord('qaToday', next)) return { due: today, from: i, to: i + 1 };
+    if (isWord('qaTomorrow', next)) return { due: addDays(today, 1), from: i, to: i + 1 };
+    if (isWord('qaAfterTomorrow', next)) return { due: addDays(today, 2), from: i, to: i + 1 };
+    const due = digitsDate(next, today, true);
+    if (due) return { due, from: i, to: i + 1 };
   }
   //                                                         
   if (isWord('qaIn', w) && ws[i + 1]) {
@@ -156,6 +160,7 @@ function dateAt(ws: Word[], i: number, today: CivilDate): DateHit | null {
     const unit = unitOf(second);
     if (unit) return { due: inUnits(today, 1, unit), from: i, to: i + 1 };
   }
+  if (i > 0 && isWord('qaVersion', bare(ws[i - 1]!.lower)) && /^\d+(?:\.\d{1,2})+$/.test(w)) return null;
   const digits = digitsDate(w, today);
   if (digits) return { due: digits, from: i, to: i };
   return null;
@@ -202,6 +207,7 @@ export function parseQuickAdd(
   text: string,
   today: CivilDate,
   projects: readonly QuickProject[] = [],
+  literalDate: string | true = '',
 ): QuickTask {
   const ws = words(text);
   const taken = new Set<number>();
@@ -252,11 +258,25 @@ export function parseQuickAdd(
       }
       out.unknownProject ??= w.text;
     }
-    if (!out.due) {
+    if (!out.due && literalDate !== true) {
       const d = dateAt(ws, i, today);
       if (d) {
+        const next = ws[d.to + 1];
+        const at = next && isWord('qaAtTime', bare(next.lower)) ? d.to + 2 : d.to + 1;
+        const clock = ws[at] && bare(ws[at].lower);
+        const time = clock && /^\d{1,2}:\d{2}$/.test(clock) ? parseTime(clock) : null;
+        if (time) {
+          const [hour, minute] = time.split(':').map(Number);
+          d.due = { ...d.due, hour, minute };
+          d.to = at;
+        }
+        const end = bareEnd(ws[d.to]!);
+        if (literalDate === text.slice(ws[d.from]!.start, end)) {
+          i = d.to;
+          continue;
+        }
         out.due = d.due;
-        take(d.from, d.to, 'date', bareEnd(ws[d.to]!));
+        take(d.from, d.to, 'date', end);
         i = d.to;
         continue;
       }

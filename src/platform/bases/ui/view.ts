@@ -6,8 +6,10 @@
 // `__buba-data/bases`) and gives it its hooks for what only the module knows: opening a row page, quick add,
 // the row templates menu and the menu of a base inline on a page.
 import { t as tr } from '../../../core/i18n/dict/bases-roles.ts';
+import { ChoiceModal } from './confirm.ts';
 import { openRoleWindow } from './role-window.ts';
 import { importCsv } from './csv-import.ts';
+import { scopeRowsScan } from './scoped-scan.ts';
 import { Menu, Notice, Platform, setIcon, type App, type QueryController, type TFile } from 'obsidian';
 import { RedrawPace, windowClock } from '../../../core/layout/redraw-pace.ts';
 import { drawingChanged, ValueIds } from '../../../core/bases/drawn-key.ts';
@@ -24,7 +26,7 @@ import {
   type FieldSchema,
   type FieldType,
 } from '../../../core/bases/fields.ts';
-import { filterDefaults, keysInFilter, type LinkWriter } from '../../../core/bases/filters.ts';
+import { keysInFilter, type LinkWriter } from '../../../core/bases/filters.ts';
 import {
   scopedConditions,
   withScopedConditions,
@@ -37,7 +39,7 @@ import {
 } from '../../../core/bases/embed-here.ts';
 import { newId } from '../../../core/bases/ids.ts';
 import { initialRowTitle, type RowCreation } from '../../../core/bases/row-creation.ts';
-import { fitsType } from '../../../core/bases/fits.ts';
+import { creationDefaults } from '../../../core/bases/creation-defaults.ts';
 import { rowLink } from '../../../core/bases/links.ts';
 import {
   arrangeGroups,
@@ -85,7 +87,6 @@ import {
   splitFilter,
   unifyFilter,
   parseFilter,
-  ME_VALUE,
   type FieldInfo,
   type FilterGroup,
   type FilterNode,
@@ -119,12 +120,15 @@ import { t } from '../../../core/i18n/dict/bases.ts';
 import { BasesHostView, valueText, type Entry, type ScrollPlace } from '../api.ts';
 import { keepFieldAboveKeyboard } from './keyboard.ts';
 import type { BasesStore } from '../store.ts';
+import { renameBase } from '../section.ts';
 import { rowActionsMenu } from './row-actions-menu.ts';
 import type { RowMenuAt } from '../../row-menus.ts';
 import {
   addView,
-  deleteView,
-  duplicateView,
+  changeTab,
+  createBaseYaml,
+  replayTab,
+  type TabAction,
   freeViewName,
   moveView,
   readBaseYaml,
@@ -583,11 +587,14 @@ export class BubaBaseView extends BasesHostView implements MenuHost, ViewCtx {
   #rules: ColorRule[] = [];
   #today: CivilDate = civilToday();
 
+  readonly #restoreScan: () => void;
+
   constructor(controller: QueryController, containerEl: HTMLElement, deps: ViewDeps) {
     super(controller);
     this.#deps = deps;
     this.type = deps.viewType ?? VIEW_TYPE;
     this.#base = (deps.root ?? deps.store.root).replace(/\/+$/, '');
+    this.#restoreScan = scopeRowsScan(controller, this.app, this.#base);
     const access: ViewAccess = {
       displayName: (prop) => this.displayName(prop),
       setDisplayName: (prop, name) => this.setDisplayName(prop, name),
@@ -595,8 +602,7 @@ export class BubaBaseView extends BasesHostView implements MenuHost, ViewCtx {
       deviceOrder: {
         getOrder: () => (this.layout() === 'list' ? this.#shownForLayout() : this.getOrder()),
         setOrder: (order) => {
-          if (this.layout() === 'list' && Platform.isPhone) this.setPhonePropertyOrder(order);
-          else this.setShownOrder(order);
+          this.#writeColumnOrder(order, this.layout() === 'list' && Platform.isPhone);
         },
       },
       removeViewPropertySettings: (prop) => {
@@ -664,7 +670,8 @@ export class BubaBaseView extends BasesHostView implements MenuHost, ViewCtx {
       db: this.db,
       store: deps.store,
       root: this.#root,
-      order: () => (this.#layout instanceof RowsLayout ? this.#layout.order() : [...this.#byPath.keys()]),
+      order: () => this.#layout?.order() ?? [],
+      boardOrder: (card) => (this.#layout instanceof BoardLayout ? this.#layout.cardOrder(card) : undefined),
       manual: () => !this.getSort().length,
       dropView: () => this.rowDropView(),
       activeDropView: () => this.config,
@@ -714,7 +721,7 @@ export class BubaBaseView extends BasesHostView implements MenuHost, ViewCtx {
       indexOf: (path) =>
         this.#layout instanceof RowsLayout
           ? this.#layout.indexOf(path)
-          : [...this.#byPath.keys()].indexOf(path),
+          : (this.#layout?.order().indexOf(path) ?? -1),
       // Space opens the window in the center even where the view opens rows on a full page (G20, as Linear's peek).
       peek: (file, closed) => this.openRow(file, { mode: 'center', closed, spaceCloses: true }),
       open: (file) => this.openRow(file),
@@ -877,6 +884,7 @@ export class BubaBaseView extends BasesHostView implements MenuHost, ViewCtx {
   }
 
   override onunload(): void {
+    this.#restoreScan();
     this.#closed = true;
     this.#stopReveal?.();
     this.#finishPendingCreation();
@@ -1265,7 +1273,36 @@ export class BubaBaseView extends BasesHostView implements MenuHost, ViewCtx {
       );
     });
     const name = this.db.baseName();
-    heading.createEl('h1', { cls: 'buba-base-document-name', text: name, attr: { title: name } });
+    const title = heading.createEl('h1', {
+      cls: 'buba-base-document-name',
+      text: name,
+      attr: { title: name },
+    });
+    if (this.db.structureLocked() || !this.db.store.base(this.db.baseId)) return;
+    title.setAttr('contenteditable', 'plaintext-only');
+    title.setAttr('aria-label', t('itemRename'));
+    const baseId = this.db.baseId;
+    title.addEventListener('keydown', (event) => {
+      if (event.isComposing || (event.key !== 'Enter' && event.key !== 'Escape')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.key === 'Escape') title.setText(name);
+      title.blur();
+    });
+    title.addEventListener('blur', () => {
+      const next = title.textContent?.trim();
+      if (!title.isConnected || this.#deps.gone?.() || this.db.baseId !== baseId) return;
+      if (!next || next === name || this.db.structureLocked() || this.db.baseName() !== name) {
+        title.setText(this.db.baseName());
+        return;
+      }
+      title.setAttr('contenteditable', 'false');
+      void told(renameBase(this.db.store, baseId, next), 'rename base').finally(() => {
+        if (!title.isConnected) return;
+        title.setText(this.db.baseName());
+        if (!this.db.structureLocked()) title.setAttr('contenteditable', 'plaintext-only');
+      });
+    });
   }
 
   #decorateHeader(): void {
@@ -2262,7 +2299,7 @@ export class BubaBaseView extends BasesHostView implements MenuHost, ViewCtx {
     });
     pop.onClose = () => {
       const next = input.value.trim();
-      if (next && next !== name) void this.renameView(next);
+      if (next && next !== name) void told(this.#changeTab('rename', next, { file, at }), 'rename view');
     };
     if (structureLocked) {
       const note = pop.el.createDiv({ cls: 'buba-base-pop-hint buba-base-locked-hint' });
@@ -2275,8 +2312,9 @@ export class BubaBaseView extends BasesHostView implements MenuHost, ViewCtx {
       if (btn) this.#openSettingsDoor(btn);
     });
     menuRow(pop.el, { icon: 'copy', label: t('duplicateView'), disabled: structureLocked }, () => {
+      pop.onClose = undefined;
       pop.close();
-      void this.duplicateView();
+      void told(this.#changeTab('duplicate', input.value.trim() || name, { file, at }), 'duplicate view');
     });
     const file = this.baseFile();
     const names = this.viewNames();
@@ -2357,46 +2395,64 @@ export class BubaBaseView extends BasesHostView implements MenuHost, ViewCtx {
           del.querySelector('.buba-base-pop-label')?.setText(t('deleteViewConfirm'));
           return;
         }
+        pop.onClose = undefined;
         pop.close();
-        void this.deleteView();
+        void told(this.#changeTab('delete', input.value.trim() || name, { file, at }), 'delete view');
       });
     }
   }
 
-  async renameView(next: string): Promise<void> {
-    if (this.locked()) return;
-    const file = this.baseFile();
-    const at = this.#shownAt();
-    if (!file || !next || next === at.name) return;
-    if (this.viewNames().includes(next)) {
-      new Notice(t('viewNameTaken', { name: next }));
+  renameView(next: string): Promise<void> {
+    return this.#changeTab('rename', next);
+  }
+
+  duplicateView(): Promise<void> {
+    return this.#changeTab('duplicate');
+  }
+
+  deleteView(): Promise<void> {
+    return this.#changeTab('delete');
+  }
+
+  async #changeTab(
+    action: TabAction,
+    value?: string,
+    captured?: { file: TFile | null; at: ViewAt },
+  ): Promise<void> {
+    if (this.viewStructureLocked()) return void new Notice(this.db.lockedNotice());
+    const file = captured ? captured.file : this.baseFile();
+    const at = captured?.at ?? this.#shownAt();
+    const name = value || at.name;
+    if (!file || (this.locked() && (action !== 'duplicate' || name !== at.name))) return;
+    if ((action === 'rename' && name === at.name) || (action === 'delete' && this.viewNames().length < 2))
+      return;
+    if (name !== at.name && this.viewNames().includes(name)) {
+      new Notice(t('viewNameTaken', { name }));
       return;
     }
-    this.#renamed = [at.name, next];
-    await renameView(this.app, file, at, next);
-    await this.#selectWhenReady(next);
-  }
-
-  async duplicateView(): Promise<void> {
-    if (this.viewStructureLocked()) return void new Notice(this.db.lockedNotice());
-    const file = this.baseFile();
-    if (!file) return;
-    const at = this.#shownAt();
-    const copy = freeViewName(this.viewNames(), t('viewCopy', { name: at.name }));
-    await duplicateView(this.app, file, at, copy);
-    await this.#selectWhenReady(copy);
-  }
-
-  async deleteView(): Promise<void> {
-    if (this.locked()) return;
-    const file = this.baseFile();
-    const names = this.viewNames();
-    const at = this.#shownAt();
-    if (!file || names.length < 2) return;
-    // The view shown next: the first other one Bases can show by its name (not one sharing this name).
-    const next = names.find((n, i) => i !== at.index && n !== at.name && reachable(names, i));
-    if (next !== undefined) this.selectView(next);
-    await deleteView(this.app, file, at);
+    const path = file.path;
+    const baseId = this.db.baseId;
+    const allowed = () =>
+      !this.#deps.gone?.() && file.path === path && !this.db.store.refusal(baseId, 'view-write');
+    const change = await changeTab(
+      this.app,
+      file,
+      at,
+      name,
+      action,
+      (n) => t('viewCopy', { name: n }),
+      () => allowed() && this.baseFile() === file && sameValue(this.#shownAt(), at),
+    );
+    if (!change) return void new Notice(t('saveFailed'));
+    if (name !== at.name) this.#renamed = [at.name, name];
+    const replay = async (undo: boolean) => {
+      if (!allowed() || !(await replayTab(this.app, file, change, undo, allowed)))
+        throw new StepGone(t('viewUndoChanged'));
+      if (this.baseFile() === file && [at.name, name, change.select].includes(this.currentViewName()))
+        await this.#selectWhenReady(undo ? at.name : change.select);
+    };
+    historyOf(this.#deps.store).record({ kind: 'run', undo: () => replay(true), redo: () => replay(false) });
+    if (this.baseFile() === file) await this.#selectWhenReady(change.select);
   }
 
   // ---------- settings kept by this view ----------
@@ -2407,15 +2463,25 @@ export class BubaBaseView extends BasesHostView implements MenuHost, ViewCtx {
   }
 
   setLayout(l: Layout): void {
-    this.set('layout', l === 'table' ? null : l);
+    this.#editViewOptions(['layout'], () => this.set('layout', l === 'table' ? null : l));
   }
 
-  override setSort(sort: { property: string; direction: 'ASC' | 'DESC' }[]): void {
-    const before = structuredClone(this.getSort());
-    super.setSort(sort);
+  protected override sortChanged(before: ReturnType<BasesHostView['getSort']>): void {
     this.#rememberViewChange(before, structuredClone(this.getSort()), (file, at, from, to) =>
       this.replaySort(file, at, from, to),
     );
+  }
+
+  #editViewOptions(keys: readonly string[], edit: () => void): void {
+    const before = this.viewOptions(keys);
+    edit();
+    this.#rememberViewChange(before, this.viewOptions(keys), (file, at, from, to) =>
+      this.replayViewOptions(file, at, from, to),
+    );
+  }
+
+  override setGroupBy(prop: string | null, direction: 'ASC' | 'DESC' = 'ASC'): void {
+    this.#editViewOptions(['groupBy'], () => super.setGroupBy(prop, direction));
   }
 
   #rememberViewChange<State>(
@@ -2496,21 +2562,41 @@ export class BubaBaseView extends BasesHostView implements MenuHost, ViewCtx {
     const at = this.#shownAt();
     const yaml = await readBaseYaml(this.app, file);
     const path = herePath(this.db.baseId, newId(Date.now()));
-    await writeBaseYaml(this.app, path, hereYaml(yaml, at.index, this.db.baseId, key));
-    // The embeds of this view in the note: a link to this file, without a view or naming the shown one (the first
-    // view when without).
     const first = this.viewNames()[0];
-    await this.app.vault.process(
-      note,
-      (text) =>
-        retargetEmbeds(
-          text,
-          (link, sub) =>
-            this.app.metadataCache.getFirstLinkpathDest(link, note.path)?.path === file.path &&
-            (sub ? sub === at.name : at.name === first),
-          path,
-        ).text,
-    );
+    const retarget = (text: string) =>
+      retargetEmbeds(
+        text,
+        (link, sub) =>
+          this.app.metadataCache.getFirstLinkpathDest(link, note.path)?.path === file.path &&
+          (sub ? sub === at.name : at.name === first),
+        path,
+      );
+    const { vault } = this.app;
+    if (!retarget(await vault.read(note)).count) return;
+    const content = hereYaml(yaml, at.index, this.db.baseId, key);
+    const made = await createBaseYaml(this.app, path, content);
+    let linked = false;
+    try {
+      let matched = false;
+      await vault.process(note, (text) => {
+        if (this.locked() || this.baseFile() !== file || !sameValue(this.#shownAt(), at)) return text;
+        const result = retarget(text);
+        matched = result.count > 0;
+        return result.text;
+      });
+      linked = matched;
+    } finally {
+      // A vanished embed must not leave a generated view. Preserve a changed or linked file.
+      if (
+        !linked &&
+        vault.getFileByPath(path) === made &&
+        !this.locked() &&
+        !Object.values(this.app.metadataCache.resolvedLinks).some((targets) => targets[path]) &&
+        !(await vault.read(note)).includes(path) &&
+        sameValue(await readBaseYaml(this.app, made), content)
+      )
+        await this.app.fileManager.trashFile(made);
+    }
   }
 
   #firstOfType(type: FieldType): string | null {
@@ -2570,7 +2656,7 @@ export class BubaBaseView extends BasesHostView implements MenuHost, ViewCtx {
     if (!moved) return;
     const direction =
       this.groupBy() && fullProp(this.groupBy()!) === fullProp(moved.groupBy) ? this.groupDirection() : 'ASC';
-    this.setGroupBy(moved.groupBy, direction);
+    super.setGroupBy(moved.groupBy, direction);
     this.set('subGroupBy', moved.subGroupBy ?? '');
     this.set('boardBy', null);
   }
@@ -2628,7 +2714,7 @@ export class BubaBaseView extends BasesHostView implements MenuHost, ViewCtx {
   }
 
   setSubGroupBy(prop: string | null): void {
-    this.set('subGroupBy', prop ?? '');
+    this.#editViewOptions(['subGroupBy'], () => this.set('subGroupBy', prop ?? ''));
   }
 
   /* 
@@ -2707,8 +2793,8 @@ export class BubaBaseView extends BasesHostView implements MenuHost, ViewCtx {
   setPhonePropertyOrder(order: string[]): void {
     // A native list without an order discovers ordinary note fields from its rows. Capture the
     // desktop selection as well so a property revealed or created on the phone stays phone-only.
-    if (!this.getOrder().length) this.setOrder(this.shown());
-    this.set('phonePropertyOrder', order);
+    const keys = this.getOrder().length ? ['phonePropertyOrder'] : ['order', 'phonePropertyOrder'];
+    this.#editViewOptions(keys, () => this.#writeColumnOrder(order, true));
   }
 
   phoneTwoLines(): boolean {
@@ -2975,9 +3061,23 @@ export class BubaBaseView extends BasesHostView implements MenuHost, ViewCtx {
   setShownOrder(order: string[]): void {
     // An older list without a phone override displayed the desktop order. Keep that phone layout
     // before the first desktop edit, even if the phone has never opened this view.
-    if (this.layout() === 'list' && !Array.isArray(this.get('phonePropertyOrder')))
-      this.set('phonePropertyOrder', this.phoneShown());
-    this.setOrder(this.#orderForView(order));
+    const keys =
+      this.layout() === 'list' && !Array.isArray(this.get('phonePropertyOrder'))
+        ? ['order', 'phonePropertyOrder']
+        : ['order'];
+    this.#editViewOptions(keys, () => this.#writeColumnOrder(order, false));
+  }
+
+  /** Schema changes already own their history step; only an explicit visibility edit adds a view step. */
+  #writeColumnOrder(order: string[], phone: boolean): void {
+    if (phone) {
+      if (!this.getOrder().length) this.setOrder(this.shown());
+      this.set('phonePropertyOrder', order);
+    } else {
+      if (this.layout() === 'list' && !Array.isArray(this.get('phonePropertyOrder')))
+        this.set('phonePropertyOrder', this.phoneShown());
+      this.setOrder(this.#orderForView(order));
+    }
   }
 
   #orderForView(order: string[]): string[] {
@@ -3056,13 +3156,16 @@ export class BubaBaseView extends BasesHostView implements MenuHost, ViewCtx {
    * from the view it was created in (as in Notion).
    */
   /** Quick add of a task (stage 6) into this base; the row keeps what this view's filter gives a new row. */
-  quickAdd(): void {
+  quickAdd(values: Record<string, unknown> = {}): void {
     if (!this.db.baseId || !this.#deps.enabled() || this.db.rowRefused()) return;
-    const links = this.#links();
-    const preset = {
-      ...filterDefaults(this.filters('base'), links),
-      ...filterDefaults(this.filters('view'), links),
-    };
+    const choices = new Map<string, string[]>();
+    const preset = this.#creationValues(values, choices);
+    if (choices.size) {
+      void this.#pickCreationStatus(values, choices).then((picked) => {
+        if (picked) this.quickAdd(picked);
+      });
+      return;
+    }
     this.#deps.hooks.quickAdd?.open({
       app: this.app,
       store: this.#deps.store,
@@ -3084,14 +3187,57 @@ export class BubaBaseView extends BasesHostView implements MenuHost, ViewCtx {
     return entries.map((entry) => entry.file);
   }
 
-  #creationValues(values: Record<string, unknown>): Record<string, unknown> {
-    const links = this.#links();
-    return {
-      ...values,
-      ...filterDefaults(this.filters('base'), links),
-      ...filterDefaults(this.filters('view'), links),
-      ...this.#ownCreationDefaults(),
-    };
+  #creationValues(values: Record<string, unknown>, choices?: Map<string, string[]>): Record<string, unknown> {
+    const defaults = creationDefaults([parseFilter(this.filters('base'), this.fieldOf), this.filterTree()], {
+      schema: (prop) => this.db.schema(prop),
+      links: this.#links(),
+      me: this.db.store.people?.me().name,
+      status: this.get('bubaCreateStatus'),
+      selected: values,
+      chooseStatus: (key, names) => choices?.set(key, names),
+    });
+    return { ...values, ...defaults };
+  }
+
+  chooseCreationValues(values: Record<string, unknown>): Promise<Record<string, unknown> | null> | undefined {
+    const choices = new Map<string, string[]>();
+    this.#creationValues(values, choices);
+    return choices.size ? this.#pickCreationStatus(values, choices) : undefined;
+  }
+
+  async #pickCreationStatus(
+    values: Record<string, unknown>,
+    choices: Map<string, string[]>,
+  ): Promise<Record<string, unknown> | null> {
+    const result = { ...values };
+    const base = this.db.baseId;
+    const filter = this.#filterKey();
+    for (const [key, names] of choices) {
+      const prop = `note.${key}`;
+      const answer = await new Promise<string | null>((resolve) => {
+        new ChoiceModal(
+          this.app,
+          this.db.displayName(prop),
+          [t('chooseOption')],
+          names.map((name) => ({ text: name, value: name })),
+          resolve,
+        ).open();
+      });
+      if (
+        !answer ||
+        this.#closed ||
+        this.db.baseId !== base ||
+        this.#filterKey() !== filter ||
+        this.db.rowRefused() ||
+        !this.db.schema(prop).options?.some((option) => option.name === answer)
+      )
+        return null;
+      const currentChoices = new Map<string, string[]>();
+      const defaults = this.#creationValues(result, currentChoices);
+      if (defaults[key] !== answer && !currentChoices.get(key)?.includes(answer)) return null;
+      result[key] = answer;
+    }
+    return result;
   }
 
   /** The immediate title editor and the note's first write use the same title. */
@@ -3124,8 +3270,16 @@ export class BubaBaseView extends BasesHostView implements MenuHost, ViewCtx {
       if (opts.carry) dropCarry(this.#root, opts.carry);
       return;
     }
+    const choices = new Map<string, string[]>();
+    const all = this.#creationValues(values, choices);
+    if (choices.size) {
+      const carry = opts.carry;
+      if (carry) dropCarry(this.#root, carry);
+      const picked = await this.#pickCreationStatus(values, choices);
+      if (picked) await this.newRow(picked, { ...opts, carry: undefined });
+      return;
+    }
     const opening = !opts.draft && (!opts.edit || Platform.isPhone) ? ++this.#openRequest : 0;
-    const all = this.#creationValues(values);
     if (opts.parent) {
       const prop = this.db.subitemsField()?.prop;
       const key = prop ? noteKey(prop) : null;
@@ -3665,7 +3819,7 @@ export class BubaBaseView extends BasesHostView implements MenuHost, ViewCtx {
     }
     const from = this.baseFile()?.path ?? '';
     const target = this.app.metadataCache.fileToLinktext(page, from);
-    const name = store.title(page) || page.basename;
+    const name = this.db.displayTitle(page);
     return name === target ? `[[${target}]]` : `[[${target}|${name}]]`;
   }
 
@@ -4489,7 +4643,9 @@ export class BubaBaseView extends BasesHostView implements MenuHost, ViewCtx {
         for (const g of groups)
           g.line = (g.color ? optionColorCss(g.color) : null) ?? 'var(--background-modifier-border-hover)';
       // A second grouping is the board's alone, as Notion (B8): a table or list ignores a stored one.
-      this.db.withRowReads(() => rows.setData(groups, gprop, this.#nesting()));
+      this.db.withRowReads(() =>
+        rows.setData(groups, gprop, this.#nesting(), this.db.subitemsMode().show === 'nested'),
+      );
     }
     if (later) this.#updateNextFrame();
     else this.#update(true);
@@ -5066,11 +5222,7 @@ export class BubaBaseView extends BasesHostView implements MenuHost, ViewCtx {
     const made = subitemValues(values ?? {}, inheritedGroups, isDate);
     // The parent's values of what the view's filters name too: a sub-item of a task in «This week» got no due date
     //                                                        
-    const preset = {
-      ...filterDefaults(this.filters('base'), this.#links()),
-      ...filterDefaults(this.filters('view'), this.#links()),
-      ...this.#ownCreationDefaults(),
-    };
+    const preset = this.#creationValues({});
     const filtered = { ...this.#filterValuesOf(parentRow), ...made, ...preset };
     await this.newRow(
       { ...filtered, ...(values?.title ? { title: values.title } : {}), [key]: this.db.rowLink(parentRow) },
@@ -5143,46 +5295,6 @@ export class BubaBaseView extends BasesHostView implements MenuHost, ViewCtx {
       );
       if (fits) out[key] = structuredClone(value);
     }
-    return out;
-  }
-
-  /** Positive writable equalities imply a value; OR, negation, search and computed rules imply none. */
-  #ownCreationDefaults(): Record<string, unknown> {
-    const out: Record<string, unknown> = {};
-    const collect = (node: FilterNode): void => {
-      if (node.kind === 'group') {
-        if (node.conj === 'and') node.items.forEach(collect);
-        return;
-      }
-      if (node.kind !== 'rule' || node.op !== 'is' || node.value === undefined) return;
-      const key = noteKey(node.prop),
-        schema = this.db.schema(node.prop);
-      if (
-        !key ||
-        key.startsWith('buba-') ||
-        READ_ONLY_TYPES.includes(schema.type) ||
-        !['select', 'status', 'priority', 'number', 'text', 'url', 'email', 'phone', 'relation'].includes(
-          schema.type,
-        ) ||
-        schema.reverseOf
-      )
-        return;
-      const value = node.value === ME_VALUE ? this.db.store.people?.me().name : node.value;
-      if (value === undefined) return;
-      const assigned =
-        schema.type === 'relation' && typeof value === 'string'
-          ? (this.#links().link?.(value) ?? value)
-          : value;
-      if (!fitsType(schema.type, assigned)) return;
-      if (
-        ['select', 'status'].includes(schema.type) &&
-        schema.options?.length &&
-        !schema.options.some((option) => option.name === assigned)
-      )
-        return;
-      out[key] = assigned;
-    };
-    collect(ownGroup(this.get('bubaFilter'), this.get('bubaFilterAny') === true));
     return out;
   }
 

@@ -18,6 +18,7 @@ export const OPS_CODES = [
   'too-large',
   'not-author',
   'idem-mismatch',
+  'idem-unverified',
   'rate-limit',
   'unavailable',
   'ambiguous',

@@ -73,9 +73,9 @@ function inWindow(doc: Document): Initials | undefined {
   const win = doc.defaultView;
   if (!win?.ResizeObserver || !win.CSS?.supports?.('mask-image', 'linear-gradient(black, black)')) return;
   const masks = new Map<string, string>();
-  const draw = (el: HTMLElement) => {
+  const maskFor = (el: HTMLElement): string | null => {
     const initial = el.textContent;
-    if (!el.isConnected || !initial || !el.getClientRects().length) return;
+    if (!initial) return null;
     const css = win.getComputedStyle(el);
     const font = `${css.fontStyle} ${css.fontWeight} ${EM}px ${css.fontFamily}`;
     const resolution = Math.max(
@@ -91,27 +91,43 @@ function inWindow(doc: Document): Initials | undefined {
       } catch {
         // In a restricted renderer the browser may deny canvas export.
       }
-      if (!mask) {
-        el.removeClass('has-ink-mask');
-        el.style.removeProperty('--buba-initial-mask');
-        return;
-      }
+      if (!mask) return null;
       if (masks.size >= 256) masks.delete(masks.keys().next().value!);
       masks.set(key, mask);
     }
-    if (el.style.getPropertyValue('--buba-initial-mask') === mask) return;
-    el.setCssProps({ '--buba-initial-mask': mask });
-    el.addClass('has-ink-mask');
+    return mask;
+  };
+  // Read fonts for the whole batch before changing any classes or custom properties. An interleaved
+  // read forced Chromium to lay out the other cards again for every avatar on a board.
+  const paint = (elements: HTMLElement[]) => {
+    const masksToApply = elements.map((el) => maskFor(el));
+    elements.forEach((el, index) => {
+      const mask = masksToApply[index];
+      if (!mask) {
+        el.removeClass('has-ink-mask');
+        el.style.removeProperty('--buba-initial-mask');
+      } else if (el.style.getPropertyValue('--buba-initial-mask') !== mask) {
+        el.setCssProps({ '--buba-initial-mask': mask });
+        el.addClass('has-ink-mask');
+      }
+    });
   };
   // Virtual rows are often built off-document and alternative letters start hidden. Their first measured
   // box has the actual local font. An unavailable canvas or mask leaves the ordinary text visible.
   const observer = new win.ResizeObserver((entries) => {
-    for (const { target, contentRect } of entries)
-      if (contentRect.width && contentRect.height) draw(target as HTMLElement);
+    paint(
+      entries
+        .filter(({ target, contentRect }) => target.isConnected && contentRect.width && contentRect.height)
+        .map(({ target }) => target as HTMLElement),
+    );
   });
   const refresh = () => {
     masks.clear();
-    for (const el of doc.querySelectorAll<HTMLElement>('.buba-person-letter')) draw(el);
+    paint(
+      [...doc.querySelectorAll<HTMLElement>('.buba-person-letter')].filter(
+        (el) => el.isConnected && el.getClientRects().length,
+      ),
+    );
   };
   let density = win.devicePixelRatio;
   const resize = () => {

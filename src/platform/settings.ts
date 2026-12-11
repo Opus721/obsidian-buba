@@ -3,6 +3,7 @@
 // applies at once. `obsidian` is a type-only import: other test suites load this file via
 // src/assets/viewer/open.ts and src/assets/tags/selection.ts.
 import type { Plugin, SettingGroupItem } from 'obsidian';
+import { t } from '../core/i18n/dict/settings.ts';
 import {
   DEFAULT_SETTINGS,
   normalizeSettings,
@@ -22,13 +23,31 @@ export function settingsOf(plugin: Plugin): Readonly<BubaSettings> {
  * `onExternalSettingsChange`). A missing, broken or unreadable file gives the defaults; the file is not
  * written.
  */
-export async function loadSettings(plugin: Plugin): Promise<BubaSettings> {
-  let raw: unknown = null;
+const unreadable = new WeakSet<Plugin>();
+
+export async function loadSettings(plugin: Plugin, warn?: (message: string) => void): Promise<BubaSettings> {
+  let raw: unknown;
   try {
     raw = await plugin.loadData();
+    // Obsidian returns null for ENOENT and undefined for invalid JSON or an I/O failure.
+    const persistedNull =
+      raw === null &&
+      plugin.manifest?.dir &&
+      (await plugin.app.vault.adapter.exists(`${plugin.manifest.dir}/data.json`));
+    if (
+      persistedNull ||
+      raw === undefined ||
+      (raw !== null && (typeof raw !== 'object' || Array.isArray(raw)))
+    )
+      throw new Error('Invalid settings document');
   } catch (error) {
-    console.error('Buba: data.json not read — using default settings', error);
+    if (!unreadable.has(plugin)) warn?.(t('settingsReadOnly'));
+    unreadable.add(plugin);
+    console.error('Buba: settings not read; preserving data.json', error);
+    const previous = plugin.settings as BubaSettings | undefined;
+    return (plugin.settings = previous ?? normalizeSettings(null));
   }
+  unreadable.delete(plugin);
   const settings = normalizeSettings(raw);
   plugin.settings = settings;
   unread.set(plugin, unreadSettings(raw, settings));
@@ -44,6 +63,7 @@ const unread = new WeakMap<Plugin, UnreadSettings>();
                                                                                                               
  */
 export function settingsToSave(plugin: Plugin, data: unknown): unknown {
+  if (unreadable.has(plugin)) throw new Error(t('settingsReadOnly'));
   const kept = unread.get(plugin);
   if (!kept || !data || typeof data !== 'object' || Array.isArray(data)) return data;
   return withUnreadSettings(data as Record<string, unknown>, kept);
@@ -74,6 +94,7 @@ export function settingsChanged(plugin: Plugin): void {
 
 /** Updates and writes the whole `data.json`, keeping unknown keys from other builds. */
 export async function saveSettings(plugin: Plugin, patch: Partial<BubaSettings>): Promise<void> {
+  if (unreadable.has(plugin)) throw new Error(t('settingsReadOnly'));
   const settings = normalizeSettings({ ...settingsOf(plugin), ...patch });
   plugin.settings = settings;
   // An explicit avatar choice or Appearance reset supersedes an unread future value, even when it

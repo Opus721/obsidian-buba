@@ -60,6 +60,7 @@ export interface ImportModel {
   targetRows: Map<string, ImportRow>;
   people: Map<string, Person>;
   sources: Map<string, PreparedLinearObject>;
+  cycles: Map<string, { base: ImportBase; metadata: Record<string, unknown> }>;
   mapping: LinearImportMapping;
   facts: LinearImportFacts;
   errors: LinearImportDiagnostic[];
@@ -83,6 +84,29 @@ export function linearSource(source: PreparedLinearObject, workspace: string): R
   };
 }
 
+/** Current team keys take precedence. An otherwise unknown former key must have a single
+ * destination team before it can refer to local numbers across that team's whole base. */
+export function importPrefixOwners(
+  teamKeys: ReadonlyMap<string, string>,
+  issues: Iterable<Record<string, unknown>>,
+): ReadonlyMap<string, string> {
+  const owners = new Map(teamKeys);
+  const ambiguous = new Set<string>();
+  for (const issue of issues) {
+    if (!Array.isArray(issue.previousIdentifiers)) continue;
+    const team = ref(issue.team);
+    for (const address of issue.previousIdentifiers) {
+      const parsed = parseNumberText(word(address));
+      if (!parsed || teamKeys.has(parsed.prefix) || ambiguous.has(parsed.prefix)) continue;
+      if (owners.has(parsed.prefix) && owners.get(parsed.prefix) !== team) {
+        owners.delete(parsed.prefix);
+        ambiguous.add(parsed.prefix);
+      } else owners.set(parsed.prefix, team);
+    }
+  }
+  return owners;
+}
+
 /** Real Bases entities and schemas. Source UUIDs, never names, own identity and relationships. */
 export function buildLinearModel(
   input: LinearImportInput,
@@ -94,6 +118,7 @@ export function buildLinearModel(
     bases: [],
     rows: new Map(),
     targetRows: new Map(),
+    cycles: new Map(),
     people: new Map(),
     sources: new Map(sources.map((source) => [source.key, source])),
     mapping: {
@@ -190,6 +215,10 @@ export function buildLinearModel(
     made.prefix = prefix;
     tasks.set(team.id, made);
   }
+  const numberOwners = importPrefixOwners(
+    prefixOwner,
+    sources.filter((source) => source.type === 'Issue').map((source) => source.node),
+  );
   if (!teams.length) fail('missing-teams');
   const projects = base('projects');
   const areas = base('areas');
@@ -484,7 +513,10 @@ export function buildLinearModel(
     );
   }
 
+  const ownerRecords = new Set(['ProjectHistory', 'InitiativeHistory', 'ProjectUpdate', 'InitiativeUpdate']);
   const adjunct = new Set([
+    ...ownerRecords,
+    'Cycle',
     'Comment',
     'IssueHistory',
     'IssueStateSpan',
@@ -563,6 +595,25 @@ export function buildLinearModel(
       path: row.path,
       archived: archived(source.node),
     });
+  }
+  for (const source of sources) {
+    if (ownerRecords.has(source.type)) {
+      const owner = attachImportRecord(model, source, input.workspace);
+      if (owner && source.node.url)
+        alias(model.mapping.urls, word(source.node.url), owner.source.key, source);
+    } else if (source.type === 'Cycle') {
+      const team = tasks.get(ref(source.node.team));
+      if (!team) {
+        fail('cycle-team-missing', source);
+        continue;
+      }
+      const metadata = team.info.extra!.linearSource as Record<string, unknown>;
+      const records = (metadata.records ??= []) as unknown[];
+      const cycle = linearSource(source, input.workspace);
+      records.push(cycle);
+      model.cycles.set(source.key, { base: team, metadata: cycle });
+      Object.assign(model.mapping.ids[source.key]!, { base: team.id, path: basePaths(team.id).json });
+    }
   }
   const rowFor = (type: string, value: unknown, source: PreparedLinearObject): ImportRow | undefined => {
     const identity = ref(value);
@@ -783,11 +834,8 @@ export function buildLinearModel(
         if (owner && owner !== row.id) fail('identifier-conflict', source);
         identifiers.set(address, row.id);
         alias(model.mapping.identifiers, address, source.key, source);
-        const team = prefixOwner.get(parsed.prefix);
-        if (team && team !== row.base.source!.id) fail('past-prefix-conflict', source);
-        prefixOwner.set(parsed.prefix, row.base.source!.id);
         const uid = row.base.slots[NUMBER_KEY]!;
-        if (parsed.prefix !== row.base.prefix)
+        if (parsed.prefix !== row.base.prefix && numberOwners.get(parsed.prefix) === row.base.source!.id)
           uid.prefixPast = [...new Set([...(uid.prefixPast ?? []), parsed.prefix])].sort();
       }
       Object.assign(model.mapping.ids[source.key]!, { number: current.n });

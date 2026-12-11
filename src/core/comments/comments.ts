@@ -143,9 +143,9 @@ export function pasteOverflows(length: number, selected: number, text: string, m
   return length - selected + text.length > max;
 }
 
-/** Adding is allowed only if the text is not empty after trimming. */
-export function canAdd(text: string): boolean {
-  return text.trim() !== '';
+/** A message needs text or an attachment kept by the journal. */
+export function canAdd(text: string, files: readonly unknown[] = []): boolean {
+  return text.trim() !== '' || files.length > 0;
 }
 
 /** The comment input as `sendComment` sees it: read the text and set the text. */
@@ -286,6 +286,7 @@ export function commentThreads(
 function threadGroups(comments: readonly FileComment[]): FileComment[][] {
   const replacedBy = new Map<string, string>();
   for (const c of comments) {
+    if (c.first) replacedBy.set(c.first, c.id);
     if (c.replaces) replacedBy.set(c.replaces, c.id);
     // A deleted comment brought back by «Undo» stands in its own old place (S3-8).
     if (c.restores) replacedBy.set(c.restores, c.id);
@@ -297,14 +298,16 @@ function threadGroups(comments: readonly FileComment[]): FileComment[][] {
   };
   const groups = new Map<string, FileComment[]>();
   for (const c of comments) {
-    const key = c.thread ? current(c.thread) : c.id;
+    const key = c.thread ? current(c.threadFirst ?? c.thread) : c.id;
     const list = groups.get(key);
     if (list) list.push(c);
     else groups.set(key, [c]);
   }
-  const lists = [...groups.values()];
-  for (const list of lists) list.sort((a, b) => time(a) - time(b) || compare(a.id, b.id));
-  return lists;
+  for (const [key, list] of groups)
+    list.sort(
+      (a, b) => Number(b.id === key) - Number(a.id === key) || time(a) - time(b) || compare(a.id, b.id),
+    );
+  return [...groups.values()];
 }
 
 /** Discussion destinations count threads, including resolved ones; replies never add a destination. */
@@ -434,6 +437,7 @@ export function commentLink(vault: string, path: string, id: string): string {
 export function currentComment(comments: readonly FileComment[], id: string): string | null {
   const replacedBy = new Map<string, string>();
   for (const c of comments) {
+    if (c.first) replacedBy.set(c.first, c.id);
     if (c.replaces) replacedBy.set(c.replaces, c.id);
     // A deleted comment brought back by «Undo» stands in its own old place (S3-8).
     if (c.restores) replacedBy.set(c.restores, c.id);

@@ -127,6 +127,8 @@ export interface PlanRepeat {
   /** The day it was done and the next due date, `YYYY-MM-DD`. */
   done: string;
   next: string;
+  /** Native-only preimage of a bound end property, which need not have a schema field of its own. */
+  range?: { field: string; endKey: string; wasStart: unknown; wasEnd: unknown; nextEnd: string | null };
 }
 
 /**

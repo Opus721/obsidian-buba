@@ -672,6 +672,7 @@ export class RowsLayout implements CursorLayout {
   #groupProp: string | null = null;
   readonly #creations = new Map<RowCreation, ListCreation>();
   #nesting: ((entries: Entry[]) => NestedEntry[]) | null = null;
+  #desktopListNested = false;
   #foldMotion: { head: HTMLElement; key: string | null; motion: FoldMotion | null } | null = null;
   #foldApplying = false;
   /** Row menus: a right click, or a long press on a phone, where WebKit sends no `contextmenu` (stage 7). */
@@ -850,9 +851,13 @@ export class RowsLayout implements CursorLayout {
     groups: GroupData[],
     groupProp: string | null,
     nesting: ((entries: Entry[]) => NestedEntry[]) | null = null,
+    showDisclosure = !!nesting,
   ): void {
     if (!this.#foldApplying) this.#cancelSubitemFold();
     this.#nesting = nesting;
+    const desktopListNested = this.kind === 'list' && !Platform.isPhone && !!nesting && showDisclosure;
+    if (desktopListNested !== this.#desktopListNested) this.list.invalidate();
+    this.#desktopListNested = desktopListNested;
     this.#groupProp = groupProp;
     this.#groups = groups;
     // Dates changed: their columns are measured again, and rows drawn with other widths are drawn again.
@@ -1092,7 +1097,6 @@ export class RowsLayout implements CursorLayout {
           if (this.#desktopStack.fit(this.list.content, true, el, leadingChanged)) {
             fitListGlyphs(el, false);
             fitListGlyphs(el, true);
-            this.#alignLeads();
           }
         }
         const width = this.list.content.clientWidth;
@@ -1555,7 +1559,6 @@ export class RowsLayout implements CursorLayout {
       // into view without resetting the selection, and leave an IME session alone.
       if (!this.#titleComposing) showTitleCaret(input);
     }
-    if (desktopList && (changed || fitted)) this.#alignLeads();
     if (this.list.deferredOverscan) this.#refillOverscan();
   }
 
@@ -1777,34 +1780,6 @@ export class RowsLayout implements CursorLayout {
       model.fields.push({ prop, inline, column: inline ? 0 : column });
   }
 
-  /** The leads last written by `#alignLeads`, so an unchanged measure writes nothing. */
-  #leads = -1;
-
-  /**
-   * Only the root add and inline creation rows use this title offset. Measure it when one is mounted.
-   */
-  #alignLeads(): void {
-    const body = this.list.content;
-    if (
-      !body.querySelector(
-        ':scope > :is(.buba-base-add:not(.buba-base-add-sub), .buba-base-create-row:not(.mod-child))',
-      )
-    )
-      return;
-    const rows = body.querySelectorAll<HTMLElement>(':scope > .buba-base-list-row:not(.buba-base-add)');
-    let text = Infinity;
-    for (const row of Array.from(rows).slice(0, 12)) {
-      const left = row.getBoundingClientRect().left;
-      const words = row.querySelector<HTMLElement>('.buba-base-title-text')?.getBoundingClientRect();
-      if (words?.width) text = Math.min(text, words.left - left);
-    }
-    if (!Number.isFinite(text)) return;
-    const leads = Math.round(text);
-    if (leads === this.#leads) return;
-    this.#leads = leads;
-    body.setCssProps({ '--buba-base-lead-text': `${leads}px` });
-  }
-
   /** A branch has one axis even when its leading fields are empty, or the mounted rows are all children. */
   #alignTree(): void {
     const row = this.list.content.querySelector<HTMLElement>(':scope > .buba-base-list-row.has-tree-track');
@@ -1844,7 +1819,7 @@ export class RowsLayout implements CursorLayout {
     let width = this.#titleWidths.get(text);
     if (width === undefined) this.#titleWidths.set(text, (width = textWidth(text, fonts.title)));
     if (depth >= 0) width += 18 + 8 + depth * 20;
-    if (db.rowIcons()) width += 16 + 8;
+    width += 16 + 8; // Desktop list icon column, including its empty slot.
     return { text: Math.ceil(width + 4), ...this.#marksOfTitle(e, fonts) };
   }
 
@@ -2253,9 +2228,13 @@ export class RowsLayout implements CursorLayout {
     });
     add.setAttrs({ role: 'button', tabindex: '0' });
     pressByKeys(add);
-    const contents = this.kind === 'table' ? add.createSpan({ cls: 'buba-base-add-content' }) : add;
-    setIcon(contents.createSpan({ cls: 'buba-base-add-icon' }), 'plus');
-    contents.createSpan({ text: t('newRow') });
+    if (this.kind === 'list' && !Platform.isPhone) {
+      this.#creationTitle(add, null).createSpan({ text: t('newRow') });
+    } else {
+      const contents = this.kind === 'table' ? add.createSpan({ cls: 'buba-base-add-content' }) : add;
+      setIcon(contents.createSpan({ cls: 'buba-base-add-icon' }), 'plus');
+      contents.createSpan({ text: t('newRow') });
+    }
     add.addEventListener('click', () => {
       // The virtual list keeps this button when the group's members change.
       const g = this.groupAt(key);
@@ -2290,9 +2269,11 @@ export class RowsLayout implements CursorLayout {
     if (this.kind === 'list' && !Platform.isPhone) {
       add.setAttrs({ role: 'button', tabindex: '0' });
       pressByKeys(add);
+      this.#creationTitle(add, depth).createSpan({ text: t('newSubitem') });
+    } else {
+      setIcon(add.createSpan({ cls: 'buba-base-add-icon' }), 'plus');
+      add.createSpan({ text: t('newSubitem') });
     }
-    setIcon(add.createSpan({ cls: 'buba-base-add-icon' }), 'plus');
-    add.createSpan({ text: t('newSubitem') });
     add.addEventListener('click', () => {
       if (this.kind === 'list' && !Platform.isPhone) this.#beginCreation(g, parent.file, undefined, depth);
       else void this.#ctx.newSubitem(parent.file, g.values);
@@ -2331,6 +2312,13 @@ export class RowsLayout implements CursorLayout {
     if ((anchor ? this.#db(anchor) : this.#ctx.db).rowRefused()) return;
 
     const g = group ?? EMPTY_GROUP;
+    const choose = this.#ctx.chooseCreationValues?.(g.values);
+    if (choose) {
+      void choose.then((values) => {
+        if (values && this.scroller.isConnected) this.#beginCreation({ ...g, values }, parent, after, depth);
+      });
+      return;
+    }
     const draft = new RowCreation(
       async (current) => {
         if (parent) await this.#ctx.newSubitem(parent, g.values, { after, draft: current });
@@ -2364,7 +2352,7 @@ export class RowsLayout implements CursorLayout {
   }
 
   #refreshCreation(): void {
-    this.setData(this.#groups, this.#groupProp, this.#nesting);
+    this.setData(this.#groups, this.#groupProp, this.#nesting, this.#desktopListNested);
     const box = this.scroller.getBoundingClientRect();
     this.update(Math.max(0, box.top), Math.min(box.bottom, this.scroller.win.innerHeight));
   }
@@ -2385,13 +2373,7 @@ export class RowsLayout implements CursorLayout {
       cls: 'buba-base-list-row buba-base-create-row' + (depth === null ? '' : ' mod-child'),
       attr: { 'data-creation': draft.id },
     });
-    const mark = row.createSpan({ cls: depth === null ? 'buba-base-create-mark' : 'buba-base-nest' });
-    if (depth === null) copyIcon(mark, 'plus');
-    else {
-      mark.setCssProps({ '--buba-base-depth': String(depth) });
-      copyIcon(mark.createSpan({ cls: 'buba-base-create-mark' }), 'plus');
-    }
-    const input = row.createEl('input', {
+    const input = this.#creationTitle(row, depth).createEl('input', {
       type: 'text',
       cls: 'buba-base-create-input',
       attr: {
@@ -2482,12 +2464,12 @@ export class RowsLayout implements CursorLayout {
     const focused = row.doc.activeElement === input;
     const selection = [input.selectionStart, input.selectionEnd] as const;
     operation.moving = true;
-    row.querySelector('.buba-base-create-mark')?.remove();
-    row.querySelector('.buba-base-nest')?.remove();
+    const draftTitle = input.closest('.buba-base-list-title');
+    row.querySelector('.buba-base-list-props')?.remove();
     row.removeClass('buba-base-create-row', 'mod-child');
     const nested: NestedEntry | undefined =
       operation.depth === null
-        ? undefined
+        ? this.#nesting?.([entry]).find((node) => node.item.file.path === file.path)
         : {
             item: entry,
             depth: operation.depth,
@@ -2505,8 +2487,9 @@ export class RowsLayout implements CursorLayout {
     words.before(slot);
     slot.appendChild(words);
     input.addClass('buba-base-title-input');
-    row.querySelector('.buba-base-list-title')?.addClass('is-title-editing');
+    words.closest('.buba-base-list-title')?.addClass('is-title-editing');
     if (!tryAppendPreservingState(slot, input)) slot.appendChild(input);
+    draftTitle?.remove();
     words.setText(input.value);
     input.addEventListener('input', () => words.setText(input.value || input.placeholder));
     if (focused && row.doc.activeElement !== input) {
@@ -2586,7 +2569,7 @@ export class RowsLayout implements CursorLayout {
       listKey !== undefined &&
       !this.#db(e.file).baseLocked()
     ) {
-      const add = box.createEl('button', {
+      const add = title.parentElement!.createEl('button', {
         cls: 'buba-base-add-first-subitem',
         type: 'button',
         attr: { 'aria-label': t('addSubitem') },
@@ -2597,8 +2580,6 @@ export class RowsLayout implements CursorLayout {
         if (!this.#db(e.file).baseLocked())
           this.#beginCreation(this.#rowAt(listKey)?.g ?? this.#groups[0]!, e.file, undefined, n.depth + 1);
       });
-      title.prepend(box);
-      return;
     }
     const open = n.hasChildren && (this.#ctx.itemOpen?.(e.file.path, n.open) ?? n.open);
     const cls = 'buba-base-nest-arrow' + (open ? ' is-open' : ' is-folded');
@@ -2699,7 +2680,7 @@ export class RowsLayout implements CursorLayout {
     if (!this.scroller.isConnected) return;
     this.#foldApplying = true;
     try {
-      this.setData(this.#groups, this.#groupProp, this.#nesting);
+      this.setData(this.#groups, this.#groupProp, this.#nesting, this.#desktopListNested);
       const box = this.scroller.getBoundingClientRect();
       this.update(Math.max(0, box.top), Math.min(box.bottom, this.scroller.win.innerHeight));
       if (this.#foldMotion?.key)
@@ -3144,6 +3125,39 @@ export class RowsLayout implements CursorLayout {
     return row;
   }
 
+  /** Rows, create actions and their editors share the same leading properties and title column. */
+  #listTitleColumn(row: HTMLElement, nested: boolean, e?: Entry, key?: string, n?: NestedEntry): HTMLElement {
+    if (this.#ctx.alignColumns()) {
+      row.addClass('is-aligned');
+      row.dataset.stack = this.list.content.dataset.listReveal === 'manual' ? 'manual' : 'stack';
+    }
+    row.toggleClass('has-tree-track', nested);
+    const left = row.createDiv({ cls: 'buba-base-list-props mod-left' });
+    for (const column of aroundTitle(this.#cols).before) {
+      if (this.#leadingWidth(column) === 0) continue;
+      const prop = e && this.#sources ? this.#sources.prop(e.file, column) : column;
+      if (e && key !== undefined && prop) this.#desktopListProp(left, e, prop, key, n);
+      else this.#missingLeading(left, column);
+    }
+    if (!left.childElementCount) left.remove();
+    return row.createDiv({ cls: 'buba-base-list-title' });
+  }
+
+  #emptyDisclosure(title: HTMLElement, depth: number): void {
+    const nest = createSpan({ cls: 'buba-base-nest', attr: { 'aria-hidden': 'true' } });
+    nest.setCssProps({ '--buba-base-depth': String(depth) });
+    nest.createSpan({ cls: 'buba-base-nest-arrow is-leaf' });
+    title.prepend(nest);
+  }
+
+  #creationTitle(row: HTMLElement, depth: number | null): HTMLElement {
+    const nested = this.#desktopListNested;
+    const title = this.#listTitleColumn(row, nested).createSpan({ cls: 'buba-base-title' });
+    if (nested) this.#emptyDisclosure(title, depth ?? 0);
+    copyIcon(title.createSpan({ cls: 'buba-base-title-icon buba-base-add-icon' }), 'plus');
+    return title;
+  }
+
   #listRow(e: Entry, key: string, n?: NestedEntry, existing?: HTMLElement): HTMLElement {
     const ctx = this.#ctx;
     const rowDb = this.#db(e.file);
@@ -3162,29 +3176,20 @@ export class RowsLayout implements CursorLayout {
     const expanded = this.#expanded.has(file.path);
     if (expanded) row.addClass('is-expanded');
     const { before, after } = aroundTitle(this.#props(file, this.#cols));
-    if (ctx.alignColumns()) {
-      row.addClass('is-aligned');
-      row.dataset.stack = this.list.content.dataset.listReveal === 'manual' ? 'manual' : 'stack';
-    }
-    if (n && !n.flat && (n.depth > 0 || n.hasChildren)) row.addClass('has-tree-track');
-    const left = row.createDiv({ cls: 'buba-base-list-props mod-left' });
-    // The properties before the title keep their narrow column even with «Edit»: an empty one has no room for its
-    // name there, so its grey «+ Name» stands by the title with the other marks (S4-13).
-    for (const column of aroundTitle(this.#cols).before) {
-      if (this.#leadingWidth(column) === 0) continue;
-      const p = this.#sources ? this.#sources.prop(file, column) : column;
-      if (p) this.#desktopListProp(left, e, p, key, n);
-      else this.#missingLeading(left, column);
-    }
-    const title = row.createDiv({ cls: 'buba-base-list-title' });
+    const nested = this.#desktopListNested;
+    const title = this.#listTitleColumn(row, nested, e, key, n);
     renderValue(rowDb, title, file, TITLE_PROP, { outside: ctx.outsideFilter(file) });
     const words = title.querySelector<HTMLElement>('.buba-base-title-text');
+    if (words && !rowDb.rowIcons()) {
+      const spacer = createSpan({ cls: 'buba-base-list-icon-slot', attr: { 'aria-hidden': 'true' } });
+      words.parentElement!.prepend(spacer);
+    }
     if (words && /[\r\n\t]/.test(words.textContent ?? ''))
       words.setText(listTitleText(words.textContent ?? ''));
     // The title's own width: a title shorter than the view's floor keeps it, and no more (`ListPlan`, S2-1).
     const fonts = row.hasClass('is-aligned') ? this.#fonts() : null;
     if (fonts) {
-      const need = this.#needOfTitle(fonts, e, n ? n.depth : -1);
+      const need = this.#needOfTitle(fonts, e, nested ? (n?.depth ?? 0) : -1);
       const px = need.text + need.structural + need.marks;
       title.setCssProps({ '--buba-base-title-need': `${px}px` });
       // Kept for another width that shows or hides the marks: the drawn row takes it in place (`#refitTitles`).
@@ -3193,7 +3198,9 @@ export class RowsLayout implements CursorLayout {
       title.dataset.marks = String(need.marks);
     }
     this.#iconClick(title, e);
-    this.#nestMark(title.querySelector<HTMLElement>('.buba-base-title') ?? title, e, n, key, true);
+    const titleBox = title.querySelector<HTMLElement>('.buba-base-title') ?? title;
+    if (nested && !n) this.#emptyDisclosure(titleBox, 0);
+    else this.#nestMark(titleBox, e, n, key, true);
     title.addEventListener('click', (ev) => {
       if (!this.#expanded.has(file.path)) return;
       ev.stopPropagation();
@@ -3202,7 +3209,6 @@ export class RowsLayout implements CursorLayout {
     // Files after the title are a paperclip with their number right after it, by the comments' mark (tracker PRD
     //                                                                                
     const clips = after.filter((p) => rowDb.schema(p).type === 'files');
-    const titleBox = title.querySelector<HTMLElement>('.buba-base-title') ?? title;
     // «Edit»: empty properties without a place of their own in the row (files, those before the title) as their grey
     // «+ Name» right after the title, outside its box: the title keeps its text (S4-13).
     const adds = expanded && !rowDb.baseLocked() ? createDiv({ cls: 'buba-base-list-adds' }) : null;
@@ -3251,7 +3257,6 @@ export class RowsLayout implements CursorLayout {
     for (const p of after)
       if (!clips.includes(p) && !repeats.includes(p)) this.#desktopListProp(right, e, p, key, n, expanded);
     if (ctx.alignColumns()) this.#metadataOverflow(row, e, key);
-    if (!left.childElementCount) left.remove();
     this.#restoreMetadataFocus(row, key);
     return row;
   }
@@ -3633,7 +3638,12 @@ export class RowsLayout implements CursorLayout {
     makeSwipeable(row, file, {
       app: ctx.app,
       db: rowDb,
-      fields: () => swipeFields(rowDb.store.fields(rowDb.baseId), this.#props(file, this.#cols)),
+      fields: () =>
+        swipeFields(
+          rowDb.store.fields(rowDb.baseId),
+          this.#props(file, this.#cols),
+          rowDb.store.base(rowDb.baseId)?.role?.fields,
+        ),
     });
   }
 

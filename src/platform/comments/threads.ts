@@ -1,3 +1,4 @@
+import { isImage, renderThumb } from '../previews/file-thumbnail.ts';
 import { pressByKeys } from '../ui/press-by-keys.ts';
 //                                                                                                                   
 //                                                                                                                    
@@ -60,6 +61,8 @@ export interface ThreadsHost {
   revealQuote?(quote: string): void;
   /** Saves files attached to a comment and gives their vault paths; without it there is no paperclip. */
   attach?(files: File[]): Promise<string[]>;
+  /** Keep local Files in a row draft until Send, so closing it or removing a chip creates no vault file. */
+  deferAttachments?: boolean;
   /** Opens an attached file. */
   openFile?(path: string): void;
   /* 
@@ -79,7 +82,7 @@ export interface ThreadsState {
 /** One unsent message can have several renderings. A journal notification can replace all of them mid-write. */
 interface ComposerDraft {
   text: string;
-  files: string[];
+  files: (File | string)[];
   copying: number;
   saving: boolean;
   revision: number;
@@ -811,7 +814,7 @@ function actionButton(parent: HTMLElement, icon: ActionIcon, label: string): HTM
   return b;
 }
 
-/** «Edit»: the text becomes the field with «Cancel» and «Save»; an empty text is not saved. */
+/** «Edit»: the text becomes the field with «Cancel» and «Save»; a caption may be cleared while its files stay. */
 function editInPlace(
   ctx: Ctx,
   row: HTMLElement,
@@ -841,6 +844,7 @@ function editInPlace(
   composer(box, editCtx, {
     key: `edit:${m.id}`,
     initial: m.text,
+    existingFiles: m.files,
     placeholder: '',
     edit: true,
     autofocus,
@@ -874,7 +878,8 @@ function files(
       cls: 'buba-cmsg-file' + (file ? '' : ' is-missing'),
       attr: { role: 'button', tabindex: 0, 'aria-label': path },
     });
-    setIcon(card.createDiv({ cls: 'buba-cmsg-file-icon' }), fileIcon(path));
+    if (file && isImage(file)) renderThumb(host.plugin.app, card, file).addClass('is-small');
+    else setIcon(card.createDiv({ cls: 'buba-cmsg-file-icon' }), fileIcon(path));
     const label = card.createDiv({ cls: 'buba-cmsg-file-label' });
     label.createDiv({ cls: 'buba-cmsg-file-name', text: path.split('/').pop() ?? path });
     if (file) label.createDiv({ cls: 'buba-cmsg-file-size', text: size(file.stat.size) });
@@ -936,6 +941,8 @@ interface ComposerOpts {
   key: string;
   placeholder: string;
   initial?: string;
+  /** Files retained when editing the caption of an existing message. */
+  existingFiles?: readonly string[];
   /** Editing a message: «Cancel» and «Save» instead of «Send». */
   edit?: boolean;
   compact?: boolean;
@@ -951,8 +958,8 @@ interface ComposerOpts {
                                                                                                                     
                                                                                                                   
                                                                                                                      
-                                                                                                                             
-                                                                                         
+                                                                                                                            
+                                                                                                            
  */
 function composer(parent: HTMLElement, ctx: Ctx, opts: ComposerOpts): void {
   const { host, state } = ctx;
@@ -1075,6 +1082,13 @@ function composer(parent: HTMLElement, ctx: Ctx, opts: ComposerOpts): void {
 
   const take = async (list: File[]): Promise<void> => {
     if (!list.length || !host.attach || draft.saving) return;
+    if (host.deferAttachments) {
+      const room = COMMENT_FILES_MAX - pending.length;
+      if (list.length > room) new Notice(t('commentAttachmentLimit', { count: COMMENT_FILES_MAX }));
+      pending.push(...list.slice(0, Math.max(0, room)));
+      notify();
+      return;
+    }
     draft.copying++;
     notify();
     try {
@@ -1089,7 +1103,8 @@ function composer(parent: HTMLElement, ctx: Ctx, opts: ComposerOpts): void {
   };
   const drawChips = (): void => {
     chips.empty();
-    for (const path of pending) {
+    for (const item of pending) {
+      const path = typeof item === 'string' ? item : item.name;
       const chip = chips.createDiv({ cls: 'buba-composer-chip' });
       setIcon(chip.createSpan({ cls: 'buba-composer-chip-icon' }), fileIcon(path));
       const name = path.split('/').pop() ?? path;
@@ -1112,7 +1127,7 @@ function composer(parent: HTMLElement, ctx: Ctx, opts: ComposerOpts): void {
       const x = actionButton(chip, actionCross, t('commentDetach', { name }));
       x.addClass('buba-composer-chip-x');
       x.addEventListener('click', () => {
-        const index = pending.indexOf(path);
+        const index = pending.indexOf(item);
         if (draft.saving || index < 0) return;
         pending.splice(index, 1);
         notify();
@@ -1136,7 +1151,7 @@ function composer(parent: HTMLElement, ctx: Ctx, opts: ComposerOpts): void {
   /** The field's state that reads no layout: «N left», «↑» ready, the plate active. */
   const mark = (): void => {
     const available = !draft.saving && !draft.copying;
-    const ready = available && canAdd(field.value);
+    const ready = available && canAdd(field.value, opts.existingFiles ?? pending);
     field.readOnly = draft.saving;
     send.setAttr('aria-disabled', String(!ready));
     const note = leftNote(field.value.length, max);
@@ -1157,12 +1172,21 @@ function composer(parent: HTMLElement, ctx: Ctx, opts: ComposerOpts): void {
   ctx.add(() => draft.views.delete(refresh));
   const submit = async (): Promise<void> => {
     const text = field.value;
-    if (draft.saving || draft.copying || !canAdd(text)) return;
+    if (draft.saving || draft.copying || !canAdd(text, opts.existingFiles ?? pending)) return;
     draft.text = text;
     draft.saving = true;
     notify();
     try {
-      await opts.send(text.trim(), [...pending]);
+      const files = pending.filter((item): item is string => typeof item === 'string');
+      const selected = pending.filter((item): item is File => typeof item !== 'string');
+      if (selected.length && host.attach) {
+        const saved = await host.attach(selected);
+        if (!saved.length) throw new Error(t('commentAttachFailed'));
+        files.push(...saved);
+        // A refused journal write keeps the copied paths in the draft, so Retry reuses the same files.
+        pending.splice(0, pending.length, ...files);
+      }
+      await opts.send(text.trim(), files);
       draft.text = '';
       pending.length = 0;
       draft.revision++;

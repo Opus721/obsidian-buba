@@ -75,6 +75,7 @@ export class QuickAddModal extends Modal {
   readonly #made: (file: TFile) => void;
   readonly #preset: Record<string, unknown>;
   #busy = false;
+  #literalDate = '';
   /** Esc while the project suggestions are open: closes them only, over the window's own Esc (R7-11). */
   #suggestScope: Scope | null = null;
 
@@ -170,7 +171,13 @@ export class QuickAddModal extends Modal {
     };
     const draw = () => {
       drawSuggest();
-      this.#preview(preview, parseQuickAdd(input.value, civilToday(), this.#projects));
+      const task = this.#parse(input.value);
+      this.#preview(preview, task, () => {
+        const token = task.tokens.find((t) => t.kind === 'date');
+        if (token) this.#literalDate = input.value.slice(token.start, token.end);
+        input.focus();
+        draw();
+      });
       button.disabled = !input.value.trim() || this.#busy;
     };
     input.addEventListener('input', () => {
@@ -209,18 +216,34 @@ export class QuickAddModal extends Modal {
     this.#suggestScope = null;
   }
 
-  #preview(el: HTMLElement, task: QuickTask): void {
+  #parse(text: string): QuickTask {
+    return parseQuickAdd(text, civilToday(), this.#projects, this.#fields.due ? this.#literalDate : true);
+  }
+
+  #preview(el: HTMLElement, task: QuickTask, keepDate: () => void): void {
     el.empty();
     const chips = el.createDiv({ cls: 'buba-quick-add-chips' });
-    const chip = (icon: string | null, text: string, label: string) => {
-      const c = chips.createSpan({ cls: 'buba-quick-add-chip', attr: { 'aria-label': label } });
+    const chip = (icon: string | null, text: string, label: string, action?: () => void) => {
+      const c = chips.createEl(action ? 'button' : 'span', {
+        cls: 'buba-quick-add-chip',
+        attr: { 'aria-label': label },
+      });
+      if (action) {
+        c.title = label;
+        c.addEventListener('click', action);
+      }
       if (icon) setIcon(c.createSpan({ cls: 'buba-quick-add-chip-icon' }), icon);
       c.createSpan({ text });
       return c;
     };
     const f = this.#fields;
     if (task.due && f.due)
-      chip('calendar', showDate(f.due, civilText(task.due), false), this.#db.labelOf(f.due));
+      chip(
+        'calendar',
+        showDate(f.due, civilText(task.due)),
+        t('qaKeepDate', { text: showDate(f.due, civilText(task.due)) }),
+        keepDate,
+      );
     if (task.priority && f.priority) {
       const c = chip(null, priorityLabel(task.priority), this.#db.labelOf(f.priority));
       priorityMark(c, task.priority).addClass('buba-quick-add-chip-icon');
@@ -242,7 +265,7 @@ export class QuickAddModal extends Modal {
 
   async #create(text: string): Promise<void> {
     if (this.#busy) return;
-    const task = parseQuickAdd(text, civilToday(), this.#projects);
+    const task = this.#parse(text);
     if (!task.title && !task.due && !task.priority && !task.project) return;
     this.#busy = true;
     try {

@@ -60,7 +60,7 @@ export default class BubaPlugin extends Plugin {
     // Language before modules: they translate labels while registering commands and rendering.
     applyObsidianLanguage();
     // Settings before modules: grid hotkeys read them on the first key press. Loading never writes data.json.
-    await loadSettings(this);
+    await loadSettings(this, (message) => new Notice(message));
     // Tree look and "Buba" menu labels are body classes from the Appearance settings; unload removes them.
     applyTreeLook(this.settings);
     this.register(() => clearTreeLook());
@@ -94,6 +94,6 @@ export default class BubaPlugin extends Plugin {
 
   /** data.json changed outside Obsidian (Sync or another program); Obsidian refreshes the settings tab. */
   override async onExternalSettingsChange(): Promise<void> {
-    applyTreeLook(await loadSettings(this));
+    applyTreeLook(await loadSettings(this, (message) => new Notice(message)));
   }
 }

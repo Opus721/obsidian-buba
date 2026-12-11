@@ -21,7 +21,17 @@ import { confirm } from './confirm.ts';
 import { showUndoNotice } from '../../undo-notice.ts';
 import { baseRefusalAt, newerAt, refuseBaseAt } from '../read-only.ts';
 import { RowFormatLatches, rowFormatOfText } from '../row-format.ts';
+import {
+  clearRestoreConflict,
+  prepareRowRestore,
+  rememberRowSchema,
+  RestoreFieldConflict,
+  restoreConflictPath,
+} from './row-restore-schema.ts';
 import { removeEmptyFolder } from '../empty-folder.ts';
+import { requireRowFileIndex, requireUnusedRowFiles } from '../row-file-references.ts';
+import { returnMovedRow } from '../row-receipt-restore.ts';
+import { cleanCache, obsidianIndexing } from '../environment.ts';
 
 /** How long the notice offers «Undo» (Ctrl+Z goes on bringing the rows back, history.ts). */
 const UNDO_MS = 10_000;
@@ -57,12 +67,19 @@ export async function setAside(app: App, store: BasesStore, row: TFile, author?:
   const rowId = row.basename;
   const root = store.root ?? BASES_DIR;
   const dir = deletedDir(baseId, rowId, root);
+  const folder = store.filesDir(baseId, row);
+  if (app.vault.getAbstractFileByPath(folder)) requireUnusedRowFiles(app, row.path, folder);
   await ensureFolder(app, `${basePaths(baseId, root).dir}/${DELETED}`);
   await ensureFolder(app, dir);
   await store.rowFormatHeld(row);
   store.refuse(baseId, 'row-write');
-  const files = app.vault.getAbstractFileByPath(store.filesDir(baseId, row));
+  const files = app.vault.getAbstractFileByPath(folder);
+  if (files) {
+    requireRowFileIndex(app);
+    requireUnusedRowFiles(app, row.path, folder);
+  }
   // The history's line is `author`'s (a command under its role), whichever store follows the vault.
+  const aside = rememberRowSchema(root === BASES_DIR ? { baseId, rowId } : { baseId, rowId, root }, store);
   const from = row.path;
   store.history?.expect(from, author ?? store.author());
   try {
@@ -70,8 +87,16 @@ export async function setAside(app: App, store: BasesStore, row: TFile, author?:
   } finally {
     store.history?.claim(from);
   }
-  if (files) await app.vault.rename(files, `${dir}/files`);
-  return root === BASES_DIR ? { baseId, rowId } : { baseId, rowId, root };
+  if (files) {
+    try {
+      requireUnusedRowFiles(app, row.path, folder);
+      await app.vault.rename(files, `${dir}/files`);
+    } catch (error) {
+      await returnMovedRow(app, row, from);
+      throw error;
+    }
+  }
+  return aside;
 }
 
 async function asideHeld(app: App, aside: SetAside, note: TFile | null): Promise<boolean> {
@@ -93,6 +118,7 @@ export async function bringBack(app: App, aside: SetAside): Promise<boolean> {
   if (await asideHeld(app, aside, note)) return false;
   await ensureFolder(app, basePaths(aside.baseId, aside.root).rows);
   if (await asideHeld(app, aside, note)) return false;
+  await prepareRowRestore(app, aside, note);
   await app.vault.rename(note, to);
   const files = app.vault.getAbstractFileByPath(`${dir}/files`);
   const filesTo = `${basePaths(aside.baseId, aside.root).files}/${aside.rowId}`;
@@ -100,6 +126,7 @@ export async function bringBack(app: App, aside: SetAside): Promise<boolean> {
     await ensureFolder(app, basePaths(aside.baseId, aside.root).files);
     await app.vault.rename(files, filesTo);
   }
+  await clearRestoreConflict(app, dir);
   await removeIfEmpty(app, dir);
   await removeIfEmpty(app, `${basePaths(aside.baseId, aside.root).dir}/${DELETED}`);
   return true;
@@ -127,13 +154,25 @@ export async function toTrash(app: App, asides: readonly SetAside[]): Promise<vo
       const note = app.vault.getFileByPath(notePath);
       // A successful Undo may leave its empty directory on an unverified adapter. Its later arrivals are not deleted
       // rows; neither are legacy file-* containers, whose original attachment path is no longer known at startup.
-      if (!note) continue;
+      if (!note || app.vault.getAbstractFileByPath(restoreConflictPath(dir.path))) continue;
+      const filesPath = `${dir.path}/files`;
+      if (
+        app.vault.getAbstractFileByPath(filesPath) &&
+        app.metadataCache &&
+        obsidianIndexing(app) &&
+        !(await cleanCache(app, 5000))
+      )
+        continue;
       if (await asideHeld(app, aside, note)) continue;
       if (note.path !== notePath || app.vault.getFileByPath(notePath) !== note) continue;
-      const files = app.vault.getAbstractFileByPath(`${dir.path}/files`);
+      const files = app.vault.getAbstractFileByPath(filesPath);
       // Only the row's two registered components. Other direct children may have arrived after Undo or through Sync.
       // Attachments first: if their trash fails, keep the pending note so the next sweep can retry the same bundle.
-      if (files instanceof TFolder) await app.fileManager.trashFile(files);
+      if (files instanceof TFolder) {
+        const originalFolder = `${basePaths(aside.baseId, aside.root).files}/${aside.rowId}`;
+        requireUnusedRowFiles(app, notePath, files.path, originalFolder);
+        await app.fileManager.trashFile(files);
+      }
       if (note.path === notePath && app.vault.getFileByPath(notePath) === note)
         await app.fileManager.trashFile(note);
       await removeIfEmpty(app, dir.path);
@@ -192,22 +231,25 @@ export function deleteRows(app: App, store: BasesStore, rows: readonly TFile[], 
 async function run(app: App, store: BasesStore, rows: readonly TFile[], after?: () => void): Promise<void> {
   const title = rows.length === 1 ? store.title(rows[0]!) || t('untitled') : '';
   // Tabs showing a deleted row close, as Obsidian closes the tab of a deleted note; «Undo» does not reopen them.
-  const open: WorkspaceLeaf[] = [];
+  const open: { leaf: WorkspaceLeaf; row: TFile }[] = [];
   app.workspace.iterateAllLeaves((leaf) => {
     const file = (leaf.view as { file?: unknown }).file;
-    if (file instanceof TFile && rows.includes(file)) open.push(leaf);
+    if (file instanceof TFile && rows.includes(file)) open.push({ leaf, row: file });
   });
   const asides: SetAside[] = [];
+  const deleted = new Set<TFile>();
   for (const row of rows) {
     try {
       asides.push(await setAside(app, store, row));
+      deleted.add(row);
     } catch (error) {
       console.error('Buba: row not deleted', row.path, error);
       new Notice(t('rowDeleteFailed', { error: errorText(error) }));
     }
   }
   if (!asides.length) return;
-  for (const leaf of open) leaf.detach();
+  for (const { leaf, row } of open)
+    if (deleted.has(row) && (leaf.view as { file?: TFile }).file === row) leaf.detach();
   after?.();
   recordFixed(app);
   // Ctrl+Z brings them back while the step is in the module's undo stack; it goes to the trash when the step
@@ -235,9 +277,9 @@ async function run(app: App, store: BasesStore, rows: readonly TFile[], after?: 
         void undo(history);
         return;
       }
-      history.forget(change);
       void (async () => {
         const back = await bringBackAll(app, asides);
+        history.forget(change);
         // Rows Ctrl+Z brought back before (its step since pushed out by a new action) are in their place: not
         // «not restored».
         const missing = asides.filter(
@@ -245,7 +287,7 @@ async function run(app: App, store: BasesStore, rows: readonly TFile[], after?: 
         ).length;
         if (back) new Notice(t('rowsRestored', { count: back }));
         if (missing) new Notice(t('rowsNotRestored', { count: missing }));
-      })();
+      })().catch((error: unknown) => new Notice(errorText(error), 0));
     });
   });
   const notice = showUndoNotice(body, UNDO_MS);
@@ -258,6 +300,7 @@ export async function bringBackAll(app: App, asides: readonly SetAside[]): Promi
     try {
       if (await bringBack(app, aside)) back++;
     } catch (error) {
+      if (error instanceof RestoreFieldConflict) throw error;
       console.error('Buba: deleted row not brought back', aside.rowId, error);
     }
   }

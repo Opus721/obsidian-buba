@@ -20,6 +20,9 @@ export interface RepeatDoneWrite {
   due: string;
   note: string;
   before: Record<string, unknown>;
+  after: Record<string, unknown>;
+  range: boolean;
+  bindingCurrent: () => boolean;
   comment: Promise<FileComment | null>;
 }
 
@@ -41,28 +44,48 @@ export async function writeRepeatDone(
   const fm = store.frontmatter(file);
   const today = civilToday();
   const fields = store.fields(baseId);
-  const done = repeatOnDone(fields, field, fm[key], value, fm, today);
+  const done = repeatOnDone(fields, field, fm[key], value, fm, today, store.base(baseId)?.role?.fields.due);
   if (!done) return null;
-  const before = { [key]: fm[key], [done.dueKey]: fm[done.dueKey] };
+  const after: Record<string, unknown> = { [key]: done.status, [done.dueKey]: done.due };
+  if (done.end) {
+    if (done.end.value === undefined) throw new Error(t('dateRangeChanged'));
+    after[done.end.key] = done.end.value;
+  }
+  const before = Object.fromEntries(Object.keys(after).map((k) => [k, fm[k]]));
+  const bindingCurrent = () =>
+    store
+      .fields(baseId)
+      .some(
+        (f) =>
+          f.id === done.dueId &&
+          f.type === 'date' &&
+          f.prop === `note.${done.dueKey}` &&
+          f.end === done.end?.key,
+      );
   const dependencies = [
     field.prop,
     `note.${done.dueKey}`,
+    ...(done.end ? [`note.${done.end.key}`] : []),
     ...fields.filter((f) => f.type === 'repeat').map((f) => f.prop),
   ];
-  await store.writeMany(
-    file,
-    { [key]: done.status, [done.dueKey]: done.due },
-    {
-      ...(author ? { author } : {}),
-      ...(guard ? { guard: (actual) => guard(dependencies, actual) } : {}),
-    },
-  );
+  await store.writeMany(file, after, {
+    ...(author ? { author } : {}),
+    guard: (actual) =>
+      dependencies.every(
+        (p) => JSON.stringify(actual[p.slice(5)] ?? null) === JSON.stringify(fm[p.slice(5)] ?? null),
+      ) &&
+      bindingCurrent() &&
+      (!guard || guard(dependencies, actual)),
+  });
   const note = repeatDoneNote(today, done.next);
   return {
     status: done.status,
     due: done.due,
     note,
     before,
+    after,
+    range: !!done.end,
+    bindingCurrent,
     comment: writeRepeatNote(comments, file, note, () => store.refuseFreshRow(file)),
   };
 }

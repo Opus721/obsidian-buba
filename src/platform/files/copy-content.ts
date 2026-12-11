@@ -5,12 +5,15 @@ import { sha256Hex } from '../../core/link/sign.ts';
 // used for large media. Fixed block boundaries give identical stamps for different stream chunk sizes.
 const BLOCK = 4 * 1024 * 1024;
 
-async function readStamp(app: App, file: TFile, size: number): Promise<string | null> {
+async function readStamp(app: App, file: TFile | string, size: number): Promise<string | null> {
   if (size <= BLOCK) {
-    const bytes = await app.vault.readBinary(file);
+    const bytes =
+      typeof file === 'string' ? await app.vault.adapter.readBinary(file) : await app.vault.readBinary(file);
     return bytes.byteLength === size ? sha256Hex(new Uint8Array(bytes)) : null;
   }
-  const response = await window.fetch(app.vault.getResourcePath(file), { cache: 'no-store' });
+  const url =
+    typeof file === 'string' ? app.vault.adapter.getResourcePath(file) : app.vault.getResourcePath(file);
+  const response = await window.fetch(url, { cache: 'no-store' });
   if (!response.ok || !response.body) return null;
   const reader = response.body.getReader();
   const block = new Uint8Array(BLOCK);
@@ -43,17 +46,18 @@ async function readStamp(app: App, file: TFile, size: number): Promise<string | 
 }
 
 /** Null means verification failed. A missing stamp never authorizes trashing the copy. */
-async function fileContent(app: App, file: TFile): Promise<string | null> {
+async function fileContent(app: App, file: TFile | string): Promise<string | null> {
   try {
-    const { path } = file;
+    const path = typeof file === 'string' ? file : file.path;
+    const indexed = typeof file === 'string' ? null : file;
     const before = await app.vault.adapter.stat(path);
-    if (before?.type !== 'file' || app.vault.getAbstractFileByPath(path) !== file) return null;
+    if (before?.type !== 'file' || app.vault.getAbstractFileByPath(path) !== indexed) return null;
     const stamp = await readStamp(app, file, before.size);
     const after = await app.vault.adapter.stat(path);
     return after?.type === 'file' &&
       after.size === before.size &&
       after.mtime === before.mtime &&
-      app.vault.getAbstractFileByPath(path) === file
+      app.vault.getAbstractFileByPath(path) === indexed
       ? stamp
       : null;
   } catch {
@@ -61,8 +65,7 @@ async function fileContent(app: App, file: TFile): Promise<string | null> {
   }
 }
 
-/** A folder includes names, empty folders and each file's bytes. If Obsidian cannot see all of
- * its disk children, the folder still copies normally but cannot be proven safe to trash. */
+/** Include unindexed dotfiles by their bytes. Unknown directories or unreadable content cannot authorize Undo. */
 export async function copyContent(app: App, item: TAbstractFile): Promise<string | null> {
   if ('stat' in item) return fileContent(app, item as TFile);
   try {
@@ -70,15 +73,25 @@ export async function copyContent(app: App, item: TAbstractFile): Promise<string
     const { files, folders } = await app.vault.adapter.list(path);
     const children = new Map((item as TFolder).children.map((child) => [child.path, child]));
     const entries: [string, string][] = [];
-    if (files.length + folders.length !== children.size) return null;
+    const diskFiles = new Set(files);
     for (const childPath of [...files, ...folders].sort()) {
       const child = children.get(childPath);
-      if (!child || child.parent !== item || app.vault.getAbstractFileByPath(childPath) !== child)
-        return null;
-      const content = await copyContent(app, child);
-      if (content === null) return null;
-      entries.push([child.name, content]);
+      if (child) {
+        if (child.parent !== item || app.vault.getAbstractFileByPath(childPath) !== child) return null;
+        const content = await copyContent(app, child);
+        if (content === null) return null;
+        entries.push([child.name, content]);
+        children.delete(childPath);
+      } else {
+        const name = childPath.slice(path.length + 1);
+        if (!diskFiles.has(childPath) || childPath !== path + '/' + name || !/^\.(?!\.?$)[^/\\]+$/.test(name))
+          return null;
+        const content = await fileContent(app, childPath);
+        if (content === null) return null;
+        entries.push([name, content]);
+      }
     }
+    if (children.size) return null;
     return 'folder:' + (await sha256Hex(JSON.stringify(entries)));
   } catch {
     return null;

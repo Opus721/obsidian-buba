@@ -87,6 +87,8 @@ export interface ViewCtx {
   openRow(file: TFile): void;
   /** The row's menu (right click, a long press); `extra` adds the layout's own items after «Open». */
   rowMenu(at: RowMenuAt, file: TFile, extra?: (menu: Menu) => void): void;
+  /** Resolve a status group before starting an inline title. Esc leaves the view without a new row. */
+  chooseCreationValues?(values: Record<string, unknown>): Promise<Record<string, unknown> | null> | undefined;
   creationTitle(values: Record<string, unknown>, anchor?: TFile): string;
   /**
    * A new row with `values`. `edit` — in a table or a list its title is edited in place at once, the page is not

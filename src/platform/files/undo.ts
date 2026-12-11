@@ -15,6 +15,7 @@
 // Changes Buba cannot undo yet are stops on the stack (`recordFixed`). Only types come from `obsidian`: the
 // test substitutes a fake `app`.
 import type { App, TAbstractFile } from 'obsidian';
+import type { BubaStorage, FileRatings } from '../../core/storage/types.ts';
 import type { MoveOp } from '../../core/actions/journal.ts';
 import {
   TRASH,
@@ -38,6 +39,7 @@ import {
   type TrashPrint,
   type UncreateStep,
   type LocalTrashOp,
+  type RatingStep,
   type MovesStep,
   type Print,
   type Step,
@@ -63,6 +65,37 @@ export function undoHistory(app: App): UndoHistory {
     histories.set(app, history);
   }
   return history;
+}
+
+/** Recheck the entire selection at journal append time. A replacement file or another score leaves every file alone. */
+export async function applyRatingStep(
+  app: App,
+  storage: Pick<BubaStorage, 'get'> & Partial<FileRatings>,
+  step: RatingStep,
+  direction: 'redo' | 'undo',
+  current: () => boolean = () => true,
+): Promise<boolean> {
+  if (!storage.setFileRatings) return false;
+  const stale = new Error('stale rating selection');
+  const undo = direction === 'undo';
+  const scores = new Map(step.ops.map((op) => [op.path, undo ? op.before : op.after]));
+  try {
+    await storage.setFileRatings(scores, () => {
+      if (
+        !current() ||
+        step.ops.some(
+          (op) =>
+            app.vault.getFileByPath(op.path) !== op.item ||
+            storage.get(op.path).rating !== (undo ? op.after : op.before),
+        )
+      )
+        throw stale;
+    });
+    return true;
+  } catch (error) {
+    if (error === stale) return false;
+    throw error;
+  }
 }
 
 const parentOf = (path: string): string => path.slice(0, Math.max(0, path.lastIndexOf('/')));

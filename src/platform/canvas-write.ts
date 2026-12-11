@@ -24,14 +24,16 @@ export async function addCardsToCanvas(
   app: CanvasApp,
   canvasPath: string,
   paths: readonly string[],
-  at: CanvasPoint,
+  at: CanvasPoint | ((text: string) => CanvasPoint),
   journal: CanvasJournal,
 ): Promise<number> {
   const files = paths.filter((path) => app.vault.getFileByPath(path) !== null);
   if (files.length === 0) return 0;
-  const add = (text: string) => addFileCards(text, files, at);
   const opened = loadedCanvasView(app, canvasPath);
   const before = opened ? opened.getViewData() : await app.vault.read(canvasFile(app, canvasPath));
+  const initial = typeof at === 'function' ? at(before) : at;
+  const add = (text: string) =>
+    addFileCards(text, files, text !== before && typeof at === 'function' ? at(text) : initial);
   await journal({ path: canvasPath, before });
   // The canvas may have been closed or opened while the journal was written, so the write path is chosen
   // again. There is no await between re-reading the view and setViewData, so user edits during the journal

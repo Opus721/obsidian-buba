@@ -1487,7 +1487,8 @@ export type FieldHost = Pick<
   | 'setListPin'
   | 'relationCountProps'
   | 'setRelationCount'
->;
+> &
+  Partial<Pick<MenuHost, 'setShownOrder' | 'setPhonePropertyOrder' | 'phoneShown'>>;
 
 /** Bind the actions (including redraws and subpages) to the view that opened the editor. */
 function fieldViewContext(host: FieldHost | Pick<FieldHost, 'db'>): () => boolean {
@@ -1855,7 +1856,6 @@ export function fieldPage(
     add.addEventListener('keydown', (e) => {
       const value = add.value.trim();
       if (e.key !== 'Enter' || !value) return;
-      if (db.schema(prop).options?.some((o) => o.name === value)) return;
       if (!addOption(db, prop, value)) return;
       refocusAddOption = true;
       again();
@@ -1931,8 +1931,14 @@ export function fieldPage(
     if (prop !== TITLE_PROP)
       menuRow(el, { icon: 'eye-off', label: t('hideInView') }, () => {
         finishViewAction(() => {
-          const device = db.view.deviceOrder ?? db.view;
-          device.setOrder(device.getOrder().filter((x) => fullProp(x) !== prop));
+          const without = (order: string[]) => order.filter((x) => fullProp(x) !== prop);
+          if (host.layout() === 'list' && Platform.isPhone && host.setPhonePropertyOrder && host.phoneShown)
+            host.setPhonePropertyOrder(without(host.phoneShown()));
+          else if (host.setShownOrder) host.setShownOrder(without(host.shown()));
+          else {
+            const device = db.view.deviceOrder ?? db.view;
+            device.setOrder(without(device.getOrder()));
+          }
         });
       });
   }

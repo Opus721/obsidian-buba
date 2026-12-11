@@ -68,10 +68,7 @@ export async function openTabLinkMenu(
     throw error;
   }
   if (menu.isClosed || !tabCurrent()) return menu.close();
-  const defaults = Object.assign({}, ...filters.map((filter) => filterDefaults(filter))) as Record<
-    string,
-    unknown
-  >;
+  const defaults = filterDefaults({ and: filters });
   const writable = (key: string) =>
     key !== tab.key &&
     !SERVICE_KEYS.has(key) &&

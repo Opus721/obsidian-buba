@@ -409,9 +409,7 @@ export class Db {
   ): Promise<void> {
     const marks = rowComments() as Partial<FileMarks> | undefined;
     if (!marks?.setMark) {
-      new Notice(
-        t('writeFailed', { name: this.displayName(field.prop), row: this.title(file) || file.basename }),
-      );
+      new Notice(t('writeFailed', { name: this.displayName(field.prop), row: this.displayTitle(file) }));
       if (paste) throw new WriteRefused();
       return;
     }
@@ -434,9 +432,7 @@ export class Db {
       );
     } catch (error) {
       console.error(`Buba: mark not written to ${file.path}`, error);
-      new Notice(
-        t('writeFailed', { name: this.displayName(field.prop), row: this.title(file) || file.basename }),
-      );
+      new Notice(t('writeFailed', { name: this.displayName(field.prop), row: this.displayTitle(file) }));
       throw error;
     }
     stored?.(value);
@@ -763,6 +759,11 @@ export class Db {
 
   title(file: TFile): string {
     return this.store.title(file);
+  }
+
+  /** Human-facing title, including the source page of a related embed. Its link still targets the stable file path. */
+  displayTitle(file: TFile): string {
+    return this.title(file) || (locateAny(file.path)?.kind === 'row' ? t('untitled') : file.basename);
   }
 
   displayName(prop: string): string {
@@ -1386,10 +1387,7 @@ export class Db {
       if (error instanceof SubitemCycle) new Notice(t('subitemsCycle'));
       else if (error instanceof MilestoneRefused && error.reason === 'binding')
         new Notice(t('milestoneChangeRefused'));
-      else
-        new Notice(
-          t('writeFailed', { name: this.displayName(prop), row: this.title(file) || file.basename }),
-        );
+      else new Notice(t('writeFailed', { name: this.displayName(prop), row: this.displayTitle(file) }));
       throw error;
     }
   }
@@ -1589,7 +1587,7 @@ export class Db {
               ? t('dateRangeChanged')
               : t('writeFailed', {
                   name: this.displayName(done[0]!.prop),
-                  row: this.title(file) || file.basename,
+                  row: this.displayTitle(file),
                 });
           if (!isSilent(step)) new Notice(message);
           throw new Error(message);
@@ -1598,7 +1596,7 @@ export class Db {
           new Notice(
             t('writeFailed', {
               name: this.displayName(done[0]!.prop),
-              row: this.title(file) || file.basename,
+              row: this.displayTitle(file),
             }),
           );
         throw error;
@@ -1654,10 +1652,13 @@ export class Db {
     //                                                                                                             
     //                                                                                                           
     //                                                                    
-    const after: Record<string, unknown> = { [key]: done.status };
-    for (const k of Object.keys(done.before)) if (k !== key) after[k] = done.due;
+    const after = done.after;
     let comment: Promise<FileComment | null> = done.comment;
     const receipt = receiptAfterHumanEdit(this.store, file, Object.keys(after));
+    const replayGuard = (expected: Record<string, unknown>) => {
+      const matches = rowRevertGuard(this.store, file, expected, receipt);
+      return (actual: Readonly<Record<string, unknown>>) => done.bindingCurrent() && matches(actual);
+    };
     const change: Change = {
       kind: 'run',
       undo: async () => {
@@ -1667,15 +1668,12 @@ export class Db {
             ([k]) => JSON.stringify(fm[k] ?? null) === JSON.stringify(after[k] ?? null),
           ),
         );
+        if (done.range && Object.keys(back).length !== Object.keys(after).length)
+          throw new Error(t('dateRangeChanged'));
         if (Object.keys(back).length)
           await this.store.writeMany(file, back, {
             author: { ...this.store.author?.(), via: 'revert' },
-            guard: rowRevertGuard(
-              this.store,
-              file,
-              Object.fromEntries(Object.keys(back).map((k) => [k, after[k]])),
-              receipt,
-            ),
+            guard: replayGuard(Object.fromEntries(Object.keys(back).map((k) => [k, after[k]]))),
           });
         const c = await comment;
         if (c) await rowComments()?.removeComment(file.path, c.id);
@@ -1683,7 +1681,7 @@ export class Db {
       redo: async () => {
         await this.store.writeMany(file, after, {
           author: { ...this.store.author?.(), via: 'revert' },
-          guard: rowRevertGuard(this.store, file, done.before, receipt),
+          guard: replayGuard(done.before),
         });
         comment =
           rowComments()

@@ -4,9 +4,11 @@
 // frontmatter as plain English text an agent can write and read — `every week on mon, thu`, `every month on 31`,
 // `3 days after done` — and shown in the language of Buba. No `obsidian` import.
 import { t } from '../i18n/dict/bases.ts';
+import { movedDateEnd } from './date-value.ts';
 import { dayNumber, parseCivil, type CivilDate } from './dates.ts';
 import { addDays, addMonths, civilText, compareDays, daysInMonth, weekdayOf } from './days.ts';
 import { noteKey, type FieldSchema } from './fields.ts';
+import { dueDateField } from './roles.ts';
 import { statusDefault, statusOption, valueGroup } from './status.ts';
 import { asList } from './values.ts';
 import { isWord, wordsOf } from './words.ts';
@@ -297,10 +299,25 @@ export function nextDue(rule: Repeat, due: CivilDate | null, done: CivilDate): C
   if (rule.kind === 'after')
     return keepTime(addDays({ year: done.year, month: done.month, day: done.day }, rule.days), due ?? done);
   const start = due ?? { year: done.year, month: done.month, day: done.day };
-  const floor = due && compareDays(due, done) > 0 ? due : keepTime(done, start);
-  let next = step(rule, start, start);
-  for (let i = 0; i < 2000 && compareDays(next, floor) <= 0; i++) next = step(rule, next, start);
-  return next;
+  const floor = compareDays(start, done) > 0 ? start : done;
+  const first = step(rule, start, start);
+  if (compareDays(first, floor) > 0) return first;
+  if (rule.unit === 'day')
+    return addDays(start, (Math.floor(compareDays(floor, start) / rule.every) + 1) * rule.every);
+  if (rule.unit === 'week')
+    return step(rule, keepTime({ year: floor.year, month: floor.month, day: floor.day }, start), start);
+  // Jump to the aligned month/year containing or preceding the floor, then check the day within it.
+  const months = (floor.year - first.year) * 12 + floor.month - first.month;
+  const period = rule.every * (rule.unit === 'year' ? 12 : 1);
+  const anchor =
+    rule.unit === 'year'
+      ? (rule.yearDay?.day ?? start.day)
+      : rule.monthDay === 'last'
+        ? 31
+        : (rule.monthDay ?? start.day);
+  const offset = Math.floor(months / period) * period;
+  const candidate = addMonths(first, offset, anchor);
+  return compareDays(candidate, floor) > 0 ? candidate : addMonths(first, offset + period, anchor);
 }
 
 /** What marking a repeating task done writes instead: the status back to its default and the next due date. */
@@ -310,7 +327,9 @@ export interface RepeatDone {
   status: string | null;
   /** The note key of the due date and its new stored text. */
   dueKey: string;
+  dueId: string;
   due: string;
+  end?: { key: string; value: string | null | undefined };
   /** The due date before, `null` — there was none. */
   was: CivilDate | null;
   next: CivilDate;
@@ -320,7 +339,7 @@ export interface RepeatDone {
                                                                                                                
                                                                                                             
                                                                                                               
-                                                                                                          
+                                                                                                
                
  */
 export function repeatOnDone(
@@ -330,24 +349,43 @@ export function repeatOnDone(
   after: unknown,
   fm: Record<string, unknown>,
   today: CivilDate,
+  roleId?: string,
 ): RepeatDone | null {
   if (status.type !== 'status') return null;
   if (valueGroup(status.options, after) !== 'done' || valueGroup(status.options, before) === 'done')
     return null;
   if (statusOption(status.options, after)?.kind === 'cancelled') return null;
   for (const field of fields) {
-    if (field.type !== 'repeat') continue;
+    if (field.type !== 'repeat' || field.archived) continue;
     const key = noteKey(field.prop);
     const rule = key ? parseRepeat(fm[key]) : null;
     if (!rule) continue;
-    const dateField =
-      fields.find((f) => f.type === 'date' && f.prop === field.dateField) ??
-      fields.find((f) => f.type === 'date');
+    const dateField = dueDateField(fields, { dateProp: field.dateField, roleId });
     const dueKey = dateField ? noteKey(dateField.prop) : null;
-    if (!dueKey) return null;
+    if (!dateField || !dueKey) return null;
     const was = parseCivil(fm[dueKey]);
     const next = nextDue(rule, was, today);
-    return { rule, status: statusDefault(status), dueKey, due: civilText(next), was, next };
+    const endKey = dateField.end;
+    const companion = endKey && fields.find((f) => noteKey(f.prop) === endKey);
+    const end = endKey
+      ? {
+          key: endKey,
+          value:
+            companion && (companion.type !== 'date' || companion.archived || companion.reverseOf)
+              ? undefined
+              : movedDateEnd(endKey, was, fm[endKey], next),
+        }
+      : undefined;
+    return {
+      rule,
+      status: statusDefault(status),
+      dueId: dateField.id,
+      dueKey,
+      due: civilText(next),
+      was,
+      next,
+      ...(end ? { end } : {}),
+    };
   }
   return null;
 }

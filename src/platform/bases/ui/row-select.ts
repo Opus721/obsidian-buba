@@ -72,6 +72,7 @@ export interface SelectHost {
   readonly root: HTMLElement;
   /** Rows shown, in the order shown. */
   order(): string[];
+  boardOrder?(card: HTMLElement): { paths: string[]; at: number } | undefined;
   /** The view has no sort: dragging a row changes the manual order. */
   manual(): boolean;
   dropView?(): DropView | null;
@@ -269,7 +270,7 @@ export class RowsController {
         if (!row || !path || !root.contains(row) || row.closest('.buba-base') !== root) return;
         ev.preventDefault();
         ev.stopPropagation();
-        this.choose(path, { toggle: mod || phone, range: ev.shiftKey && !phone }, row.dataset.vkey);
+        this.choose(path, { toggle: mod || phone, range: ev.shiftKey && !phone }, row.dataset.vkey, row);
       },
       true,
     );
@@ -298,11 +299,14 @@ export class RowsController {
    * A click with `mods` (or the row's checkbox: a toggle); `key` — the row drawn that was clicked: a note grouped
    * twice is in the order twice, and a range goes from that place.
    */
-  choose(path: string, mods: SelectMods, key?: string): void {
-    const at = key ? (this.#host.layout()?.rows().indexOf(key) ?? -1) : -1;
-    const order = this.#host.order();
-    if (this.selection.click(path, order, mods, (p) => this.#host.indexOf(p), at > -1 ? at : undefined))
-      this.refresh();
+  choose(path: string, mods: SelectMods, key?: string, row?: HTMLElement): void {
+    const board = row && this.#host.boardOrder?.(row);
+    const order = board?.paths ?? this.#host.order();
+    const at = board?.at ?? (key ? this.#host.layout()?.rows().indexOf(key) : undefined);
+    const indexOf = this.#host.layout()
+      ? (p: string) => this.#host.indexOf(p)
+      : (p: string) => order.indexOf(p);
+    if (this.selection.click(path, order, mods, indexOf, at)) this.refresh();
     this.#nav.placeRow(path, key);
     this.#host.root.focus({ preventScroll: true });
   }
@@ -328,8 +332,7 @@ export class RowsController {
   /** The header's checkbox: every row, or none when every row is chosen. */
   toggleAll(): void {
     const order = this.#host.order();
-    if (this.selection.size && this.selection.size >= order.length) this.selection.clear();
-    else this.selection.all(order);
+    if (!this.selection.all(order)) this.selection.clear();
     this.refresh();
     //                                                                                                      
     this.#host.root.focus({ preventScroll: true });
@@ -395,7 +398,7 @@ export class RowsController {
     root.toggleClass('has-selection', this.selection.size > 0);
     const all = root.querySelector<HTMLInputElement>('.buba-base-head .buba-base-gutter input');
     if (all) {
-      const n = this.selection.size ? this.#host.order().length : 0;
+      const n = this.selection.size ? new Set(this.#host.order()).size : 0;
       all.checked = n > 0 && this.selection.size >= n;
       all.indeterminate = this.selection.size > 0 && this.selection.size < n;
     }
@@ -1572,28 +1575,38 @@ export function allRows(db: Db, files: readonly TFile[]): Db {
       const excludes = excludesIn(db.schema(prop));
       return historyOf(db.store).batch(async (step) => {
         const receipts: KeyedList[] = [];
-        for (const row of files) {
-          const observed = db.raw(row, prop);
-          const saved = await db.writePickerValues(
-            row,
-            prop,
-            opened,
-            next,
-            (actual) =>
-              opened.type === 'select'
-                ? next
-                : textValues(pickedFor({ values: actual, key: String }, was, choices, excludes)),
-            step,
-          );
-          if (!saved) return;
-          confirmed.set(row, {
-            prop,
-            observed,
-            value: opened.type === 'select' ? (saved[0] ?? null) : saved,
-          });
-          receipts.push({ values: saved, key: String });
+        try {
+          for (const row of files) {
+            const observed = db.raw(row, prop);
+            const saved = await db.writePickerValues(
+              row,
+              prop,
+              opened,
+              next,
+              (actual) =>
+                opened.type === 'select'
+                  ? next
+                  : textValues(pickedFor({ values: actual, key: String }, was, choices, excludes)),
+              step,
+            );
+            if (!saved) return;
+            confirmed.set(row, {
+              prop,
+              observed,
+              value: opened.type === 'select' ? (saved[0] ?? null) : saved,
+            });
+            receipts.push({ values: saved, key: String });
+          }
+          return textValues(sharedItems(receipts));
+        } finally {
+          if (receipts.length < files.length) {
+            new Notice(
+              receipts.length
+                ? t('bulkPickerPartial', { done: receipts.length, total: files.length })
+                : t('bulkPickerNotSaved'),
+            );
+          }
         }
-        return textValues(sharedItems(receipts));
       });
     });
     queue = run.catch(() => undefined);

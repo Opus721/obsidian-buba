@@ -37,6 +37,8 @@ export interface TrackerInput {
   parent: string | null;
   /** Which bases to make. */
   make: readonly TemplateKind[];
+  /** The UI creates flat tasks. Import callers keep the tracker's existing hierarchy and assignee defaults. */
+  taskTemplate?: 'standalone' | 'linked';
   /** Bases of the tracker already there, linked to instead of made again. */
   existing: Partial<Record<TemplateKind, ExistingBase>>;
 }
@@ -166,7 +168,10 @@ export function trackerPlan(input: TrackerInput): TrackerPlan {
           id: input.id(),
           prop: note(n.assignee),
           type: 'select',
-          options: [opt(n.me, 'blue'), opt(n.agent, 'purple')],
+          options:
+            input.taskTemplate === 'standalone'
+              ? [opt(n.me, 'blue')]
+              : [opt(n.me, 'blue'), opt(n.agent, 'purple')],
           default: n.me,
           //                                                             
           people: true,
@@ -184,12 +189,14 @@ export function trackerPlan(input: TrackerInput): TrackerPlan {
         { id: input.id(), prop: note(n.files), type: 'files' },
       );
       //                                                                                
-      const parent = input.id();
-      fields.push(
-        { id: parent, prop: note(n.parent), type: 'relation', target: id, limit: 'one' },
-        { id: input.id(), prop: note(n.sub), type: 'relation', target: id, reverseOf: parent },
-      );
-      info.subitems = parent;
+      if (!input.taskTemplate) {
+        const parent = input.id();
+        fields.push(
+          { id: parent, prop: note(n.parent), type: 'relation', target: id, limit: 'one' },
+          { id: input.id(), prop: note(n.sub), type: 'relation', target: id, reverseOf: parent },
+        );
+        info.subitems = parent;
+      }
       info.rowIcons = false;
     } else if (kind === 'projects') {
       fields.push(
@@ -372,6 +379,7 @@ export function trackerPlan(input: TrackerInput): TrackerPlan {
         {
           type: VIEW_TYPE,
           name: t('tplViewDone'),
+          bubaCreateStatus: { prop: statusProp, value: t('tplDone') },
           layout: 'list',
           alignColumns: true,
           order,
@@ -570,7 +578,7 @@ export function templateChoices(settings: Readonly<Record<string, unknown>>): Te
   return settings[TRACKER_ENABLED_KEY] === true ? ['empty'] : [...TEMPLATES];
 }
 
-/** What a template makes when nothing of the tracker exists yet: tasks and projects bring all three. */
+/** A project template includes its supporting bases. Tasks and areas can each stand alone. */
 export function trackerSet(choice: TemplateKind): TemplateKind[] {
-  return choice === 'areas' ? ['areas'] : ['tasks', 'projects', 'areas'];
+  return choice === 'projects' ? ['tasks', 'projects', 'areas'] : [choice];
 }

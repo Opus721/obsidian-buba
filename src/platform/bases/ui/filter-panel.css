@@ -7,10 +7,13 @@
 .buba-base-pop.buba-filter:not(.mod-sheet) {
   width: 620px;
 }
+.buba-filter:not(.mod-sheet) > .buba-segmented {
+  margin-block-end: var(--buba-gap-pair);
+}
 .buba-filter-body {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--buba-gap-pair);
 }
 .buba-filter-line {
   display: grid;
@@ -138,7 +141,7 @@ input.buba-filter-input:focus {
 .buba-filter-group {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--buba-gap-pair);
   min-width: 0;
   padding: 6px;
   border-radius: var(--radius-m);
@@ -219,7 +222,7 @@ input.buba-filter-input:focus {
 .buba-filter-foot {
   display: flex;
   flex-direction: column;
-  margin-top: 4px;
+  margin-top: var(--buba-gap-pair);
 }
 .buba-filter:not(.mod-sheet) > .buba-filter-foot > .buba-filter-native {
   margin-block-start: var(--size-4-2);

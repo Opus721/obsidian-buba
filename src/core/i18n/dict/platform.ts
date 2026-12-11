@@ -58,6 +58,7 @@ const en = {
   importPartialKept: '{reason}; the partly written file "{path}" wasn\'t deleted: {error}',
   importPastedImage: 'pasted image',
   fileMissing: 'file not found',
+  moveNameTaken: 'A file already exists at {path}.',
   dataDirRestored:
     "The Buba data folder was deleted — Buba restored this device's records: tags, ratings and comments. " +
     "Other devices restore their own records when they're open.",
@@ -131,6 +132,7 @@ export const strings: Dictionary<typeof en> = {
     importPartialKept: '{reason}; недописанный файл «{path}» не удалён: {error}',
     importPastedImage: 'картинка из буфера',
     fileMissing: 'файла нет',
+    moveNameTaken: 'Файл по пути {path} уже существует.',
     dataDirRestored:
       'Папку данных Buba удалили — Buba вернула записи этого устройства: метки, рейтинг и комментарии. ' +
       'Записи других устройств возвращают они сами, когда открыты.',

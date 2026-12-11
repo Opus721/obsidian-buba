@@ -388,8 +388,8 @@ export function registerBasesCli(plugin: Plugin): void {
     plugin,
     'task-done',
     'close a task: status Done; a repeating task moves to its next due date, as its checkbox does',
-    { row: ROW_FLAG, base: BASE_FLAG, as: AS_FLAG },
-    run((bases, params) => bases.taskDone(parseRow(params))),
+    { row: ROW_FLAG, base: BASE_FLAG, idem: IDEM_FLAG, as: AS_FLAG },
+    run((bases, params) => bases.taskDone(parseRow(params), params.idem)),
   );
 
   registerBubaCli(

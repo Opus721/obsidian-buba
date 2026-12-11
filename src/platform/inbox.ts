@@ -9,10 +9,12 @@ import {
   expired,
   INBOX_DIR,
   isInboxRequest,
+  isInboxDraft,
   readInboxRequest,
   REJECTED_DIR,
   rejectedPaths,
   REQUEST_MAX_BYTES,
+  requestName,
 } from '../core/inbox/request.ts';
 import { inDataDir } from '../core/storage/types.ts';
 
@@ -24,6 +26,17 @@ export type InboxHandler = (request: Record<string, unknown>, path: string) => P
 const SETTLE_MS = 2000;
 /** Waiting requests are retried this long after the last file appeared, ms. */
 const RETRY_MS = 2000;
+// An acknowledgement first takes the current directory entry under a private, unique name. If another
+// writer replaced it in the meantime, the replacement remains a recoverable request, including after a restart.
+const PENDING_DIR = `${INBOX_DIR}/pending`;
+function pendingSource(path: string): string | null {
+  if (!path.startsWith(PENDING_DIR + '/')) return null;
+  const name = path.slice(PENDING_DIR.length + 1);
+  const match = /^[0-9a-f-]{36}_(.+)$/i.exec(name);
+  if (!match) return null;
+  const source = `${INBOX_DIR}/${match[1]}`;
+  return isInboxRequest(source) ? source : null;
+}
 
 interface Inbox {
   kinds: Map<string, InboxHandler>;
@@ -69,7 +82,7 @@ export function registerInboxKind(plugin: Plugin, kind: string, handler: InboxHa
 function watch(plugin: Plugin, inbox: Inbox): void {
   const { vault } = plugin.app;
   const touched = (item: TAbstractFile): void => {
-    if (isInboxRequest(item.path)) later(plugin, inbox, item.path);
+    if (isInboxRequest(item.path) || pendingSource(item.path)) later(plugin, inbox, item.path);
     else if (!inDataDir(item.path) && inbox.waiting.size) retryWaiting(plugin, inbox);
   };
   plugin.registerEvent(vault.on('create', touched));
@@ -84,13 +97,16 @@ async function scan(plugin: Plugin, inbox: Inbox): Promise<void> {
   try {
     if (!(await adapter.exists(INBOX_DIR))) return;
     const { files } = await adapter.list(INBOX_DIR);
+    const pending = (await adapter.exists(PENDING_DIR)) ? (await adapter.list(PENDING_DIR)).files : [];
     for (const path of files) if (isInboxRequest(path)) await take(plugin, inbox, path);
+    for (const path of pending) if (pendingSource(path)) await take(plugin, inbox, path);
   } catch (error) {
     console.error("Buba: the inbox couldn't be read", error);
   }
 }
 
 function later(plugin: Plugin, inbox: Inbox, path: string): void {
+  if (inboxes.get(plugin.app) !== inbox) return;
   const old = inbox.timers.get(path);
   if (old !== undefined) window.clearTimeout(old);
   inbox.timers.set(
@@ -112,60 +128,118 @@ function retryWaiting(plugin: Plugin, inbox: Inbox): void {
   }, RETRY_MS);
 }
 
-/** Handles one request; any failure is logged and leaves the request where it is. */
+type RequestVersion = { size: number; mtime: number };
+async function matches(
+  app: App,
+  path: string,
+  original: RequestVersion,
+  text: string | null,
+): Promise<boolean> {
+  const { adapter } = app.vault;
+  const current = await adapter.stat(path);
+  return (
+    current?.type === 'file' &&
+    current.size === original.size &&
+    current.mtime === original.mtime &&
+    (text === null || (await adapter.read(path)) === text)
+  );
+}
+
+/** Detach before acknowledging, so checking bytes and then removing a reused public name cannot erase its successor. */
+async function detach(app: App, path: string): Promise<string> {
+  if (pendingSource(path)) return path;
+  const { adapter } = app.vault;
+  let held: string;
+  if (isInboxDraft(path)) held = `${INBOX_DIR}/${crypto.randomUUID()}.json.tmp`;
+  else {
+    if (!(await adapter.exists(PENDING_DIR))) {
+      try {
+        await adapter.mkdir(PENDING_DIR);
+      } catch (error) {
+        if (!(await adapter.exists(PENDING_DIR))) throw error;
+      }
+    }
+    held = `${PENDING_DIR}/${crypto.randomUUID()}_${requestName(path)}`;
+  }
+  await adapter.rename(path, held);
+  return held;
+}
+
+/** Complete an explicit passport command. A concurrently replaced draft remains a valid file= argument. */
+export async function finishPassportFile(
+  plugin: Plugin,
+  file: string,
+  original: RequestVersion,
+  text: string,
+): Promise<string | null> {
+  const { app } = plugin;
+  const held = (await matches(app, file, original, text)) ? await detach(app, file) : file;
+  if (held !== file && (await matches(app, held, original, text))) {
+    await app.vault.adapter.remove(held);
+    return null;
+  }
+  const inbox = inboxes.get(app);
+  if (inbox && !isInboxDraft(held)) later(plugin, inbox, held);
+  return held;
+}
+
+/** Handles one request; an unexpected failure leaves its bytes available for the next scan. */
 async function take(plugin: Plugin, inbox: Inbox, path: string): Promise<void> {
-  if (!claimRequest(path)) return;
+  const source = pendingSource(path) ?? path;
+  let held = path;
+  if (!claimRequest(source)) return later(plugin, inbox, path);
   const { adapter } = plugin.app.vault;
   try {
-    if (!(await adapter.exists(path))) {
+    const original = await adapter.stat(path);
+    if (!original || original.type !== 'file') {
       inbox.waiting.delete(path);
       return;
     }
-    const size = (await adapter.stat(path))?.size ?? 0;
-    if (size > REQUEST_MAX_BYTES) {
-      await reject(
-        plugin,
-        inbox,
-        path,
-        `The request is larger than ${REQUEST_MAX_BYTES / 1024} KB, not read`,
-      );
-      return;
+    const text = original.size > REQUEST_MAX_BYTES ? null : await adapter.read(path);
+    let outcome: InboxOutcome;
+    if (text === null)
+      outcome = { refused: `The request is larger than ${REQUEST_MAX_BYTES / 1024} KB, not read` };
+    else {
+      const reading = readInboxRequest(text);
+      if (!reading.ok) outcome = { refused: `The request is ${reading.reason}` };
+      else {
+        const handler = inbox.kinds.get(reading.kind);
+        if (!handler) return;
+        outcome = await handler(reading.request, source);
+      }
     }
-    const reading = readInboxRequest(await adapter.read(path));
-    if (!reading.ok) {
-      await reject(plugin, inbox, path, `The request is ${reading.reason}`);
-      return;
+    inbox.waiting.delete(path);
+    if (!(await matches(plugin.app, path, original, text))) return later(plugin, inbox, path);
+    if ('wait' in outcome) {
+      if (!expired(Math.min(original.ctime, original.mtime), Date.now())) {
+        inbox.waiting.add(path);
+        return;
+      }
+      outcome = { refused: `Waited a week: ${outcome.wait}` };
     }
-    const handler = inbox.kinds.get(reading.kind);
-    // A kind from a newer version: not ours to remove.
-    if (!handler) return;
-    const outcome = await handler(reading.request, path);
-    if ('done' in outcome) {
-      inbox.waiting.delete(path);
-      await adapter.remove(path);
-    } else if ('refused' in outcome) {
-      await reject(plugin, inbox, path, outcome.refused);
-    } else {
-      const stat = await adapter.stat(path);
-      const since = Math.min(stat?.ctime ?? Date.now(), stat?.mtime ?? Date.now());
-      if (expired(since, Date.now())) await reject(plugin, inbox, path, `Waited a week: ${outcome.wait}`);
-      else inbox.waiting.add(path);
-    }
+
+    held = await detach(plugin.app, path);
+    if (held !== path && !(await matches(plugin.app, held, original, text)))
+      return later(plugin, inbox, held);
+    if ('done' in outcome) await adapter.remove(held);
+    else await reject(plugin, held, source, outcome.refused);
   } catch (error) {
-    console.error(`Buba: the inbox request ${path} was not taken`, error);
+    console.error(
+      `Buba: the inbox request ${source} could not be completed (source ${path}, acknowledgement ${held})`,
+      error,
+    );
   } finally {
-    releaseRequest(path);
+    releaseRequest(source);
   }
 }
 
 /** Moves the request to `rejected/` and writes the reason next to it. */
-async function reject(plugin: Plugin, inbox: Inbox, path: string, reason: string): Promise<void> {
+async function reject(plugin: Plugin, path: string, source: string, reason: string): Promise<void> {
   const { adapter } = plugin.app.vault;
-  inbox.waiting.delete(path);
   if (!(await adapter.exists(REJECTED_DIR))) await adapter.mkdir(REJECTED_DIR);
   const { files } = await adapter.list(REJECTED_DIR);
   const taken = new Set(files.map((file) => file.toLowerCase()));
-  const target = rejectedPaths(path, (each) => taken.has(each.toLowerCase()));
-  await adapter.rename(path, target.file);
+  const target = rejectedPaths(source, (each) => taken.has(each.toLowerCase()));
   await adapter.write(target.reason, `${reason}\n`);
+  await adapter.rename(path, target.file);
 }

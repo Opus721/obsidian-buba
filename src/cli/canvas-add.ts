@@ -41,7 +41,7 @@ export function registerCanvasAdd(plugin: Plugin): void {
 
 /**
  * Checks the input, the board and every path before touching the log; any failure is a `CliError` and leaves
- * the board and the log untouched. The row starts right of the board content as read from disk.
+ * the board and the log untouched. The row starts right of the content that receives the cards.
  */
 export async function canvasAdd(app: CanvasAddApp, params: Params, journal: CanvasJournal): Promise<Fields> {
   const { canvas, paths } = parseCanvasAdd(params);
@@ -52,7 +52,6 @@ export async function canvasAdd(app: CanvasAddApp, params: Params, journal: Canv
     if (!vault.getFileByPath(path))
       throw new CliError(vault.getFolderByPath(path) ? 'not-a-file' : 'not-found', path);
   }
-  const at = pointRightOfContent(await vault.read(board));
-  const added = await addCardsToCanvas(app, canvas, paths, at, journal);
+  const added = await addCardsToCanvas(app, canvas, paths, pointRightOfContent, journal);
   return { canvas, added };
 }

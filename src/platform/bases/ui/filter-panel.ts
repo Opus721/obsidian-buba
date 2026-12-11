@@ -62,12 +62,28 @@ import type { Db } from './db.ts';
 import { bindHistoryKeys, historyOf } from './history.ts';
 import { renderIcon } from './icon.ts';
 import { avatar } from './people.ts';
-import { dropdown, focusSearch, menuRow, popHeader, Popover } from './popover.ts';
+import { dropdown, focusSearch, menuRow, pickerKeys, popHeader, Popover } from './popover.ts';
 import { prepareSettingsPage } from './settings-motion.ts';
 import { priorityMark, statusMark } from './status-cell.ts';
 import './filter-panel.css';
 import { segmented } from '../../ui/segmented.ts';
 import { rule } from '../../ui/rule.ts';
+import { pressByKeys } from '../../ui/press-by-keys.ts';
+
+const RELATION_LIMIT = 200;
+
+/** The existing compact rule controls act as buttons on Tab, Enter and Space. */
+function keyboardButton(el: HTMLElement): void {
+  el.setAttrs({ role: 'button', tabindex: '0' });
+  pressByKeys(el);
+}
+
+function menuKeys(pop: Popover, anchor: HTMLElement, at = 0): void {
+  pop.backTo = anchor;
+  pop.el.tabIndex = -1;
+  pickerKeys(pop.el, pop.el, '.buba-base-pop-row', { at, scrollResults: true })();
+  focusSearch(pop.el);
+}
 
 /** What the panel needs from the view. */
 export interface FilterHost {
@@ -350,6 +366,14 @@ export function openFilterEditor(
     const show = present ?? prepareSettingsPage(pop.el, false);
     present = undefined;
     const scroll = pop.el.scrollTop;
+    const active = pop.el.ownerDocument.activeElement;
+    const previousLine = active?.closest<HTMLElement>('.buba-filter-line')?.dataset.path;
+    const previousControl =
+      active &&
+      body.contains(active) &&
+      ['.mod-prop', '.mod-end', '.mod-op', '.buba-filter-value', '.buba-filter-more'].find((sel) =>
+        active.matches(sel),
+      );
     body.empty();
     foot.empty();
     if (scope === 'base') {
@@ -390,6 +414,11 @@ export function openFilterEditor(
       const el = pop.el.querySelector<HTMLElement>(`[data-path="${focusPath}"] .buba-filter-input`);
       focusPath = null;
       el?.focus();
+    } else if (previousControl && previousLine !== undefined) {
+      const line = [...body.querySelectorAll<HTMLElement>('.buba-filter-line')].find(
+        (el) => el.dataset.path === previousLine,
+      );
+      line?.querySelector<HTMLElement>(previousControl)?.focus({ preventScroll: true });
     }
   };
 
@@ -437,6 +466,8 @@ export function openFilterEditor(
     const child = (i: number) => (path ? `${path}.${i}` : String(i));
     const full = countRules(tree) >= FILTER_MAX;
     const b = parent.createDiv({ cls: 'buba-filter-add' + (full ? ' is-disabled' : '') });
+    if (!full) keyboardButton(b);
+    else b.setAttr('aria-disabled', 'true');
     setIcon(b.createSpan({ cls: 'buba-filter-add-icon' }), 'plus');
     b.createSpan({ text: t('addFilterRule') });
     setIcon(b.createSpan({ cls: 'buba-filter-caret' }), 'chevron-down');
@@ -465,12 +496,14 @@ export function openFilterEditor(
           'copy-plus',
         );
       }
+      menuKeys(m, b);
     });
   };
 
   /** «…» of a line: delete, duplicate, turn a rule into a group. */
   const moreButton = (row: HTMLElement, g: FilterGroup, i: number, depth: number) => {
     const b = row.createSpan({ cls: 'buba-filter-more clickable-icon', attr: { 'aria-label': t('more') } });
+    keyboardButton(b);
     setIcon(b, 'more-horizontal');
     b.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -494,6 +527,7 @@ export function openFilterEditor(
           g.items[i] = { kind: 'group', conj: 'and', items: [n] };
           save();
         });
+      menuKeys(m, b);
     });
   };
 
@@ -520,6 +554,7 @@ export function openFilterEditor(
     // Property.
     const property = el.createDiv({ cls: 'buba-filter-property' });
     const pb = property.createDiv({ cls: 'buba-filter-btn mod-prop' });
+    keyboardButton(pb);
     renderIcon(pb.createSpan({ cls: 'buba-filter-icon' }), field.icon, typeIconOf(field));
     // A date with an end (E5) filters by its start or by its end: the end is a second property, named as the date.
     const endOf = host.startOf?.(n.prop);
@@ -540,6 +575,7 @@ export function openFilterEditor(
     });
     if (dated?.end) {
       const sb = property.createDiv({ cls: 'buba-filter-btn mod-end' });
+      keyboardButton(sb);
       sb.createSpan({ cls: 'buba-filter-btn-text', text: endOf ? t('dateEnd') : t('dateStart') });
       setIcon(sb.createSpan({ cls: 'buba-filter-caret' }), 'chevron-down');
       sb.addEventListener('click', (e) => {
@@ -553,16 +589,18 @@ export function openFilterEditor(
             m.close();
             if (prop !== n.prop) change({ prop });
           });
+        menuKeys(m, sb, endOf ? 1 : 0);
       });
     }
     // Operator.
     const condition = el.createDiv({ cls: 'buba-filter-condition' });
     const ob = condition.createDiv({ cls: 'buba-filter-btn mod-op' });
+    keyboardButton(ob);
     ob.createSpan({ cls: 'buba-filter-btn-text', text: filterOpLabel(n.op) });
     setIcon(ob.createSpan({ cls: 'buba-filter-caret' }), 'chevron-down');
     ob.addEventListener('click', (e) => {
       e.stopPropagation();
-      const m = new Popover(app, ob, 'buba-base-menu', 220);
+      const m = new Popover(app, ob, 'buba-base-menu buba-filter-operators', 220);
       for (const op of filterOpsOf(field))
         menuRow(m.el, { label: filterOpLabel(op), checked: n.op === op }, () => {
           m.close();
@@ -578,6 +616,14 @@ export function openFilterEditor(
                   : 'one';
           change(kind(op) === kind(n.op) ? { op } : { op, value: undefined });
         });
+      menuKeys(
+        m,
+        ob,
+        Math.max(
+          0,
+          filterOpsOf(field).findIndex((op) => op === n.op),
+        ),
+      );
     });
     // Value.
     if (isRuleOp(n.op) && !needsValue(n.op)) {
@@ -586,6 +632,7 @@ export function openFilterEditor(
     }
     if (picksValue(field, n.op)) {
       const vb = condition.createDiv({ cls: 'buba-filter-btn buba-filter-value' });
+      keyboardButton(vb);
       drawValue(vb, field, n);
       vb.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -661,6 +708,7 @@ export function openFilterEditor(
     pick: (v: string) => void,
   ) => {
     const m = new Popover(app, anchorEl, 'buba-base-picker buba-filter-choices', 280);
+    m.backTo = anchorEl;
     const choose = (v: string) => {
       m.close();
       pick(v);
@@ -731,11 +779,8 @@ export function openFilterEditor(
       if (field.type === 'relation') {
         const rows = host.relations(field);
         if (!rows) return void list.createDiv({ cls: 'buba-base-pop-hint', text: t('reverseBroken') });
-        let shown = 0;
-        rows.sort((a, b) => a.title.localeCompare(b.title));
-        for (const { path, title, icon } of rows) {
-          if (!has(title)) continue;
-          if (shown++ >= 200) break;
+        const matches = rows.filter(({ title }) => has(title)).sort((a, b) => a.title.localeCompare(b.title));
+        for (const { path, title, icon } of matches.slice(0, RELATION_LIMIT)) {
           row(
             n.value === path,
             (r) => {
@@ -745,7 +790,12 @@ export function openFilterEditor(
             path,
           );
         }
-        if (!shown) list.createDiv({ cls: 'buba-base-pop-hint', text: t('filterNothing') });
+        if (matches.length > RELATION_LIMIT)
+          list.createDiv({
+            cls: 'buba-base-pop-hint',
+            text: t('moreRowsHint', { count: matches.length - RELATION_LIMIT }),
+          });
+        if (!matches.length) list.createDiv({ cls: 'buba-base-pop-hint', text: t('filterNothing') });
         return;
       }
       let names = field.type === 'tags' ? host.tags(n.prop) : (field.options ?? []).map((o) => o.name);
@@ -773,14 +823,13 @@ export function openFilterEditor(
       }
       if (!shown) list.createDiv({ cls: 'buba-base-pop-hint', text: t('filterNothing') });
     };
+    const keys = input ?? m.el;
+    if (!input) m.el.tabIndex = -1;
     input?.addEventListener('input', render);
-    input?.addEventListener('keydown', (e) => {
-      if (e.key !== 'Enter') return;
-      e.preventDefault();
-      list.querySelector<HTMLElement>('.is-option')?.click();
-    });
+    const mark = pickerKeys(keys, list, '.is-option', { scrollResults: true });
     render();
-    if (input) focusSearch(input);
+    mark();
+    focusSearch(keys);
   };
 
   /**
@@ -795,6 +844,7 @@ export function openFilterEditor(
     set: (v: string) => void,
   ) => {
     const m = new Popover(app, anchorEl, 'buba-base-menu buba-filter-date', 290);
+    m.backTo = anchorEl;
     const today = civilToday();
     const start = weekStart(intlLanguage());
     if (n.op === 'relative') {
@@ -807,7 +857,6 @@ export function openFilterEditor(
         //                                                              
         const onSel = (next: { dir: RelDir; unit: RelUnit }) => {
           period = next;
-          set(`${period.dir}:${period.unit}`);
           drawPeriod();
         };
         dropdown(app, selects, {
@@ -825,9 +874,13 @@ export function openFilterEditor(
         if (!picker) picker = new DatePicker(host, opts);
         else picker.update(opts);
       };
-      if (!parseRelPeriod(n.value)) set(`${period.dir}:${period.unit}`);
       drawPeriod();
+      menuRow(m.el, { label: t('filterApplyPeriod') }, () => {
+        m.close();
+        set(`${period.dir}:${period.unit}`);
+      }).addClass('buba-filter-period-apply');
       m.place(anchorEl);
+      selects.querySelector<HTMLElement>('.buba-base-dropdown')?.focus({ preventScroll: true });
       return;
     }
     if (n.op === 'between') {
@@ -845,6 +898,7 @@ export function openFilterEditor(
         const field1 = fields.createDiv({
           cls: 'buba-filter-range-end' + (next === 'from' ? ' is-active' : ''),
         });
+        keyboardButton(field1);
         field1.setText(a ? showDate(field, a, false) : t('dateStart'));
         field1.addEventListener('click', (e) => {
           e.stopPropagation();
@@ -854,6 +908,7 @@ export function openFilterEditor(
         const field2 = fields.createDiv({
           cls: 'buba-filter-range-end' + (next === 'to' ? ' is-active' : ''),
         });
+        keyboardButton(field2);
         field2.setText(b ? showDate(field, b, false) : t('dateEnd'));
         field2.addEventListener('click', (e) => {
           e.stopPropagation();
@@ -905,6 +960,7 @@ export function openFilterEditor(
         cls: 'buba-filter-word' + (value === token ? ' is-active' : ''),
         text: t(TOKEN_LABEL[token]),
       });
+      keyboardButton(w);
       w.addEventListener('click', (e) => {
         e.stopPropagation();
         m.close();
@@ -942,13 +998,11 @@ export function openFilterEditor(
         });
       }
     };
+    m.backTo = anchorEl;
     input.addEventListener('input', render);
-    input.addEventListener('keydown', (e) => {
-      if (e.key !== 'Enter') return;
-      e.preventDefault();
-      list.querySelector<HTMLElement>('.is-option')?.click();
-    });
+    const mark = pickerKeys(input, list, '.is-option', { scrollResults: true });
     render();
+    mark();
     focusSearch(input);
   };
 

@@ -117,7 +117,7 @@ import {
   retype,
 } from '../platform/bases/ui/mass-edit.ts';
 import { setAside, toTrash } from '../platform/bases/ui/row-delete.ts';
-import { relocate } from '../platform/bases/ui/row-move.ts';
+import { relocate, RowMoveBlocked } from '../platform/bases/ui/row-move.ts';
 import { showInFirstView } from '../platform/bases/yaml.ts';
 import { coreSetting } from '../platform/core-settings.ts';
 
@@ -347,7 +347,11 @@ export class BasesCommands {
    * A writing operation (`callWrite`): its plan written at once with the role, `via: cmd` and its number (`oid`); the
    * call remembered by its key, so a repeat answers as before and writes nothing.
    */
-  async #write(name: WriteOp, input: OpsInput, as: string | null | undefined): Promise<Written> {
+  async #write(
+    name: WriteOp | 'task-done',
+    input: OpsInput,
+    as: string | null | undefined,
+  ): Promise<Written> {
     const caller = this.#caller(as);
     return this.#ops(async () => {
       const world = this.#world.request();
@@ -381,6 +385,8 @@ export class BasesCommands {
           await this.#ledger.release(oid, pending);
         throw error;
       }
+      if (name === 'task-done' && result.answer.repeated && run?.repeatNote)
+        result.answer.repeated = { ...result.answer.repeated, comment: run.repeatNote };
       await this.#ledger.complete(oid, pending, result.answer);
       return { answer: result.answer, run, repeat: false };
     });
@@ -394,13 +400,15 @@ export class BasesCommands {
   /** The answer of a row changed, as `buba:row-set` has given it: the row now, what a repeating task did instead. */
   async #written(w: Written, extra: Fields = {}): Promise<Fields> {
     const row = this.#rowNow(w.answer);
-    const repeated = w.answer.repeated as { status: string | null; due: string } | undefined;
+    const repeated = w.answer.repeated as
+      { status: string | null; due: string; comment?: string } | undefined;
+    const repeatNote = w.run?.repeatNote ?? repeated?.comment;
     return {
       ...this.#head(w),
       ...extra,
       row: row ? await this.#rowOut(row, false) : (w.answer.row ?? null),
-      ...(repeated && w.run?.repeatNote
-        ? { repeated: { status: repeated.status, due: repeated.due, comment: w.run.repeatNote } }
+      ...(repeated && repeatNote
+        ? { repeated: { status: repeated.status, due: repeated.due, comment: repeatNote } }
         : {}),
     };
   }
@@ -546,10 +554,25 @@ export class BasesCommands {
    * «Close the task»: the status becomes the first "Done" option that is not a cancellation, written as `row-set`
    * writes it — a repeating task does what its checkbox does: back to its default with the next due date and a note.
    */
-  async taskDone(call: RowCall): Promise<Fields> {
+  async taskDone(call: RowCall, idem?: string): Promise<Fields> {
+    if (idem !== undefined) {
+      const w = await this.#write(
+        'task-done',
+        {
+          row: 'id' in call.row ? call.row.id : call.row.title,
+          ...(call.base ? { base: call.base } : {}),
+          idem,
+        },
+        call.as,
+      );
+      return this.#written(w, {
+        changed: w.answer.changed === true,
+        ...(w.answer.cancelled ? { cancelled: true, note: w.answer.note } : {}),
+      });
+    }
     const row = await this.#rowAt(call);
     this.#editable(row.baseId);
-    const status = trackerRoles(this.#fields(row.baseId)).status;
+    const status = trackerRoles(this.#fields(row.baseId), this.#store.base(row.baseId)?.role?.fields).status;
     const done = status && roleOptions.done(status);
     if (!status || !done) throw new CliError('not-tracker', 'the base has no status with a "Done" option');
     const now = this.#world.frontmatter(row.baseId, row.id)[noteKey(status.prop)!];
@@ -596,7 +619,7 @@ export class BasesCommands {
 
   /** A field as `buba:bases` describes it, by its name now. */
   #fieldOut(baseId: string, prop: string): Record<string, unknown> {
-    const field = prop === TITLE_PROP ? TITLE_FIELD : this.#store.field(baseId, prop);
+    const field = this.#store.field(baseId, prop) ?? (prop === TITLE_PROP ? TITLE_FIELD : undefined);
     return field ? fieldInfo(field, (id) => this.#store.baseName(id)) : { prop };
   }
 
@@ -823,8 +846,19 @@ export class BasesCommands {
       if (!found) throw new CliError('bad-value', `${fieldName(cur)}: "${name}" is not an option`);
       return found.name;
     };
-    for (const [from] of renames) option(from);
-    for (const name of call.deleteOptions) option(name);
+    const deleted = new Set(call.deleteOptions.map(option));
+    const deletedKeys = new Set([...deleted].map((name) => name.toLocaleLowerCase()));
+    const renameKeys = new Set(renames.map(([name]) => option(name).toLocaleLowerCase()));
+    if (renameKeys.size !== renames.length)
+      throw new CliError('bad-query', 'the same option is renamed twice');
+    for (const [from, to] of renames) {
+      const original = from.toLocaleLowerCase(),
+        target = to.toLocaleLowerCase();
+      if (deletedKeys.has(original) || deletedKeys.has(target))
+        throw new CliError('bad-query', `renameoptions and deleteoptions overlap at "${from}" or "${to}"`);
+      if (original !== target && renameKeys.has(target))
+        throw new CliError('bad-query', `"${to}" is also being renamed; use separate calls`);
+    }
     if (call.format !== null) need(ftype === 'number', "format= is a number's");
     let def: string | string[] | null | undefined;
     if (call.default !== undefined) {
@@ -882,8 +916,14 @@ export class BasesCommands {
     }
     if (changed) await this.#store.saveField(base.id, next);
     if (call.twoWay !== null) await db.setTwoWay(prop, call.twoWay);
-    for (const [from, to] of renames) await renameOption(db, prop, option(from), to);
-    for (const name of call.deleteOptions) await deleteOption(db, prop, option(name));
+    for (const [from, to] of renames) {
+      const original = option(from);
+      if (original !== to && !(await renameOption(db, prop, original, to, true)))
+        throw new CliError('internal', `the option "${original}" was not renamed to "${to}"`);
+    }
+    for (const name of deleted)
+      if (!(await deleteOption(db, prop, name, true)))
+        throw new CliError('internal', `the option "${name}" was not deleted`);
     // A field no row has a value in yet takes the new name as its property; a filled one keeps its property and
     // changes its label (Db.renameProp): the views follow.
     if (call.name !== null) prop = db.renameProp(prop, call.name);
@@ -1278,8 +1318,13 @@ export class BasesCommands {
       .map(fieldName);
     const filesFrom = this.#store.filesDir(row.baseId, file);
     const author = await this.#writer(call.as);
-    if (!(await relocate(this.#app, this.#store, file, to.id, author)))
-      throw new CliError('internal', 'the row was not moved');
+    try {
+      if (!(await relocate(this.#app, this.#store, file, to.id, author)))
+        throw new CliError('internal', 'the row was not moved');
+    } catch (error) {
+      if (error instanceof RowMoveBlocked) throw new CliError('bad-query', error.message);
+      throw error;
+    }
     const moved: RowAt = { ...row, baseId: to.id };
     // What stayed behind (`relocate` tells the person in a notice): the files folder, or the links to it in the note.
     const left: Fields = {};

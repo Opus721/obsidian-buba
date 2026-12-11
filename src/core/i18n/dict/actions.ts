@@ -195,6 +195,8 @@ const en = {
   stepNewFiles: { one: '{count} new file', other: '{count} new files' },
   stepAddOne: 'adding "{name}" to "{place}"',
   stepAddMany: { one: 'adding {count} file to "{place}"', other: 'adding {count} files to "{place}"' },
+  stepRatings: 'changing file ratings ({count})',
+  ratingsChanged: 'The files or their ratings changed. The batch rating edit was skipped.',
   stepFixed: 'a change of tags, ratings, comments, agent notes or looks',
   cannotUndo:
     "Can't undo: Buba doesn't undo changes of tags, ratings, comments, agent notes and looks of folders and tags yet. Press Ctrl+Z again to undo the action before it",
@@ -584,6 +586,8 @@ export const strings: Dictionary<ActionsSource> = {
       many: 'добавление {count} файлов в «{place}»',
       other: 'добавление {count} файлов в «{place}»',
     },
+    stepRatings: 'изменение оценок файлов ({count})',
+    ratingsChanged: 'Файлы или их оценки изменились. Изменение оценок пропущено.',
     stepFixed: 'изменение меток, оценок, комментариев, записей агентов или оформления',
     cannotUndo:
       'Нельзя отменить: изменения меток, оценок, комментариев, записей агентов и оформления папок и меток Buba пока не отменяет. Нажмите Ctrl+Z ещё раз, чтобы отменить действие до него',

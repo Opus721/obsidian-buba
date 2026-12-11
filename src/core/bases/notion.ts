@@ -542,7 +542,8 @@ function render(blocks: readonly NotionBlock[], ctx: BlockContext, indent: strin
     switch (block.type) {
       case 'paragraph':
         para(text);
-        if (kids.length) sub(indent + '    ');
+        // A Markdown paragraph has no nesting marker. Indenting its children would turn them into code.
+        if (kids.length) sub(indent);
         break;
       case 'heading_1':
       case 'heading_2':

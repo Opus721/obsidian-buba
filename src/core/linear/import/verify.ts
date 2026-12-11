@@ -1,4 +1,4 @@
-import { fieldPath, rowFilesDir } from '../../bases/paths.ts';
+import { basePaths, fieldPath, rowFilesDir } from '../../bases/paths.ts';
 import { logDir } from '../../bases/log/parts.ts';
 import { JOURNAL_DIR } from '../../storage/types.ts';
 import { parseBase } from '../../bases/base.ts';
@@ -15,6 +15,7 @@ import { exactCanonicalJson, stableJson } from '../../link/canonical.ts';
 import { sha256Hex } from '../../link/sign.ts';
 import { convertAgentNotes } from '../agent-notes.ts';
 import { rewriteLinearMarkdown, type LinearMarkdownMap } from './rewrite.ts';
+import { importPrefixOwners } from './model.ts';
 import { importTime } from './prepare.ts';
 import { importedFrontmatter } from './row-text.ts';
 import { verifyImportedMilestones } from './milestones.ts';
@@ -340,13 +341,22 @@ export async function verifyLinearImport({ plan, actualFiles }: VerifyLinearImpo
   for (const [url, entries] of Object.entries(plan.mapping.files ?? {}))
     for (const entry of entries) {
       const file = materialized.get(entry.path);
+      const cycle =
+        entry.sourceType === 'Cycle' && plan.mapping.ids[`Cycle:${entry.sourceId}`]?.base === entry.base;
+      const dir = entry.row
+        ? rowFilesDir(entry.base, entry.row)
+        : cycle
+          ? `${basePaths(entry.base).dir}/linear-cycle-files`
+          : null;
       if (
         !file ||
         file.sha256 !== entry.sha256 ||
         file.bytes !== entry.bytes ||
-        !entry.path.startsWith(`${rowFilesDir(entry.base, entry.row)}/`)
+        !dir ||
+        !entry.path.startsWith(`${dir}/`)
       )
         fail('file-mapping-difference', entry.path);
+      if (!entry.row) continue;
       const map = scopedFiles.get(entry.row) ?? {};
       Object.defineProperty(map, url, { value: { path: entry.path }, enumerable: true, configurable: true });
       scopedFiles.set(entry.row, map);
@@ -585,6 +595,14 @@ export async function verifyLinearImport({ plan, actualFiles }: VerifyLinearImpo
       fail('comment-readback-difference', fact.path);
     else checked.comments++;
   }
+  const teamKeys = new Map<string, string>();
+  const issues: Record<string, unknown>[] = [];
+  for (const { raw, metadata } of sourceData.values()) {
+    if (metadata.type === 'Team' && typeof raw.key === 'string' && typeof raw.id === 'string')
+      teamKeys.set(raw.key, raw.id);
+    if (metadata.type === 'Issue') issues.push(raw);
+  }
+  const numberOwners = importPrefixOwners(teamKeys, issues);
   for (const [identifier, key] of Object.entries(plan.mapping.identifiers)) {
     const parsed = parseNumberText(identifier);
     const target = plan.mapping.ids[key];
@@ -592,11 +610,22 @@ export async function verifyLinearImport({ plan, actualFiles }: VerifyLinearImpo
       fail('identifier-readback-difference');
       continue;
     }
-    const number = numberStates.get(target.base)!;
     const field = (baseFields.get(target.base) ?? []).find((field) => field.type === 'uid');
+    const raw = sourceData.get(key)?.raw;
+    const aliases = frontmatter.get(target.row)?.aliases;
+    const originTeam = numberOwners.get(parsed.prefix);
+    const originBase = originTeam && plan.mapping.ids[`Team:${originTeam}`]?.base;
+    const originNumbers = originBase ? numberStates.get(originBase) : undefined;
+    const local = originTeam === referenceId(raw?.team);
+    const acceptedPrefix = [field?.prefix, ...(field?.prefixPast ?? [])].includes(parsed.prefix);
     if (
-      rowOfNumber(number, parsed.n) !== target.row ||
-      ![field?.prefix, ...(field?.prefixPast ?? [])].includes(parsed.prefix)
+      !Array.isArray(aliases) ||
+      !aliases.includes(identifier) ||
+      acceptedPrefix !== local ||
+      (originTeam !== undefined && (!originNumbers || rowOfNumber(originNumbers, parsed.n) !== target.row)) ||
+      (local
+        ? originBase !== target.base
+        : !Array.isArray(raw?.previousIdentifiers) || !raw.previousIdentifiers.includes(identifier))
     )
       fail('identifier-readback-difference', target.path);
   }

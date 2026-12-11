@@ -33,6 +33,7 @@
 // `file.move`, exactly from path `from`, like Obsidian bookmarks; look subscribers are separate.
 //
 // No `obsidian` import and no timers: I/O, time and fingerprints come in as parameters.
+import { canAdd } from '../comments/comments.ts';
 import { isRank } from '../bases/rank.ts';
 import { isColorValue, type ColorValue } from '../color/value.ts';
 import { isIconId } from '../icon/icon-id.ts';
@@ -1262,11 +1263,27 @@ export function createStore({ io, device, now, statOf }: StoreOptions): Store {
       );
     },
 
+    async setFileRatings(ratings, guard) {
+      const scores = new Map(ratings);
+      for (const rating of scores.values())
+        if (!Number.isInteger(rating) || rating < 0 || rating > 5)
+          throw new RangeError(`Rating must be a whole number from 0 to 5, not ${rating}`);
+      return perPath(
+        now(),
+        [...scores.keys()],
+        (path) => {
+          const rating = scores.get(path)!;
+          return index.get(path).rating === rating ? [] : [{ op: 'rating.set', path, rating }];
+        },
+        guard,
+      );
+    },
+
     async addComment(path, text, by, extra, guard) {
-      if (!text.trim()) throw new RangeError('Empty comment');
       const t = now();
       return serial(async () => {
         const more = commentExtra(extra);
+        if (!canAdd(text, more.files)) throw new RangeError('Empty comment');
         // A repeated create with the same key answers the comment it made (E8): nothing is written again.
         if (more.idem) {
           const made = index.get(path).comments.find((c) => c.idem === more.idem);
@@ -1304,7 +1321,8 @@ export function createStore({ io, device, now, statOf }: StoreOptions): Store {
 
     async restoreComment(path, comment) {
       if (historicalComment(comment)) throw new RangeError('Historical comment is read-only');
-      if (!comment.text.trim()) throw new RangeError('Empty comment');
+      const more = commentExtra(comment);
+      if (!canAdd(comment.text, more.files)) throw new RangeError('Empty comment');
       const t = now();
       return serial(async () => {
         const ms = tick(t);
@@ -1314,7 +1332,6 @@ export function createStore({ io, device, now, statOf }: StoreOptions): Store {
         // Its thread, quote and files come back with it; an answer to a thread stays in that thread. A removed id
         // stays removed, so it comes back under a new one that `restores` the old: answers to the first message of
         // a thread stay in that thread (S3-8). An edited comment keeps its «edited» mark.
-        const more = commentExtra(comment);
         const kept = {
           ...(comment.replaces ? { replaces: comment.replaces } : {}),
           restores: comment.id,
@@ -1395,7 +1412,6 @@ export function createStore({ io, device, now, statOf }: StoreOptions): Store {
     },
 
     async editComment(path, id, text, oid, guard) {
-      if (!text.trim()) throw new RangeError('Empty comment');
       const t = now();
       return serial(async () => {
         const comments = index.get(path).comments;
@@ -1408,6 +1424,7 @@ export function createStore({ io, device, now, statOf }: StoreOptions): Store {
         const old = comments.find((c) => c.id === id);
         if (!old) throw new RangeError('No such comment');
         if (historicalComment(old)) throw new RangeError('Historical comment is read-only');
+        if (!canAdd(text, old.files)) throw new RangeError('Empty comment');
         if (old.text === text) return old;
         const ms = tick(t);
         const next = edit ?? `${device}-${ms.toString(36)}-${counter++}`;
@@ -1551,8 +1568,8 @@ export function createStore({ io, device, now, statOf }: StoreOptions): Store {
         if (from === to) return;
         const looks = lookMoves(from, to);
         let moved = hasRecords(from) ? [from] : [];
-        if (!moved.length && index.holds(from))
-          moved = index.paths().filter((path) => path.startsWith(`${from}/`));
+        if (index.holds(from))
+          moved = [...moved, ...index.paths().filter((path) => path.startsWith(`${from}/`))];
         if (!moved.length && !looks.length) return;
         const actions: (JournalAction | MetaAction)[] = moved.length
           ? [{ op: 'file.move', path: from, to }]

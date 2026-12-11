@@ -1067,6 +1067,15 @@ export class RecordIndex implements Pick<
 
   private comments(entry: Entry): FileComment[] {
     const provenance = commentProvenance(entry.comments);
+    const firstById = new Map<string, string>();
+    const firstOf = (comment: FileComment) => {
+      let first = firstById.get(comment.id);
+      if (first === undefined) {
+        first = firstVersion(entry.comments, comment);
+        firstById.set(comment.id, first);
+      }
+      return first;
+    };
     return [...entry.comments.values()]
       .filter(({ id }) => !this.removed.has(id))
       .map((comment) => {
@@ -1084,8 +1093,13 @@ export class RecordIndex implements Pick<
           const by = this.doneBy.get(comment.id);
           if (by) out.doneBy = by;
         }
-        const first = firstVersion(entry.comments, comment);
+        const first = firstOf(comment);
         if (first !== comment.id) out.first = first;
+        const parent = out.thread && entry.comments.get(out.thread);
+        if (parent) {
+          const root = firstOf(parent);
+          if (root !== out.thread) out.threadFirst = root;
+        }
         const reactions = [...(this.reactions.get(first)?.values() ?? [])]
           .filter((r) => r.on)
           .sort((a, b) => a.step - b.step)

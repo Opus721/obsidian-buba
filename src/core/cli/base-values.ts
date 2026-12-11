@@ -34,6 +34,7 @@ import { descendantsOf } from '../bases/subitems.ts';
 import { cleanTag, tagList } from '../bases/tags.ts';
 import { asList, isEmpty, plainText, textValues } from '../bases/values.ts';
 import { isWord } from '../bases/words.ts';
+import { foldSearchText } from '../bases/base-pick.ts';
 import { CliError } from './answer.ts';
 import { readMilestoneField } from '../bases/milestone-schema.ts';
 import { milestoneFieldValid } from '../bases/milestone-model.ts';
@@ -55,15 +56,14 @@ export interface Linked {
   path?: string;
 }
 
-/** The title as a field: it has no schema file. */
+/** Canonical write/query identity of the title, also used for display when no title schema exists. */
 export const TITLE_FIELD: FieldSchema = { id: '', prop: TITLE_PROP, type: 'title' };
 
 const fold = (s: string) => s.trim().toLocaleLowerCase();
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
-/** The name the agent knows a field by: its label, else its property name; the title is `title`. */
-export const fieldName = (field: FieldSchema): string =>
-  field.prop === TITLE_PROP ? 'title' : fieldLabel(field);
+/** The displayed label, falling back to the property name (including the default `title`). */
+export const fieldName = (field: FieldSchema): string => fieldLabel(field);
 
 /**
  * Types the commands never write: computed (rollup, formula, file info), the stamps «Created» and «Last edited»
@@ -151,7 +151,7 @@ export function findField(fields: readonly FieldSchema[], name: string): FieldSc
   const want = fold(name);
   const field =
     fields.find((f) => fold(fieldLabel(f)) === want) ?? fields.find((f) => fold(propName(f.prop)) === want);
-  if (field) return field;
+  if (field) return field.prop === TITLE_PROP ? TITLE_FIELD : field;
   if (want === 'title' || isWord('typeTitle', want)) return TITLE_FIELD;
   throw new CliError('no-field', `${name}; fields: ${['title', ...fields.map(fieldName)].join(', ')}`);
 }
@@ -331,6 +331,7 @@ export function fieldInfo(
   if (!semantic && field.default) out.default = field.default;
   if (field.type === 'relation' && field.target && scope?.targetVisible !== false)
     out.base = baseName(field.target);
+  if (field.type === 'number' && field.format) out.format = field.format;
   if (field.limit === 'one') out.one = true;
   if (readOnly(field)) out.readOnly = true;
   return out;
@@ -548,11 +549,11 @@ export function taskState(status: FieldSchema, raw: unknown): 'cancelled' | 'don
 
 /** Whether `text` is in the title or in a shown value of a row (any case). */
 export function textMatch(row: RowAccess, fields: readonly FieldSchema[], text: string): boolean {
-  const want = fold(text);
-  if (fold(row.title).includes(want)) return true;
+  const want = foldSearchText(text);
+  if (foldSearchText(row.title).includes(want)) return true;
   return fields.some((f) =>
     asList(row.value(f)).some((v) =>
-      fold(v && typeof v === 'object' ? (v as Linked).title : plainText(v)).includes(want),
+      foldSearchText(v && typeof v === 'object' ? (v as Linked).title : plainText(v)).includes(want),
     ),
   );
 }

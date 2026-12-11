@@ -9,12 +9,14 @@ import { civilToday } from '../dates.ts';
 import type { FieldSchema } from '../fields.ts';
 import type { OrderedLine } from '../log/fold.ts';
 import { foldNumbers, NUMBER_KEY, parseNumberText, rowOfNumber } from '../log/numbers.ts';
-import { trackerRoles } from '../roles.ts';
+import { dueDateField, trackerRoles } from '../roles.ts';
 import { EDITED_KEY } from '../row.ts';
 import { cleanTag } from '../tags.ts';
 import { asList, plainText } from '../values.ts';
 import { historyEntries, type HistoryEntry } from '../log/history.ts';
-import { fromB64u, toB64u, utf8 } from '../../link/sign.ts';
+import { foldSearchText } from '../base-pick.ts';
+import { stableJson } from '../../link/canonical.ts';
+import { fromB64u, sha256Hex, toB64u, utf8 } from '../../link/sign.ts';
 import { CliError } from '../../cli/answer.ts';
 import {
   fieldName,
@@ -310,20 +312,22 @@ function rowRef(input: OpsInput, key: string): string | null | undefined {
   return value.trim() || null;
 }
 
-/** A moment of the input: `YYYY-MM-DD` (its start in UTC) or an ISO time with its zone, as the log's time. */
+/** A moment of the input: `YYYY-MM-DD` (its local start for date filters, UTC for revisions) or an ISO time with its zone, as the log's time. */
 export function moment(input: OpsInput, key: string): string | null {
   const text = flag(input, key)?.trim();
   if (!text) return null;
   const day = /^\d{4}-\d{2}-\d{2}$/.test(text);
   const zoned = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/.test(text);
-  const ms = day ? Date.parse(`${text}T00:00:00.000Z`) : zoned ? Date.parse(text) : NaN;
+  const localDay = key === 'changedAfter' || key === 'statusSince';
+  const ms = day ? Date.parse(`${text}T00:00:00${localDay ? '' : 'Z'}`) : zoned ? Date.parse(text) : NaN;
   if (Number.isNaN(ms)) throw refuse('validation', `${key} is YYYY-MM-DD or an ISO time with its zone`);
   return new Date(ms).toISOString();
 }
 
-/** The longest encoded id a cursor carries: a note name of 255 bytes, base64url. */
-const CURSOR_ID_MAX = 340;
-const CURSOR = new RegExp(`^\\d{1,7}:[A-Za-z0-9_-]{0,${CURSOR_ID_MAX}}$`);
+// A page carries two note names and a query digest. The token remains one opaque CLI argument.
+const CURSOR = /^\d{1,9}:[A-Za-z0-9_-]{1,4096}$/;
+const restartCursor = () =>
+  refuse('validation', 'cursor does not belong to this query or version; start again without cursor');
 
 /** The input of `rows`: the command's filters read as `buba:rows` reads them, then the new ones. */
 export function parseRowsInput(input: OpsInput): RowsInput {
@@ -349,8 +353,7 @@ export function parseRowsInput(input: OpsInput): RowsInput {
     };
     const query = parseRows(params);
     const cursor = flag(input, 'cursor')?.trim() || null;
-    if (cursor !== null && !CURSOR.test(cursor))
-      throw refuse('validation', 'cursor is the "next" of the previous answer');
+    if (cursor !== null && !CURSOR.test(cursor)) throw restartCursor();
     const out: RowsInput = {
       ...query,
       parent: rowRef(input, 'parent'),
@@ -498,11 +501,23 @@ function statusTime(entries: readonly HistoryEntry[], statusId: string): string 
 export async function findRows(seen: Seen, query: RowsInput, access: AccessOf): Promise<FoundRows> {
   try {
     const bases = query.base ? [seenBase(seen, query.base)] : seen.bases;
+    const scope = () =>
+      rowsScope(
+        query,
+        bases.map((b) => b.id),
+      );
+    const previous = query.cursor ? readCursor(query.cursor, await scope()) : null;
     const today = civilToday(new Date(seen.world.now()));
     const found: RowAt[] = [];
     for (const base of bases) {
       const fields = seen.fields(base.id);
       const roles = trackerRoles(fields);
+      if (query.due)
+        roles.due = dueDateField(fields, {
+          roleId: base.role?.fields.due,
+          dateProp: roles.repeat?.dateField,
+          fallback: !!base.template,
+        });
       const tests: ((row: RowAccess) => boolean)[] = [rowFilter(query, fields, roles, today, seen.rowsOf)];
       if (query.parent !== undefined)
         tests.push(await relationTest(seen, base, fields, 'parent', query.parent, today));
@@ -510,8 +525,8 @@ export async function findRows(seen: Seen, query: RowsInput, access: AccessOf): 
         tests.push(await relationTest(seen, base, fields, 'project', query.project, today));
       if (query.label !== null) tests.push(labelTest(fields, query.label));
       if (query.title !== null) {
-        const title = fold(query.title);
-        tests.push((row) => fold(row.title) === title);
+        const title = foldSearchText(query.title);
+        tests.push((row) => foldSearchText(row.title) === title);
       }
       let statusId: string | null = null;
       if (query.statusSince !== null) {
@@ -536,52 +551,87 @@ export async function findRows(seen: Seen, query: RowsInput, access: AccessOf): 
         }
         if (query.text && !textMatch(row, fields, query.text)) {
           const body = (await seen.world.text(base.id, r.id)).body ?? '';
-          if (!body.toLocaleLowerCase().includes(query.text.toLocaleLowerCase())) continue;
+          if (!foldSearchText(body).includes(foldSearchText(query.text))) continue;
         }
         here.push({ ...row, at });
       }
       found.push(...sortRows(here, roles).map((r) => r.at));
     }
-    const start = cursorStart(found, query.cursor);
+    const start = cursorStart(found, previous);
     const rows = found.slice(start, start + query.limit);
     const end = start + rows.length;
-    return { rows, count: found.length, next: end < found.length ? cursorText(end, rows.at(-1)?.id) : null };
+    const next =
+      end < found.length ? cursorText(end, rows.at(-1)!, previous?.scope ?? (await scope())) : null;
+    return { rows, count: found.length, next };
   } catch (error) {
     throw asRefusal(error);
   }
 }
 
-/**
- * The cursor of the next page: `<place>:<id of the last row, base64url of its UTF-8>`. A row's id is the name of its
- * note and may hold any letter, space or sign; encoded, it fits the cursor's shape. An id too long for it is left
- * out: the page then goes on from the place.
- */
-function cursorText(end: number, lastId: string | undefined): string {
-  const id = lastId === undefined ? '' : toB64u(utf8(lastId));
-  return `${end}:${id.length <= CURSOR_ID_MAX ? id : ''}`;
+// The scope excludes the page size. The same query may request fewer rows on the next page.
+function rowsScope(query: RowsInput, baseIds: string[]): Promise<string> {
+  const { cursor, limit, ...filters } = query;
+  const where = Object.entries(query.where)
+    .map(([name, value]) => {
+      const any = Array.isArray(value) ? value : [value];
+      return stableJson([fold(name), [...new Set(any.map(stableJson))].sort()]);
+    })
+    .sort();
+  return sha256Hex(
+    stableJson({
+      ...filters,
+      base: query.base ? baseIds[0] : null,
+      baseIds,
+      where,
+      text: query.text && foldSearchText(query.text),
+      title: query.title && foldSearchText(query.title),
+      label: query.label && fold(query.label),
+    }),
+  );
 }
 
-/** The id of the last row a cursor names; `null` — none, or not one this build wrote. */
-function cursorId(text: string): string | null {
-  const bytes = text ? fromB64u(text) : null;
-  if (!bytes) return null;
+interface PageCursor {
+  end: number;
+  scope: string;
+  baseId: string;
+  id: string;
+}
+
+function cursorText(end: number, last: RowAt, scope: string): string {
+  return `${end}:${toB64u(utf8(JSON.stringify([2, scope, last.baseId, last.id])))}`;
+}
+
+function readCursor(cursor: string, scope: string): PageCursor {
+  const [position, encoded] = cursor.split(':');
+  const bytes = fromB64u(encoded ?? '');
+  if (!bytes) throw restartCursor();
   try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    const data: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+    if (
+      Array.isArray(data) &&
+      data.length === 4 &&
+      data[0] === 2 &&
+      data[1] === scope &&
+      typeof data[2] === 'string' &&
+      typeof data[3] === 'string'
+    )
+      return { end: Number(position), scope, baseId: data[2], id: data[3] };
   } catch {
-    return null;
+    // An old cursor encodes only a raw row id. It cannot identify the query or distinguish namesakes.
   }
+  throw restartCursor();
 }
 
-/**
- * Where a page starts: after the row the previous page ended with, wherever it stands now (rows made or gone between
- * the calls move it), else at the place the cursor gives.
- */
-function cursorStart(found: readonly RowAt[], cursor: string | null): number {
-  if (cursor === null) return 0;
-  const at = cursor.indexOf(':');
-  const n = Number(cursor.slice(0, at));
-  const last = cursorId(cursor.slice(at + 1));
-  if (!last || found[n - 1]?.id === last) return Math.min(n, found.length);
-  const i = found.findIndex((r) => r.id === last);
-  return i >= 0 ? i + 1 : Math.min(n, found.length);
+/** Continue after the same row even if new rows precede it or another base has a row of the same id. */
+function cursorStart(found: readonly RowAt[], cursor: PageCursor | null): number {
+  if (!cursor) return 0;
+  const same = (r: RowAt | undefined) => r?.baseId === cursor.baseId && r.id === cursor.id;
+  if (same(found[cursor.end - 1])) return cursor.end;
+  const index = found.findIndex(same);
+  if (index < 0)
+    throw refuse(
+      'validation',
+      'the previous page no longer ends at a matching row; start again without cursor',
+    );
+  return index + 1;
 }

@@ -47,11 +47,13 @@ import {
   type UndoHistory,
 } from '../../core/actions/undo.ts';
 import { t } from '../../core/i18n/dict/actions.ts';
+import type { BubaStorage } from '../../core/storage/types.ts';
 import { GRID_MENU } from '../../core/layout/grid-events.ts';
 import { isTypingTarget } from '../../core/tags/keys.ts';
 import { coreSetting } from '../../platform/core-settings.ts';
 import { ownTitle } from '../../platform/menu-title.ts';
 import {
+  applyRatingStep,
   filesIn,
   recordFixed,
   recreateStep,
@@ -224,6 +226,23 @@ async function act(plugin: Plugin, history: UndoHistory, kind: Kind): Promise<vo
   if (step.kind === 'fixed') {
     // A stop is only on the undo stack: said once and taken off, so the next press goes on.
     if (history.takeUndo(step)) new Notice(t('cannotUndo'), 10000);
+    return;
+  }
+  if (step.kind === 'rating') {
+    const storage = (plugin as Plugin & { storage?: BubaStorage }).storage;
+    if (!storage) return;
+    try {
+      const applied = await applyRatingStep(app, storage, step, kind, () => peek(history, kind) === step);
+      if (!(kind === 'undo' ? history.takeUndo(step) : history.takeRedo(step))) return;
+      if (applied) {
+        if (kind === 'undo') history.undone(step);
+        else history.redone(step);
+      }
+      new Notice(applied ? outcomeHead(kind, step, { done: step.ops.length }) : t('ratingsChanged'));
+    } catch (error) {
+      console.error('Buba: rating history failed', error);
+      new Notice(t(kind === 'undo' ? 'undoFailed' : 'redoFailed'));
+    }
     return;
   }
   if (kind === 'undo' && !(await confirmUndo(app, step))) return;

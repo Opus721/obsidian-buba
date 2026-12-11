@@ -33,6 +33,7 @@ import {
   groupOf,
   parsePriority,
   statusLook,
+  statusOption,
   type StatusGroup,
   type StatusKind,
 } from '../../../core/bases/status.ts';
@@ -74,7 +75,7 @@ import { peopleOptions, type Person, type PersonKind } from '../../../core/bases
 import { peopleOrderRow, sortablePeople } from './people-directory.ts';
 import { addPerson, askNewPerson } from './people-add.ts';
 import { optionSetRows } from './option-set-menu.ts';
-import { optionsBySet, pickValue, reorderedRun } from '../../../core/bases/labels.ts';
+import { movedToSet, optionsBySet, pickValue, reorderedRun } from '../../../core/bases/labels.ts';
 import { moveItem } from '../../../core/bases/order.ts';
 import { makeSortable } from './drag.ts';
 import { renderIcon } from './icon.ts';
@@ -912,7 +913,14 @@ function inlineInput(
     if (start.kind !== 'text') one.type = start.kind;
     input = one;
   }
-  if (s.type === 'number') input.inputMode = 'decimal';
+  if (s.type === 'number') {
+    input.inputMode = 'decimal';
+    input.addEventListener('input', () => {
+      input.removeAttribute('aria-invalid');
+      input.removeAttribute('aria-description');
+      input.title = '';
+    });
+  }
   if (contact) input.addClass('mod-contact');
   // A phone's keyboard: the address one with «@», the digits one for a number to call.
   if (s.type === 'email') input.inputMode = 'email';
@@ -989,12 +997,22 @@ function inlineInput(
   const scope = new Scope(db.app.scope);
   scope.register([], 'Escape', (event) => {
     if (event?.isComposing) return;
-    void finish(!draftPanel || Platform.isPhone);
+    void finish(!draftPanel || Platform.isPhone, true);
     return false;
   });
   db.app.keymap.pushScope(scope);
-  const finish = async (commit: boolean) => {
+  const finish = async (commit: boolean, escape = false) => {
     if (finished) return;
+    const out = editOutcome(start, commit ? input.value : start.value, s.type, s.format);
+    if ('error' in out && !escape) {
+      const message = t(out.error);
+      if (input.title !== message) new Notice(message);
+      input.setAttribute('aria-invalid', 'true');
+      input.setAttribute('aria-description', message);
+      input.title = message;
+      if (input.isConnected && doc.activeElement !== input) input.focus({ preventScroll: true });
+      return;
+    }
     finished = true;
     observeWidth?.disconnect();
     doc.removeEventListener('pointerdown', outside, true);
@@ -1003,21 +1021,13 @@ function inlineInput(
     // The page draws after its asynchronous write (and its short pointer-dismiss interval). Keep the same box
     // through that interval: restoring padding while the input remains made the next property jump for a frame.
     if (!pageInputs.has(cell)) cell.removeClass('is-editing', 'is-lines-end');
-    if (commit) {
-      // Only a change is written: a click in and out never rewrites a time, a list or a text that is not a date.
-      const out = editOutcome(start, input.value, s.type, s.format);
-      if ('error' in out) {
-        new Notice(t(out.error), out.error === 'ambiguousNumber' ? 0 : undefined);
-        return done();
-      }
+    if (out.write) {
       try {
-        // Many links: what is typed is split into the list the note keeps («PR»).
-        if (out.write)
-          await db.write(
-            file,
-            prop,
-            s.type === 'url' && s.many && typeof out.value === 'string' ? splitLinks(out.value) : out.value,
-          );
+        await db.write(
+          file,
+          prop,
+          s.type === 'url' && s.many && typeof out.value === 'string' ? splitLinks(out.value) : out.value,
+        );
       } catch {
         // told by `write`; the cell is drawn again from the file below
       }
@@ -1071,7 +1081,7 @@ function inlineInput(
     }
     if (e.key === 'Escape') {
       e.stopPropagation();
-      void finish(!draftPanel || Platform.isPhone);
+      void finish(!draftPanel || Platform.isPhone, true);
     }
   });
   input.addEventListener('blur', () => void finish(true));
@@ -1082,6 +1092,11 @@ function addOption(db: Db, prop: string, name: string): boolean {
   if (db.structureRefused()) return false;
   const field = db.schema(prop);
   const options = field.options ?? [];
+  const existing = statusOption(options, name);
+  if (existing) {
+    new Notice(t('optionNameTaken', { name: existing.name }));
+    return false;
+  }
   if (!canAddOption(options.length)) {
     new Notice(t('optionsLimit', { count: OPTIONS_LIMIT }));
     return false;
@@ -1337,38 +1352,70 @@ export function openOptionEditor(
     name.focus();
     name.select();
   }, 30);
+  let currentName = o.name;
+  let renaming: Promise<boolean> | null = null;
+  const afterRename = (action: () => void) => {
+    if (renaming)
+      void renaming.then((ok) => {
+        if (ok) action();
+      });
+    else action();
+  };
   const currentOption = () => {
     if (db.structureRefused()) return null;
     const schema = db.schema(prop);
     if (schema.id !== initial.id || schema.type !== initial.type) return null;
-    const option = schema.options?.find((entry) => entry.name === o.name);
+    const option = schema.options?.find((entry) => entry.name === currentName);
     return option ? { schema, option } : null;
   };
-  const save = (mut: (option: SelectOption) => SelectOption) => {
-    const state = currentOption();
-    if (!state) return;
-    const { schema, option: current } = state;
-    const next = mut(current);
-    if (next === current) return;
-    db.saveSchema(prop, {
-      ...schema,
-      options: schema.options?.map((option) => (option === current ? next : option)),
+  const save = (mut: (option: SelectOption) => SelectOption) =>
+    afterRename(() => {
+      const state = currentOption();
+      if (!state) return;
+      const { schema, option: current } = state;
+      const next = mut(current);
+      if (next === current) return;
+      db.saveSchema(prop, {
+        ...schema,
+        options: schema.options?.map((option) => (option === current ? next : option)),
+      });
+      changed();
     });
-    changed();
-  };
   //                                                                                                                                         
   //                                                                                                
   name.addEventListener('change', () => {
     const next = name.value.trim();
-    if (!next || next === o.name || !currentOption()) return;
-    const old = o.name;
-    const run = renameOption(db, prop, old, next);
-    void run.then(changed);
+    const state = currentOption();
+    if (!state || !next || next === currentName || renaming) return;
+    const existing = statusOption(state.schema.options, next);
+    if (existing && existing !== state.option && existing.name !== next) {
+      new Notice(t('optionNameTaken', { name: existing.name }));
+      name.value = currentName;
+      return;
+    }
+    name.disabled = true;
+    renaming = renameOption(db, prop, currentName, next)
+      .then((ok) => {
+        if (ok) currentName = next;
+        return ok;
+      })
+      .catch((error: unknown) => {
+        console.error('Buba: option rename failed', error);
+        new Notice(t('saveFailed'));
+        return false;
+      });
+    void renaming.then((ok) => {
+      renaming = null;
+      name.disabled = false;
+      name.value = currentName;
+      if (ok) changed();
+    });
   });
   menuRow(pop.el, { icon: 'trash-2', label: t('deleteOption'), danger: true }, () => {
     pop.close();
-    if (!currentOption()) return;
-    void deleteOption(db, prop, o.name).then(changed);
+    afterRename(() => {
+      if (currentOption()) void deleteOption(db, prop, currentName).then(changed);
+    });
   });
   // A status option belongs to a group; "Incoming", "Backlog" and "Cancelled" are looks within "Not started" and
   // "Done".
@@ -1398,10 +1445,15 @@ export function openOptionEditor(
       if (icon) statusMark(icon, statusLook({ ...o, group: l.group, kind: l.kind }), o.color);
     }
   }
-  optionSetRows(db, pop.el, prop, o, () => {
-    changed();
-    pop.close();
-  });
+  optionSetRows(initial, pop.el, o, (set) =>
+    afterRename(() => {
+      const state = currentOption();
+      if (!state || (set && !state.schema.optionSets?.some((s) => s.name === set))) return;
+      db.saveSchema(prop, movedToSet(state.schema, currentName, set));
+      changed();
+      pop.close();
+    }),
+  );
   pop.el.createDiv({ cls: 'buba-base-pop-section', text: t('color') });
   //                                                                                                                
   // on the color it reads as, a stored hex on itself.
@@ -1421,19 +1473,21 @@ export function openOptionEditor(
       setOptionColor(sw, c);
     }
   }
-  menuRow(pop.el, { icon: 'palette', label: t('customColor'), arrow: true }, () => {
-    const state = currentOption();
-    if (!state) return;
-    openBaseColorPicker(db.app, anchor, t('color'), state.option.color, (value) => {
-      const color = value ?? 'default';
-      save((option) =>
-        option.color === color || (value !== null && optionColorCss(option.color) === value)
-          ? option
-          : { ...option, color },
-      );
-    });
-    pop.close();
-  });
+  menuRow(pop.el, { icon: 'palette', label: t('customColor'), arrow: true }, () =>
+    afterRename(() => {
+      const state = currentOption();
+      if (!state) return;
+      openBaseColorPicker(db.app, anchor, t('color'), state.option.color, (value) => {
+        const color = value ?? 'default';
+        save((option) =>
+          option.color === color || (value !== null && optionColorCss(option.color) === value)
+            ? option
+            : { ...option, color },
+        );
+      });
+      pop.close();
+    }),
+  );
 }
 
 /** Panel of a files field: list with open and delete, "Add a file", "Download all". */

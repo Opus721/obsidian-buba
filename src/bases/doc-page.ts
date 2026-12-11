@@ -28,7 +28,7 @@ import {
   selectionRect,
 } from '../platform/bases/ui/comments.ts';
 import { openChildBaseMenu } from './embed-menu.ts';
-import { attachmentTabs, openAttachment, saveAsAttachments } from '../platform/bases/ui/files.ts';
+import { attachmentTabs, openAttachment, savePageFiles } from '../platform/bases/ui/files.ts';
 import { openIconPicker, renderIcon } from '../platform/bases/ui/icon.ts';
 import { keepFieldAboveKeyboard, phoneTitleTap, selectPageTitle } from '../platform/bases/ui/keyboard.ts';
 import { NoteBody } from './note-body.ts';
@@ -147,7 +147,8 @@ export class DocPage extends Component {
         file: () => this.#file,
         textArea: () => this.root.querySelector<HTMLElement>('.buba-base-page-tab-body'),
         refused: () => false,
-        save: (files) => saveAsAttachments(this.app, this.#file, files),
+        pasteFiles: true,
+        save: (files) => savePageFiles(this.service.store, this.#file, files),
       }),
     );
     if (this.#threadsHost()) {
@@ -234,6 +235,7 @@ export class DocPage extends Component {
     this.#discussion(discussion);
     const body = doc.createDiv({ cls: 'buba-base-page-tab-body' });
     this.#text?.mount(body);
+    doc.createDiv({ cls: 'buba-doc-body-children' });
     this.#children();
   }
 
@@ -260,6 +262,21 @@ export class DocPage extends Component {
     const el = this.#insideEl;
     if (!el) return;
     const shown = this.#inside();
+    const body = this.root.querySelector<HTMLElement>('.buba-doc-body-children');
+    if (body) {
+      const cache = this.app.metadataCache.getFileCache(this.#file);
+      const linked = new Set(
+        [...(cache?.links ?? []), ...(cache?.embeds ?? [])].map(
+          (ref) =>
+            this.app.metadataCache.getFirstLinkpathDest(ref.link.split('#')[0]!, this.#file.path)?.path,
+        ),
+      );
+      this.#drawInside(
+        body,
+        shown.filter((child) => !linked.has(this.service.fileOf(child.entry)?.path)),
+        false,
+      );
+    }
     el.toggle(shown.length > 0);
     el.querySelector('.buba-doc-inside-count')?.setText(shown.length ? String(shown.length) : '');
     if (!shown.length) this.#insidePop?.close();
@@ -280,11 +297,20 @@ export class DocPage extends Component {
     this.#drawInside(pop.el, this.#inside());
   }
 
-  #drawInside(el: HTMLElement, shown: readonly SectionNode[]): void {
+  #drawInside(el: HTMLElement, shown: readonly SectionNode[], menu = true): void {
     el.empty();
-    el.createDiv({ cls: 'buba-base-pop-section', text: t('pagesInside') });
+    if (menu) el.createDiv({ cls: 'buba-base-pop-section', text: t('pagesInside') });
     for (const c of shown) {
-      const row = el.createDiv({ cls: 'buba-doc-child', attr: { 'data-id': c.entry.id } });
+      const row = el.createDiv({
+        cls: 'buba-doc-child',
+        attr: { 'data-id': c.entry.id, role: 'link', tabindex: 0 },
+      });
+      row.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && e.target === row) {
+          e.preventDefault();
+          row.click();
+        }
+      });
       const childFile = this.service.fileOf(c.entry);
       if (childFile) row.dataset.bubaOpen = childFile.path;
       renderIcon(
@@ -307,13 +333,21 @@ export class DocPage extends Component {
       if (c.entry.kind === 'base') {
         const more = row.createSpan({
           cls: 'buba-doc-child-more clickable-icon',
-          attr: { 'aria-label': t('more') },
+          attr: { 'aria-label': t('more'), role: 'button', tabindex: 0 },
         });
         setIcon(more, 'more-horizontal');
+        more.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            e.stopPropagation();
+            more.click();
+          }
+        });
         more.addEventListener('click', (e) => {
           e.stopPropagation();
           this.#insidePop?.close();
-          if (this.#insideEl) openChildBaseMenu(this.app, this.#insideEl, c.entry.id);
+          const anchor = menu ? this.#insideEl : more;
+          if (anchor) openChildBaseMenu(this.app, anchor, c.entry.id);
         });
       }
     }

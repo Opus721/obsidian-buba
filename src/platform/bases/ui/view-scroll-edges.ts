@@ -20,7 +20,8 @@ export function watchBaseViewEdges(scroller: HTMLElement, content: HTMLElement, 
   };
 
   const update = (): void => {
-    rtl = scroller.win.getComputedStyle(scroller).direction === 'rtl';
+    const style = scroller.win.getComputedStyle(scroller);
+    rtl = style.direction === 'rtl';
     // Split WebView panes reserve the part of the sidebar gutter that the overlay scrollbar does not reserve.
     if (strip) {
       const owner = scroller.hasClass('has-native-pan') ? scroller : viewport;
@@ -40,15 +41,22 @@ export function watchBaseViewEdges(scroller: HTMLElement, content: HTMLElement, 
     const blockEnd = strip && end > 0 ? Math.max(8, nativeX) : 0;
     const height = Math.max(0, viewport.clientHeight - blockEnd);
     const top = viewport.offsetTop;
-    const left = strip ? scroller.offsetLeft + scroller.clientLeft : viewport.clientLeft;
-    const next = `${top},${left},${height},${clientWidth},${fixed}`;
+    // Chromium can paint content into a stable gutter while the vertical scrollbar is absent.
+    // The fade covers that paint. When a track is active it ends at the client area as before.
+    const emptyGutter =
+      !strip && style.overflowY !== 'scroll' && scroller.scrollHeight <= scroller.clientHeight;
+    const borderLeft = parseFloat(style.borderLeftWidth) || 0;
+    const borderRight = parseFloat(style.borderRightWidth) || 0;
+    const width = emptyGutter ? scroller.offsetWidth - borderLeft - borderRight : clientWidth;
+    const left = scroller.offsetLeft + (emptyGutter ? borderLeft : scroller.clientLeft);
+    const next = `${top},${left},${height},${width},${fixed}`;
     if (next !== previous) {
       previous = next;
       overlay.setCssProps({
         '--buba-base-edge-top': `${top}px`,
         '--buba-base-edge-height': `${height}px`,
         '--buba-base-edge-left': `${left}px`,
-        '--buba-base-edge-width': `${clientWidth}px`,
+        '--buba-base-edge-width': `${width}px`,
         '--buba-base-edge-frozen': `${fixed}px`,
       });
     }

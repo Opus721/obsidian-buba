@@ -1,6 +1,14 @@
 // Reading and writing `.base` files directly, for what the Bases API does not offer: the views of a base that
 // is not open (a row of another base opened through a relation) and adding a view of the module's type.
-import { parseYaml, stringifyYaml, type App, type TextFileView, type TFile } from 'obsidian';
+import {
+  parseYaml,
+  stringifyYaml,
+  type App,
+  type TextFileView,
+  TFile,
+  type TAbstractFile,
+  type Plugin,
+} from 'obsidian';
 import { sameValue } from '../../core/bases/backup.ts';
 import { fullProp } from '../../core/bases/fields.ts';
 import { BASES_DIR, collectionRoots, showsBase } from '../../core/bases/paths.ts';
@@ -164,6 +172,111 @@ export function freeViewName(names: readonly string[], name: string): string {
   return out;
 }
 
+type TabView = Record<string, unknown>;
+export type TabAction = 'rename' | 'duplicate' | 'delete';
+
+export interface TabChange {
+  at: number;
+  before: TabView[];
+  after: TabView[];
+  oldNames: unknown[];
+  newNames: unknown[];
+  select: string;
+}
+
+/** A tab's edited name and its menu action are committed against the same current view, in one file edit. */
+export async function changeTab(
+  app: App,
+  file: TFile,
+  at: ViewAt,
+  name: string,
+  action: TabAction,
+  copyLabel: (name: string) => string,
+  allowed: () => boolean,
+): Promise<TabChange | null> {
+  let change: TabChange | null = null;
+  await processBase(app, file, (text) => {
+    const yaml = asObject(parseYaml(text));
+    if (
+      !Array.isArray(yaml.views) ||
+      !allowed() ||
+      app.vault.getFileByPath(file.path) !== file ||
+      openBaseViews(app, new Set([file.path])).some((v) => !sameBaseContent(v.getViewData(), text))
+    )
+      return text;
+    const views = yaml.views.map(asObject);
+    const view = views[viewPlace(views, at)];
+    if (!view || (view.locked === true && (action !== 'duplicate' || name !== at.name))) return text;
+    const names = views.map((v) => v.name);
+    if (name !== at.name && names.includes(name)) return text;
+    const renamed = { ...view, name };
+    let after: TabView[];
+    let select: string;
+    if (action === 'duplicate') {
+      select = freeViewName(
+        names.filter((n): n is string => typeof n === 'string').concat(name),
+        copyLabel(name),
+      );
+      after = [renamed, { ...renamed, name: select }];
+    } else if (action === 'delete') {
+      if (views.length < 2) return text;
+      select = String(views[at.index === 0 ? 1 : 0]!.name);
+      after = [];
+    } else {
+      if (name === at.name) return text;
+      select = name;
+      after = [renamed];
+    }
+    views.splice(at.index, 1, ...after);
+    change = {
+      at: at.index,
+      before: [view],
+      after,
+      oldNames: names,
+      newNames: views.map((v) => v.name),
+      select,
+    };
+    return stringifyYaml({ ...yaml, views });
+  });
+  return change;
+}
+
+/** Replay just the affected tabs. A changed position, renamed tab, edited copy or stale editor refuses the replay. */
+export async function replayTab(
+  app: App,
+  file: TFile,
+  change: TabChange,
+  undo: boolean,
+  allowed: () => boolean,
+): Promise<boolean> {
+  let applied = false;
+  await processBase(app, file, (text) => {
+    if (
+      !allowed() ||
+      app.vault.getFileByPath(file.path) !== file ||
+      openBaseViews(app, new Set([file.path])).some((v) => !sameBaseContent(v.getViewData(), text))
+    )
+      return text;
+    const yaml = asObject(parseYaml(text));
+    if (!Array.isArray(yaml.views)) return text;
+    const views = yaml.views.map(asObject);
+    const expected = undo ? change.after : change.before;
+    const next = undo ? change.before : change.after;
+    if (
+      !sameValue(
+        views.map((v) => v.name),
+        undo ? change.newNames : change.oldNames,
+      ) ||
+      !sameValue(views.slice(change.at, change.at + expected.length), expected)
+    )
+      return text;
+    views.splice(change.at, expected.length, ...next);
+    applied = true;
+    return stringifyYaml({ ...yaml, views });
+  });
+  return applied;
+}
+
 /** Renames the view at `at` of a `.base` file. */
 export async function renameView(app: App, file: TFile, at: ViewAt, to: string): Promise<void> {
   await editViews(app, file, (views) => renamedView(views, at, to));
@@ -211,6 +324,57 @@ export async function renamePropInFile(app: App, file: TFile, from: string, to: 
   );
 }
 
+interface ViewFiles {
+  files?: Set<TFile>;
+  texts: WeakMap<TFile, { mtime: number; size: number; read: Promise<string> }>;
+}
+
+const viewFiles = new WeakMap<App, ViewFiles>();
+
+/** Mass edits discover the files once and invalidate individual YAML reads on vault changes. */
+export function watchViewFiles(plugin: Plugin): void {
+  const { app } = plugin;
+  const index: ViewFiles = { texts: new WeakMap() };
+  viewFiles.set(app, index);
+  plugin.register(() => viewFiles.delete(app));
+  const changed = (file: TAbstractFile): void => {
+    if (file instanceof TFile) index.texts.delete(file);
+  };
+  plugin.registerEvent(app.vault.on('modify', changed));
+  plugin.registerEvent(
+    app.vault.on('create', (file) => {
+      if (file instanceof TFile && file.extension === 'base') index.files?.add(file);
+    }),
+  );
+  plugin.registerEvent(
+    app.vault.on('delete', (file) => {
+      if (file instanceof TFile) index.files?.delete(file);
+      else index.files = undefined;
+    }),
+  );
+  plugin.registerEvent(
+    app.vault.on('rename', (file, oldPath) => {
+      if (!(file instanceof TFile) || file.extension === 'base' || oldPath.endsWith('.base')) {
+        index.files = undefined;
+        changed(file);
+      }
+    }),
+  );
+}
+
+function viewText(app: App, file: TFile, index: ViewFiles | undefined): Promise<string> {
+  if (!index) return app.vault.cachedRead(file);
+  const { mtime, size } = file.stat;
+  const known = index.texts.get(file);
+  if (known && known.mtime === mtime && known.size === size) return known.read;
+  const read = app.vault.cachedRead(file);
+  index.texts.set(file, { mtime, size, read });
+  void read.catch(() => {
+    if (index.texts.get(file)?.read === read) index.texts.delete(file);
+  });
+  return read;
+}
+
 /**
  * Every `.base` file of the bases folder that shows the rows of `baseId` (core `showsBase`): the base's own file,
  * its views placed on pages (`tabs/here-…`, E6) and the tabs of row pages of other bases (C4). Copies kept for a
@@ -220,11 +384,15 @@ export async function renamePropInFile(app: App, file: TFile, from: string, to: 
 export async function filesShowing(app: App, baseId: string, root: string = BASES_DIR): Promise<TFile[]> {
   const roots = collectionRoots().map((r) => `${r.root}/`);
   const out: TFile[] = [];
-  for (const f of app.vault.getFiles()) {
+  const index = viewFiles.get(app);
+  const files = index
+    ? (index.files ??= new Set(app.vault.getFiles().filter((f) => f.extension === 'base')))
+    : app.vault.getFiles();
+  for (const f of files) {
     if (f.extension !== 'base' || !roots.some((r) => f.path.startsWith(r)) || f.path.includes('/migration/'))
       continue;
     // A view kept in a base of a newer Buba (a tab of its row page) is that Buba's: not followed by this one.
-    const text = await app.vault.cachedRead(f);
+    const text = await viewText(app, f, index);
     if (baseRefusalAt(app, f.path, 'view-write', text)) continue;
     if (showsBase(text, baseId, root)) out.push(f);
   }
@@ -379,6 +547,10 @@ export async function writeBaseYaml(
   yaml: Record<string, unknown>,
 ): Promise<void> {
   if (typeof to !== 'string') return void (await processBase(app, to, () => stringifyYaml(yaml)));
+  await createBaseYaml(app, to, yaml);
+}
+
+export async function createBaseYaml(app: App, to: string, yaml: Record<string, unknown>): Promise<TFile> {
   const formats = RowFormatLatches.of(app);
   await formats.commitReady();
   currentFormat(formats, to);
@@ -393,7 +565,7 @@ export async function writeBaseYaml(
   }
   currentFormat(formats, to);
   refuseBaseAt(app, to, 'view-write', stringifyYaml(yaml));
-  await app.vault.create(to, stringifyYaml(yaml));
+  return app.vault.create(to, stringifyYaml(yaml));
 }
 
 /** Moves the view at `at` to a new place among the tabs. */

@@ -6,7 +6,7 @@ import {
   type LinearHistorySource,
 } from '../../bases/log/line.ts';
 import { logDir, PART_MAX, PART_LAST, partName, splitForParts } from '../../bases/log/parts.ts';
-import { parseNumberText } from '../../bases/log/numbers.ts';
+import { NUMBER_KEY, parseNumberText } from '../../bases/log/numbers.ts';
 import { importTime } from './prepare.ts';
 import { attachImportRecord, IMPORT_DEVICE, word, ref, type ImportModel, type ImportRow } from './model.ts';
 import type { LinearImportInput, PreparedLinearObject } from './types.ts';
@@ -67,24 +67,28 @@ export function linearHistoryFiles(model: ImportModel, input: LinearImportInput)
     });
   }
   for (const base of model.bases.filter((base) => base.kind === 'tasks')) {
+    const prefixes = new Set([base.prefix!, ...(base.slots[NUMBER_KEY]?.prefixPast ?? [])]);
     const claimed = new Map<number, string>();
     const assignments: { row: string; n: number }[] = [];
     for (const row of model.rows.values()) {
-      if (row.base.id !== base.id || row.source.type !== 'Issue') continue;
+      if (row.source.type !== 'Issue') continue;
+      const currentBase = row.base.id === base.id;
       const now = Number(row.fm['buba-number']);
       const past = Array.isArray(row.source.node.previousIdentifiers)
         ? row.source.node.previousIdentifiers
         : [];
       const previous = [
         ...new Set(
-          past.flatMap((value) =>
-            typeof value === 'string' && parseNumberText(value) ? [parseNumberText(value)!.n] : [],
-          ),
+          past.flatMap((value) => {
+            const parsed = parseNumberText(word(value));
+            return parsed && prefixes.has(parsed.prefix) ? [parsed.n] : [];
+          }),
         ),
       ]
-        .filter((n) => n !== now)
+        .filter((n) => !currentBase || n !== now)
         .sort((a, b) => a - b);
-      for (const n of [...previous, now]) {
+      // The existing lookup follows a moved row's ID from its original team's log.
+      for (const n of currentBase ? [...previous, now] : previous) {
         if (!Number.isSafeInteger(n) || n <= 0) {
           fail('invalid-number-log', row.source);
           continue;
@@ -104,7 +108,8 @@ export function linearHistoryFiles(model: ImportModel, input: LinearImportInput)
         op: 'num.assign',
         ...assignment,
       });
-    const max = claimed.size ? Math.max(...claimed.keys()) : 0;
+    let max = 0;
+    for (const n of claimed.keys()) max = Math.max(max, n);
     add(base.id, {
       v: 1,
       at: new Date(clock).toISOString(),

@@ -5,6 +5,7 @@
 // rename, a move, a copy, a delete — where the vault sends deleted files — and the clean-up of a base's orphans.
 import {
   normalizePath,
+  Notice,
   parseYaml,
   stringifyYaml,
   TFile,
@@ -36,7 +37,7 @@ import {
   PARENT_KEY,
   type SectionEntry,
 } from '../../core/bases/pages.ts';
-import { BASES_DIR, basePaths, fieldPath, locate } from '../../core/bases/paths.ts';
+import { BASES_DIR, basePaths, fieldPath, locate, rowPath } from '../../core/bases/paths.ts';
 import { suggestPrefix, takenPrefixes } from '../../core/bases/base-role.ts';
 import { withoutNumber } from '../../core/bases/log/numbers.ts';
 import { isHerePath } from '../../core/bases/embed-here.ts';
@@ -66,6 +67,7 @@ import { NewerBase, type BasesStore } from './store.ts';
 import { newerAt } from './read-only.ts';
 import { newerTextAt } from './row-format.ts';
 import { removeEmptyFolder } from './empty-folder.ts';
+import { pageAttachmentCleanup, type PageFileReferences } from './page-files.ts';
 
 /** Events of a burst (Sync bringing many files) are told once. */
 const SETTLE_MS = 50;
@@ -90,6 +92,139 @@ function sameProperties(a: Frontmatter, b: Frontmatter): boolean {
     Object.keys(a).length === Object.keys(b).length &&
     Object.entries(a).every(([key, value]) => JSON.stringify(b[key]) === JSON.stringify(value))
   );
+}
+
+const renamingBases = new WeakSet<TFile>();
+
+/** Rename the title and its canonical file together, keeping wiki links and Markdown links to the base. */
+export async function renameBase(store: BasesStore, id: string, title: string): Promise<void> {
+  const next = title.replace(/[\r\n]+/g, ' ').trim();
+  const info = store.base(id);
+  if (!info || !next || next === info.name) return;
+  store.refuse(id, 'structure-write');
+  const app = store.app;
+  const dir = basePaths(id, store.root).dir;
+  const original = app.vault.getFileByPath(`${dir}/${baseFileName(info.name, id)}`);
+  const file = original ?? store.baseFile(id);
+  if (file && renamingBases.has(file)) throw new Error('Base rename in progress');
+  if (
+    !original &&
+    file &&
+    (file.parent?.children.filter((f) => f instanceof TFile && f.extension === 'base').length ?? 0) > 1
+  )
+    throw new Error('Ambiguous base file');
+  const want = baseFileName(next, id);
+  if (!file || file.name === want) {
+    await store.saveBase({ ...info, name: next });
+    return;
+  }
+  const old = file.path;
+  const target = normalizePath(`${dir}/${want}`);
+  // Obsidian can report a differently cased sibling as a different path on a case-insensitive disk.
+  const checkTarget = () => {
+    const taken = file.parent?.children.some(
+      (f) => f !== file && f.name.toLowerCase() === want.toLowerCase(),
+    );
+    if (taken) throw new Error(`File already exists: ${want}`);
+  };
+  checkTarget();
+  renamingBases.add(file);
+  try {
+    await store.saveBase({ ...info, name: next });
+    store.refuse(id, 'structure-write');
+    checkTarget();
+    await renameWithLinks(app, file, target);
+  } catch (error) {
+    // The rename was refused before moving the file. Restore just its title if it still belongs to this edit.
+    const current = store.base(id);
+    if (current?.name === next && app.vault.getFileByPath(old) === file)
+      await store.saveBase({ ...current, name: info.name });
+    throw error;
+  } finally {
+    renamingBases.delete(file);
+  }
+}
+
+/**
+ * `vault.rename` and every link to the file rewritten to the new path, whatever Obsidian's link setting: wiki
+ * links and embeds, and Markdown links `[text](…/Name.base)`, which keep their form and text (review 5, S3).
+ */
+async function renameWithLinks(app: App, file: TFile, target: string): Promise<void> {
+  const old = file.path;
+  const links = linksTo(app, file);
+  const to = target.endsWith('.md') ? target.slice(0, -3) : target;
+  const changed = new Map<TFile, { before: string; after: string }>();
+  try {
+    await app.vault.rename(file, target);
+    for (const [source, paths] of links) {
+      const f = app.vault.getFileByPath(source);
+      if (!f || f.extension !== 'md' || newerAt(app, f.path) !== null) continue;
+      await app.vault.process(f, (before) => {
+        if (newerTextAt(app, f.path, before)) return before;
+        const after = rewriteMdLinks(
+          rewriteLinks(before, (path, label) => (paths.has(path) ? [to, label] : null)),
+          (path) => (paths.has(path) ? target : null),
+        );
+        if (after !== before) changed.set(f, { before, after });
+        return after;
+      });
+    }
+  } catch (error) {
+    if (file.path !== old) {
+      try {
+        const occupied = app.vault.getFileByPath(old);
+        if (
+          (occupied && occupied !== file) ||
+          app.vault.getFileByPath(target) !== file ||
+          newerAt(app, file.path) !== null
+        )
+          throw new Error('Base file changed during rename');
+        await app.vault.rename(file, old);
+      } catch {
+        // Another note or a lock now owns this location. Leave all current files alone and name the affected links.
+        new Notice(t('renameBaseCheckLinks', { paths: [old, target, ...links.keys()].join('\n') }), 0);
+        throw error;
+      }
+    }
+    const kept: string[] = [];
+    for (const [f, edit] of changed) {
+      try {
+        if (app.vault.getFileByPath(f.path) !== f || newerAt(app, f.path) !== null) {
+          kept.push(f.path);
+          continue;
+        }
+        await app.vault.process(f, (actual) => {
+          if (actual === edit.before) return actual;
+          if (actual === edit.after && !newerTextAt(app, f.path, actual)) return edit.before;
+          kept.push(f.path);
+          return actual;
+        });
+      } catch {
+        kept.push(f.path);
+      }
+    }
+    if (kept.length) new Notice(t('renameBaseCheckLinks', { paths: kept.join('\n') }), 0);
+    throw error;
+  }
+}
+
+/** Notes linking to `file`, with each link path as written there. */
+function linksTo(app: App, file: TFile): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
+  const { metadataCache } = app;
+  for (const [source, dests] of Object.entries(metadataCache.resolvedLinks)) {
+    if (!dests[file.path]) continue;
+    const from = app.vault.getFileByPath(source);
+    if (!from) continue;
+    const cache = metadataCache.getFileCache(from);
+    const paths = new Set<string>();
+    for (const ref of [...(cache?.links ?? []), ...(cache?.embeds ?? [])]) {
+      const path = getLinkpath(ref.link).trim();
+      if (metadataCache.getFirstLinkpathDest(path, source) === file) paths.add(path);
+    }
+    if (paths.size) out.set(source, paths);
+  }
+  return out;
 }
 
 export class SectionService {
@@ -257,22 +392,24 @@ export class SectionService {
         filesDirs.push(d);
       }
     const schema: SchemaFile[] = [];
+    const schemaTexts = new Map<string, string>();
     const schemaRoot = this.app.vault.getAbstractFileByPath(paths.schema);
     if (schemaRoot instanceof TFolder)
       for (const f of schemaRoot.children) {
         if (!(f instanceof TFile) || f.extension !== 'json') continue;
+        const contents = await this.app.vault.read(f);
         let raw: unknown;
         try {
-          raw = JSON.parse(await this.app.vault.cachedRead(f));
+          raw = JSON.parse(contents);
         } catch {
           raw = undefined;
         }
+        schemaTexts.set(f.basename, contents);
         schema.push({ fieldId: f.basename, raw, bytes: f.stat.size });
       }
-    return [
-      ...findOrphans(rowIds, filesDirs, schema, (b, f) => this.store.fieldById(b, f), baseId),
-      ...this.#strays(baseId),
-    ];
+    const orphans = findOrphans(rowIds, filesDirs, schema, (b, f) => this.store.fieldById(b, f), baseId);
+    for (const o of orphans) if (o.kind === 'schema') o.schemaText = schemaTexts.get(o.id);
+    return [...orphans, ...this.#strays(baseId)];
   }
 
   /**
@@ -317,23 +454,64 @@ export class SectionService {
                                                                                                                    
                                                                                                
    */
-  async cleanUp(baseId: string, orphans: readonly Orphan[]): Promise<void> {
+  async cleanUp(
+    baseId: string,
+    shown: readonly Orphan[],
+    lostFiles: () => readonly Orphan[] = () => [],
+  ): Promise<Orphan[]> {
     this.store.refuse(baseId, 'structure-write');
-    for (const o of orphans) {
+    const removed: Orphan[] = [];
+    for (const o of shown) {
+      const current = o.kind === 'file' ? lostFiles() : await this.orphans(baseId);
+      if (
+        !current.some(
+          (c) =>
+            c.kind === o.kind &&
+            c.id === o.id &&
+            c.path === o.path &&
+            c.reason === o.reason &&
+            c.prop === o.prop &&
+            c.files === o.files &&
+            c.bytes === o.bytes,
+        )
+      )
+        continue;
       const path =
-        o.kind === 'stray'
-          ? (o.path ?? '')
-          : o.kind === 'files'
-            ? `${basePaths(baseId).files}/${o.id}`
-            : fieldPath(baseId, o.id);
-      const f = path ? this.app.vault.getAbstractFileByPath(path) : null;
-      // Where the vault's «Deleted files» setting sends files, as the confirmation said (review 5B, R5B-8).
-      if (f) await this.#trash(f);
+        o.path ?? (o.kind === 'files' ? `${basePaths(baseId).files}/${o.id}` : fieldPath(baseId, o.id));
+      const f = this.app.vault.getAbstractFileByPath(path);
+      if (!f) continue;
+      if (o.kind === 'schema' && (!(f instanceof TFile) || (await this.app.vault.read(f)) !== o.schemaText))
+        continue;
+      if (o.kind === 'files' && (await this.app.vault.adapter.exists(rowPath(baseId, o.id)))) continue;
+      if (o.kind === 'stray' && !(await this.#emptyStray(f, o.files))) continue;
+      if (this.app.vault.getAbstractFileByPath(path) !== f) continue;
+      this.store.refuse(baseId, 'structure-write');
+      await this.#trash(f);
+      removed.push(o);
     }
     // A `files/` folder left with nothing in it goes too (review 5, S4); a row's next upload makes it again.
     const files = this.app.vault.getAbstractFileByPath(basePaths(baseId).files);
     if (files instanceof TFolder && !files.children.length)
       await removeEmptyFolder(this.app.vault.adapter, files.path);
+    return removed;
+  }
+
+  /** Obsidian's index may still show an empty placeholder after Sync has populated it. */
+  async #emptyStray(file: TAbstractFile, expectedFiles: number): Promise<boolean> {
+    const { adapter } = this.app.vault;
+    let count = 0;
+    const empty = async (path: string): Promise<boolean> => {
+      const stat = await adapter.stat(path);
+      if (!stat) return false;
+      if (stat.type === 'file') {
+        count++;
+        return path.endsWith('.base') && stat.size === 0;
+      }
+      const children = await adapter.list(path);
+      for (const child of [...children.files, ...children.folders]) if (!(await empty(child))) return false;
+      return true;
+    };
+    return (await empty(file.path)) && count === expectedFiles;
   }
 
   // ---------- writing ----------
@@ -459,6 +637,7 @@ export class SectionService {
     for (const [kind, info] of Object.entries(link) as [TemplateKind, BaseInfo][])
       if (info && !make.includes(kind)) existing[kind] = { id: info.id, fields: this.store.fields(info.id) };
     const plan = trackerPlan({
+      taskTemplate: make.length === 1 && make[0] === 'tasks' ? 'standalone' : 'linked',
       id,
       tabId: () => {
         const next = freshId('t', (x) => tabs.has(x));
@@ -491,12 +670,13 @@ export class SectionService {
     return out;
   }
 
-  async #embedIn(pageId: string, path: string): Promise<void> {
+  async #embedIn(pageId: string, ...paths: string[]): Promise<void> {
     const page = this.pageFile(pageId);
     if (!page) return;
     await this.app.vault.process(page, (text) => {
-      const embed = baseEmbed(path);
-      if (text.includes(embed)) return text;
+      const missing = [...new Set(paths.map(baseEmbed))].filter((embed) => !text.includes(embed));
+      if (!missing.length) return text;
+      const embed = missing.join('\n');
       const sep = text.endsWith('\n') || !text ? '' : '\n';
       return `${text}${sep}${embed}\n`;
     });
@@ -510,62 +690,7 @@ export class SectionService {
       if (file) await this.store.setTitle(file, next);
       return;
     }
-    const info = this.store.base(entry.id);
-    if (!info || !next || next === info.name) return;
-    await this.store.saveBase({ ...info, name: next });
-    const file = this.store.baseFile(entry.id);
-    if (!file) return;
-    const want = baseFileName(next, entry.id);
-    if (want === file.name) return;
-    const target = normalizePath(`${file.parent?.path ?? basePaths(entry.id).dir}/${want}`);
-    if (this.app.vault.getAbstractFileByPath(target)) return;
-    await this.#renameWithLinks(file, target);
-  }
-
-  /**
-   * `vault.rename` and every link to the file rewritten to the new path, whatever Obsidian's link setting: wiki
-   * links and embeds, and Markdown links `[text](…/Name.base)`, which keep their form and text (review 5, S3).
-   */
-  async #renameWithLinks(file: TFile, target: string): Promise<void> {
-    const links = this.#linksTo(file);
-    const old = file.path;
-    await this.app.vault.rename(file, target);
-    const to = target.endsWith('.md') ? target.slice(0, -3) : target;
-    for (const [source, paths] of links) {
-      const f = this.app.vault.getFileByPath(source === old ? target : source);
-      //                                                                                 
-      if (!f || f.extension !== 'md' || newerAt(this.app, f.path) !== null) continue;
-      try {
-        await this.app.vault.process(f, (text) => {
-          if (newerTextAt(this.app, f.path, text)) return text;
-          return rewriteMdLinks(
-            rewriteLinks(text, (path, label) => (paths.has(path) ? [to, label] : null)),
-            (path) => (paths.has(path) ? target : null),
-          );
-        });
-      } catch (error) {
-        console.error(`Buba: links in ${f.path} not rewritten to ${target}`, error);
-      }
-    }
-  }
-
-  /** Notes linking to `file`, with each link path as written there. */
-  #linksTo(file: TFile): Map<string, Set<string>> {
-    const out = new Map<string, Set<string>>();
-    const { metadataCache } = this.app;
-    for (const [source, dests] of Object.entries(metadataCache.resolvedLinks)) {
-      if (!dests[file.path]) continue;
-      const from = this.app.vault.getFileByPath(source);
-      if (!from) continue;
-      const cache = metadataCache.getFileCache(from);
-      const paths = new Set<string>();
-      for (const ref of [...(cache?.links ?? []), ...(cache?.embeds ?? [])]) {
-        const path = getLinkpath(ref.link).trim();
-        if (metadataCache.getFirstLinkpathDest(path, source) === file) paths.add(path);
-      }
-      if (paths.size) out.set(source, paths);
-    }
-    return out;
+    await renameBase(this.store, entry.id, next);
   }
 
   /** Sets an item's icon: a page's `icon`, a base's `icon` in base.json. */
@@ -618,33 +743,62 @@ export class SectionService {
     const next = { ...info };
     if (parent) next.parent = parent;
     else delete next.parent;
-    await this.store.saveBase(next);
-    // The base's embed follows it: out of the old page's text, at the end of the new one's.
     const file = this.store.baseFile(id);
-    if (!file) return;
-    if (node.entry.parent) await this.#unembed(node.entry.parent, file);
-    if (parent) await this.#embedIn(parent, file.path);
+    const oldPage = node.entry.parent ? this.pageFile(node.entry.parent) : null;
+    const embeds = oldPage ? this.#childEmbeds(oldPage, id) : [];
+    const paths = oldPage ? embeds.map((e) => e.file.path) : file ? [file.path] : [];
+    await this.store.saveBase(next);
+    try {
+      if (parent && paths.length) await this.#embedIn(parent, ...paths);
+    } catch (error) {
+      // The source still has its original contents. Restore just the parent if this move still owns it.
+      const current = this.store.base(id);
+      if (current && (current.parent ?? null) === parent) {
+        const restored = { ...current };
+        if (info.parent) restored.parent = info.parent;
+        else delete restored.parent;
+        await this.store.saveBase(restored);
+      }
+      throw error;
+    }
+    if (oldPage) await this.#removeEmbeds(oldPage, embeds);
   }
 
-  /** Takes the embeds of `file` out of a page's text; a line left empty by it goes too. */
-  async #unembed(pageId: string, file: TFile): Promise<void> {
-    const page = this.pageFile(pageId);
-    if (page) await this.#unembedWhere(page, (dest) => dest === file);
+  /** Use Obsidian's parsed embeds so code samples, prose links and unrelated inline content survive. */
+  #childEmbeds(page: TFile, baseId: string) {
+    const cache = this.app.metadataCache.getFileCache(page);
+    if (!cache) throw new Error(t('insertPlaceChanged'));
+    return (cache.embeds ?? []).flatMap((ref) => {
+      const file = this.app.metadataCache.getFirstLinkpathDest(ref.link.split('#')[0]!, page.path);
+      if (
+        !file ||
+        this.store.baseIdOf(file.path) !== baseId ||
+        (file !== this.store.baseFile(baseId) && !isHerePath(file.path))
+      )
+        return [];
+      return [{ from: ref.position.start.offset, to: ref.position.end.offset, original: ref.original, file }];
+    });
   }
 
-  async #unembedWhere(page: TFile, drop: (dest: TFile) => boolean): Promise<void> {
-    const { metadataCache } = this.app;
-    await this.app.vault.process(page, (text) =>
-      text.replace(
-        /^([^\n]*?)!\[\[([^\]|#\n]+)(?:[#|][^\]\n]*)?\]\]([^\n]*)(\n|$)/gm,
-        (all, before: string, link: string, after: string, end: string) => {
-          const dest = metadataCache.getFirstLinkpathDest(link.trim(), page.path);
-          if (!dest || !drop(dest)) return all;
-          const rest = `${before}${after}`;
-          return rest.trim() ? `${rest}${end}` : '';
-        },
-      ),
-    );
+  async #removeEmbeds(page: TFile, embeds: { from: number; to: number; original: string }[]): Promise<void> {
+    if (!embeds.length) return;
+    await this.app.vault.process(page, (text) => {
+      for (const { from, to, original } of embeds) {
+        if (text.slice(from, to) !== original) throw new Error(t('insertPlaceChanged'));
+      }
+      for (const ref of [...embeds].sort((a, b) => b.from - a.from)) {
+        let { from, to } = ref;
+        const start = text.lastIndexOf('\n', from - 1) + 1;
+        const next = text.indexOf('\n', to);
+        const end = next < 0 ? text.length : next + 1;
+        if (!text.slice(start, from).trim() && !text.slice(to, end).trim()) {
+          from = start;
+          to = end;
+        }
+        text = text.slice(0, from) + text.slice(to);
+      }
+      return text;
+    });
   }
 
   /**
@@ -657,10 +811,7 @@ export class SectionService {
     const parent = this.store.base(baseId)?.parent;
     const page = parent ? this.pageFile(parent) : null;
     if (!page) return;
-    await this.#unembedWhere(page, (dest) => {
-      const at = locate(dest.path);
-      return at?.baseId === baseId && (at.kind === 'base' || isHerePath(dest.path));
-    });
+    await this.#removeEmbeds(page, this.#childEmbeds(page, baseId));
   }
 
   /** A base inside a page shown inline (E7): its embed at the end of the page's text. */
@@ -1013,110 +1164,49 @@ export class SectionService {
   /**
    * Deletes the item and everything inside it — a page's note, a base's whole folder — to the trash the vault is
    * set to («Deleted files»).
-   * `progress` hears of a big base's files as they go.
+   * Progress advances once a whole item has reached the trash.
    */
-  async remove(entry: SectionEntry, progress?: (done: number, total: number) => void): Promise<void> {
+  async remove(
+    entry: SectionEntry,
+    progress?: (done: number, total: number) => void,
+    refs?: PageFileReferences,
+  ): Promise<string[]> {
+    const retained: string[] = [];
     const nodes = this.deletion(entry);
     for (const { entry } of nodes) if (entry.kind === 'base') this.store.refuse(entry.id, 'structure-write');
     //                                                                                                     
     const newer = this.#newerIn(nodes);
     if (newer) throw new NewerBase(newer);
-    const total = nodes.reduce(
-      (sum, n) => sum + (n.entry.kind === 'base' ? this.#baseFiles(n.entry.id).length : 1),
-      0,
-    );
-    const counter = { done: 0, total, progress };
-    for (const n of nodes) {
-      const path = n.entry.kind === 'page' ? pagePath(n.entry.id) : basePaths(n.entry.id).dir;
-      if (n.entry.kind === 'base' && (await this.#trashBig(n.entry.id, counter))) continue;
+    const targets = nodes.map(({ entry }) => ({
+      entry,
+      path: entry.kind === 'page' ? pagePath(entry.id) : basePaths(entry.id).dir,
+      count: entry.kind === 'page' ? 1 : this.#baseFiles(entry.id).length,
+    }));
+    for (const { entry, path } of targets) {
+      if (entry.kind !== 'base') continue;
+      const staging = `.buba-deleting/${entry.id}`;
+      if (await this.app.vault.adapter.exists(staging)) throw new Error(t('deleteStaged', { staging, path }));
+    }
+    const total = targets.reduce((sum, target) => sum + target.count, 0);
+    let done = 0;
+    for (const { entry, path, count } of targets) {
+      if (entry.kind === 'base') this.store.refuse(entry.id, 'structure-write');
       const f = this.app.vault.getAbstractFileByPath(path);
-      // A whole base folder in one piece, to a trash (`#trash`): the base is restored from there whole.
-      if (f) await this.#trash(f);
-      counter.done += n.entry.kind === 'base' ? 0 : 1;
-      const order = this.app.vault.getFileByPath(orderPath(n.entry.id));
-      if (order) await this.app.fileManager.trashFile(order);
-    }
-  }
-
-  /**
-   * A big base to the trash without freezing Obsidian (review 5, N3): moved into a hidden folder
-   * `DELETING_DIR/<id>` `DELETE_BATCH` files at a time with a pause between batches — Obsidian reads each move
-   * as a delete, as many at a time as it can bear — then that folder goes to the trash whole, so the base is
-   * restored from there in one piece. `false` for a small base, deleted as one folder.
-   */
-  async #trashBig(
-    baseId: string,
-    counter: { done: number; total: number; progress?: (d: number, t: number) => void },
-  ): Promise<boolean> {
-    const files = this.#baseFiles(baseId);
-    if (files.length < DELETE_BATCH_FROM) return false;
-    const { adapter } = this.app.vault;
-    const dir = basePaths(baseId).dir;
-    const staging = `${DELETING_DIR}/${baseId}`;
-    const made = new Set<string>();
-    const ensure = async (folder: string) => {
-      if (made.has(folder)) return;
-      const parts = folder.split('/');
-      for (let i = 1; i <= parts.length; i++) {
-        const at = parts.slice(0, i).join('/');
-        if (made.has(at)) continue;
-        if (!(await adapter.exists(at))) await adapter.mkdir(at);
-        made.add(at);
+      if (f) {
+        const clean =
+          entry.kind === 'page' && f instanceof TFile ? pageAttachmentCleanup(this.app, f, refs) : null;
+        await this.#trash(f);
+        const kept = await clean?.((file) => this.#trash(file));
+        if (kept) retained.push(kept);
+        done += count;
+        progress?.(done, total);
       }
-    };
-    const move = async (all: readonly TFile[]) => {
-      for (let i = 0; i < all.length; i += DELETE_BATCH) {
-        const batch = all.slice(i, i + DELETE_BATCH);
-        const moves = batch.map((f) => ({ from: f.path, to: `${staging}${f.path.slice(dir.length)}` }));
-        for (const m of moves) await ensure(m.to.split('/').slice(0, -1).join('/'));
-        //                                                                                                       
-        //                                                                                                
-        await Promise.all(
-          moves.map((m) =>
-            adapter.rename(m.from, m.to).catch(async (error: unknown) => {
-              if (await adapter.exists(m.from)) throw error;
-            }),
-          ),
-        );
-        counter.done += batch.length;
-        counter.progress?.(counter.done, counter.total);
-        await new Promise((r) => window.setTimeout(r, DELETE_PAUSE_MS));
-      }
-    };
-    await move(files);
-    // Files that arrived while it ran (a row brought by Sync from the phone) follow, a few rounds at most.
-    for (let round = 0; round < LATE_ROUNDS; round++) {
-      // Obsidian's index may still list files moved by the last portion (the move goes around it): only files
-      // still on disk follow.
-      const listed = this.#baseFiles(baseId);
-      const there = await Promise.all(listed.map((f) => adapter.exists(f.path)));
-      const late = listed.filter((_, i) => there[i]);
-      if (!late.length) break;
-      await move(late);
+      const order = this.app.vault.getFileByPath(orderPath(entry.id));
+      if (order) await this.#trash(order);
     }
-    // The folders left are removed one by one, only while empty (data safety); a folder something still came into
-    // goes to the trash whole instead of being removed for good.
-    if (!(await removeEmptyFolders(adapter, dir))) {
-      const left = this.app.vault.getAbstractFileByPath(dir);
-      if (left) await this.#trash(left);
-    }
-    // The hidden folder is not a vault file, so `trashFile` cannot take it: the vault's setting is followed here.
-    if (trashOption(this.app) === 'local' || !(await adapter.trashSystem(staging)))
-      await adapter.trashLocal(staging);
-    const rest = await adapter.list(DELETING_DIR).catch(() => null);
-    if (rest && !rest.folders.length && !rest.files.length) await removeEmptyFolder(adapter, DELETING_DIR);
-    return true;
+    return retained;
   }
 }
-
-/** A base of this many files or more is deleted in batches (a small one goes to the trash as one folder). */
-const DELETE_BATCH_FROM = 500;
-const DELETE_BATCH = 100;
-const DELETE_PAUSE_MS = 120;
-/** The hidden folder a big base is gathered in on its way to the trash: Obsidian does not index it. */
-const DELETING_DIR = '.buba-deleting';
-/** Rounds of files that arrived in a big base while it was being moved to the trash. */
-const LATE_ROUNDS = 3;
 
 /**
  * Cosmetic cleanup under `dir`, deepest first, using only the verified empty-only operation. Unsupported adapters

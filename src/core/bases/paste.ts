@@ -3,11 +3,9 @@
 //                                                                                                             
 // same rules as «Rows from CSV» (`cellValue`) — numbers, checkboxes, options, dates, relations by a row's title —,
 // its control characters are cut out, and a text past the limits is refused whole, never cut. No `obsidian`.
-import { cellValue, DATE_RANGE_SEPARATOR, isYes, type ImportField, type ImportLink } from './csv-import.ts';
+import { cellValue, DATE_RANGE_SEPARATOR, type ImportField, type ImportLink } from './csv-import.ts';
 import type { Cell, Rect } from './cell-nav.ts';
 import { safeCell } from './export-cells.ts';
-import { strings as basesWords } from '../i18n/dict/bases.ts';
-import { strings as keysWords } from '../i18n/dict/bases-keys.ts';
 
 /** At most this many rows are pasted at once: a bigger text is refused with its numbers. */
 export const PASTE_ROWS_MAX = 500;
@@ -111,24 +109,6 @@ export interface PastePlan {
 
 const fold = (s: string): string => s.trim().toLocaleLowerCase();
 
-/** An unticked box as a table writes it, in every dictionary language; a word neither yes nor no does not fit. */
-const NO = new Set(
-  [
-    'no',
-    'false',
-    'n',
-    '0',
-    '-',
-    '✗',
-    '✕',
-    'unchecked',
-    ...Object.values(basesWords).map((d) => (d as Partial<Record<string, unknown>>).wordNo),
-    ...Object.values(keysWords).map((d) => (d as Partial<Record<string, unknown>>).wordFalse),
-  ]
-    .filter((w): w is string => typeof w === 'string' && !!w)
-    .map(fold),
-);
-
 /** What an emptied cell holds: an unticked box, an empty list, or nothing. */
 export function emptyValue(f: Pick<ImportField, 'type' | 'limit'>): unknown {
   if (f.type === 'checkbox') return false;
@@ -179,12 +159,6 @@ export function pastePlan(
     const end = f.type === 'date' && f.end ? { end: null as unknown } : {};
     if (!text) {
       plan.writes.push({ row, col, value: emptyValue(f), ...end });
-      return;
-    }
-    if (f.type === 'checkbox') {
-      if (isYes(text)) plan.writes.push({ row, col, value: true });
-      else if (NO.has(fold(text))) plan.writes.push({ row, col, value: false });
-      else plan.notFit++;
       return;
     }
     if (f.type === 'date') {

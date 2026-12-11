@@ -113,8 +113,8 @@ import { NoteBody } from './note-body.ts';
 import { BackStep, menuRow, Popover } from '../platform/bases/ui/popover.ts';
 import { deleteRows } from '../platform/bases/ui/row-delete.ts';
 import { moveRowsTo } from '../platform/bases/ui/row-move.ts';
-import { history } from '../platform/bases/ui/history.ts';
-import { duplicateRow } from '../platform/bases/row-duplicate.ts';
+import { historyOf } from '../platform/bases/ui/history.ts';
+import { duplicateInSourceOrder } from '../platform/bases/ui/drop-executor.ts';
 import { makeSortable } from '../platform/bases/ui/drag.ts';
 import { canOpenPropertyPanel, openPropertyPanel } from '../platform/bases/ui/field-panel.ts';
 import { pageFileDrops } from './page-drop.ts';
@@ -447,7 +447,7 @@ export class RowPage extends Component {
     };
     for (const type of ['pointerup', 'pointercancel'] as const)
       this.registerDomEvent(this.root.doc, type, release, { capture: true });
-    this.#dropFiles();
+    if (!Platform.isMobile) this.#dropFiles();
     // Files dropped on the text go into it at the drop point; with Ctrl, files are dragged out (C11).
     this.register(
       pageFileDrops({
@@ -455,6 +455,7 @@ export class RowPage extends Component {
         root: this.root,
         file: () => this.#file,
         refused: () => this.db.rowRefused(),
+        pasteImages: true,
         save: (files) => saveToRowFolder(this.db, this.#file, files),
         textArea: () =>
           this.root.querySelector('.buba-base-page-body')?.closest<HTMLElement>('.buba-base-page-tab-body') ??
@@ -496,12 +497,16 @@ export class RowPage extends Component {
                                                                          
    */
   #dropFiles(): void {
-    const target = (): string | null =>
-      this.db.baseLocked()
-        ? null
-        : (this.db
-            .knownProps()
-            .find((p) => this.db.schema(p).type === 'files' && !this.#layout.hidden.includes(p)) ?? null);
+    const target = (): string | null => {
+      if (this.db.baseLocked()) return null;
+      const values = this.root.querySelectorAll<HTMLElement>('.buba-base-page-hvalue, .buba-base-page-value');
+      for (const value of values) {
+        const prop = value.dataset.prop;
+        if (prop && value.closest('.buba-base-page') === this.root && this.db.schema(prop).type === 'files')
+          return prop;
+      }
+      return null;
+    };
     const inText = (e: DragEvent) =>
       isA(e.target, Element) && !!e.target.closest('.buba-base-page-body, .buba-base-page-tab-body');
     dropFrame(
@@ -513,7 +518,7 @@ export class RowPage extends Component {
       const prop = target();
       if (e.defaultPrevented || inText(e) || !prop) return;
       e.preventDefault();
-      takeDrop(this.db, this.#file, prop, e);
+      void takeDrop(this.db, this.#file, prop, e);
     });
   }
 
@@ -1217,10 +1222,7 @@ export class RowPage extends Component {
     if (this.db.rowRefused()) return;
     const store = this.db.store;
     try {
-      await history.batch(async (step) => {
-        const copy = await duplicateRow(this.app, store, this.#file);
-        step.record({ kind: 'create', app: this.app, store, file: copy });
-      });
+      await historyOf(store).batch((step) => duplicateInSourceOrder(store, this.#file, step));
       new Notice(t('rowDuplicated'));
     } catch (e) {
       new Notice(t('duplicateFailed', { error: String(e) }));
@@ -1711,7 +1713,7 @@ export class RowPage extends Component {
       const list = box.createDiv({ cls: 'buba-base-page-proplist' });
       for (const prop of props) {
         const row = list.createDiv({ cls: 'buba-base-page-prop' });
-        if (!Platform.isPhone && !this.db.structureLocked())
+        if (!Platform.isMobile && writable)
           setIcon(
             row.createSpan({ cls: 'buba-base-page-grip', attr: { 'aria-label': t('dragToMove') } }),
             'grip-vertical',
@@ -1722,7 +1724,7 @@ export class RowPage extends Component {
         this.#value(val, prop);
         this.#editable(val, prop);
       }
-      if (Platform.isPhone || props.length < 2 || !writable) continue;
+      if (Platform.isMobile || props.length < 2 || !writable) continue;
       makeSortable(list, {
         item: '.buba-base-page-prop',
         handle: '.buba-base-page-grip',
@@ -2032,7 +2034,7 @@ export class RowPage extends Component {
     const locked = this.db.baseLocked(this.db.store.baseIdOf(this.#file.path) ?? this.db.baseId);
     val.toggleClass('can-add-file', !locked && !files.length);
     val.parentElement?.toggleClass('is-files', files.length > 0 && val.hasClass('buba-base-page-value'));
-    if (!locked && !val.dataset.drop) {
+    if (!Platform.isMobile && !locked && !val.dataset.drop) {
       makeDropTarget(
         val.closest<HTMLElement>('.buba-base-page-hprop') ?? val,
         this.db,
@@ -2136,6 +2138,7 @@ export class RowPage extends Component {
         }
         this.root.win.requestAnimationFrame(() => this.#text?.revealQuote(quote));
       },
+      deferAttachments: true,
       attach: async (files) => (await saveToRowFolder(this.db, this.#file, files)).map((f) => f.path),
       openFile: (path) => {
         const f = this.app.vault.getFileByPath(path);

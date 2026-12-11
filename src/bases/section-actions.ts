@@ -110,11 +110,12 @@ function reveal(parent: string | null): void {
   if (parent) ctx?.expand(parent);
 }
 
-export async function newPage(parent: string | null): Promise<void> {
+export async function newPage(parent: string | null, insert?: (file: TFile) => boolean): Promise<void> {
   if (!ctx) return;
   try {
     const file = await ctx.service.createPage(parent, t('newPage'));
     reveal(parent);
+    if (insert && !insert(file)) return;
     await ctx.openPage(file, { focusTitle: true });
   } catch (error) {
     console.error('Buba: page not created', error);
@@ -164,7 +165,7 @@ async function makeBase(parent: string | null, choice: TemplateChoice): Promise<
       new Notice(t('createFailed', { error: String(error) }));
     }
   };
-  // Nothing of the tracker yet: tasks and projects bring all three; areas come alone.
+  // Only the project template needs companion bases.
   if (!others.length) return make(trackerSet(choice), {});
   // Some are there: link to them (making only what is missing), or make this base alone.
   const names = others.map((k) => there[k]!.name).join(', ');
@@ -292,11 +293,12 @@ export function askDelete(entry: SectionEntry, after?: () => void): void {
   confirm(app, heading, lines, t('deleteConfirm'), () => {
     const progress = progressNotice((done, total) => t('deleteProgress', { name, done, total }));
     service
-      .remove(entry, (done, total) => progress.step(done, total))
+      .remove(entry, (done, total) => progress.step(done, total), rowComments())
       .then(
-        () => {
+        (retained) => {
           progress.close();
           new Notice(t('itemDeleted', { name }));
+          if (retained.length) new Notice(t('pageFilesKept', { paths: retained.join(', ') }), 0);
           after?.();
         },
         (error: unknown) => {
@@ -386,7 +388,13 @@ export async function openCleanup(baseId: string): Promise<void> {
   const refusal = service.store.refusal(baseId, 'structure-write');
   if (refusal) return void new Notice(lockNotice(refusal));
   const waiting = lostFilesWait(app);
-  const orphans = [...(await service.orphans(baseId)), ...lostFiles(app, service, baseId)];
+  let orphans: Orphan[];
+  try {
+    orphans = [...(await service.orphans(baseId)), ...lostFiles(app, service, baseId)];
+  } catch (error) {
+    new Notice(t('deleteFailed', { error: String(error) }));
+    return;
+  }
   if (!orphans.length) {
     new Notice(waiting ? tc('cleanLostWaitNothing', { name }) : t('cleanNothing', { name }));
     return;
@@ -404,19 +412,17 @@ export async function openCleanup(baseId: string): Promise<void> {
     lines,
     t('cleanConfirm'),
     () => {
-      // Looked at again on confirm: a comment sent, a link written or a note brought by Sync while the dialog was open
-      // keeps its file. A lost file goes as the service sends a stray file, by its path: where the vault's «Deleted
-      // files» says, never for good, as the confirmation's line about the trash says.
-      const still = new Set(lostFiles(app, service, baseId).map((o) => o.path));
-      const trash = orphans
-        .filter((o) => o.kind !== 'file' || still.has(o.path))
-        .map((o) => (o.kind === 'file' ? { ...o, kind: 'stray' as const } : o));
-      const gone = orphansSize(trash);
-      const goneText = { files: t('filesCount', { count: gone.files }), size: size(gone.bytes) };
-      service.cleanUp(baseId, trash).then(
-        () => new Notice(t('cleanDone', goneText)),
-        (error: unknown) => new Notice(t('deleteFailed', { error: String(error) })),
-      );
+      service
+        .cleanUp(baseId, orphans, () => lostFiles(app, service, baseId))
+        .then(
+          (removed) => {
+            const gone = orphansSize(removed);
+            new Notice(
+              t('cleanDone', { files: t('filesCount', { count: gone.files }), size: size(gone.bytes) }),
+            );
+          },
+          (error: unknown) => new Notice(t('deleteFailed', { error: String(error) })),
+        );
     },
     list,
   );

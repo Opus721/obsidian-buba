@@ -145,6 +145,7 @@ function group(el: HTMLElement, title: string): HTMLElement {
 }
 
 function grip(row: HTMLElement): void {
+  if (Platform.isMobile) return;
   setIcon(
     row.createSpan({ cls: 'buba-base-drag-handle', attr: { 'aria-label': t('dragToMove') } }),
     'grip-vertical',
@@ -227,25 +228,26 @@ export function renderPageEditor(
         host.save(setPlace(host.layout(), prop, { kind: 'group', id: null })),
       ).addClass('buba-base-vis-pin', 'is-pinned');
     }
-    makeSortable(pinned, {
-      acceptDrop: (event) =>
-        pinned.contains(pinned.ownerDocument.elementFromPoint(event.clientX, event.clientY)),
-      item: '.buba-base-sort-row',
-      handle: '.buba-base-drag-handle',
-      onDrop: (from, to) => {
-        // The list shows only existing properties: indexes are taken back to the stored list.
-        const shown = placeProps(host.layout(), host.props()).heading;
-        const all = host.layout().heading;
-        host.save(
-          reorderPlace(
-            host.layout(),
-            { kind: 'heading' },
-            all.indexOf(shown[from]!),
-            all.indexOf(shown[to]!),
-          ),
-        );
-      },
-    });
+    if (!Platform.isMobile)
+      makeSortable(pinned, {
+        acceptDrop: (event) =>
+          pinned.contains(pinned.ownerDocument.elementFromPoint(event.clientX, event.clientY)),
+        item: '.buba-base-sort-row',
+        handle: '.buba-base-drag-handle',
+        onDrop: (from, to) => {
+          // The list shows only existing properties: indexes are taken back to the stored list.
+          const shown = placeProps(host.layout(), host.props()).heading;
+          const all = host.layout().heading;
+          host.save(
+            reorderPlace(
+              host.layout(),
+              { kind: 'heading' },
+              all.indexOf(shown[from]!),
+              all.indexOf(shown[to]!),
+            ),
+          );
+        },
+      });
   }
   const free = placed.groups.find((g) => g.group === null)?.props ?? [];
   const freeSection = el.createDiv({ cls: 'buba-page-prop-section' });
@@ -270,11 +272,12 @@ export function renderPageEditor(
     placeList(section, host, null, { kind: 'group', id: g.id }, list, true);
     propertyAction(section, host, g.id);
   }
-  connectPropertyGroups(panel, el, (prop, id, before) => {
-    const current = host.layout();
-    const next = moveGroupProperty(current, host.props(), prop, id, before);
-    if (next !== current) host.save(next);
-  });
+  if (!Platform.isMobile)
+    connectPropertyGroups(panel, el, (prop, id, before) => {
+      const current = host.layout();
+      const next = moveGroupProperty(current, host.props(), prop, id, before);
+      if (next !== current) host.save(next);
+    });
   menuRow(
     el,
     { icon: 'list-plus', label: t('pageNewGroup'), disabled: layout.groups.length >= GROUPS_MAX },
@@ -319,11 +322,12 @@ export function renderPageEditor(
   const tabItems = disclosure.createDiv({ cls: 'buba-page-tabs-items' });
   const tabs = tabItems.createDiv({ cls: 'buba-base-sort-list' });
   for (const tab of layout.tabs) tabRow(tabs, host, tab);
-  makeSortable(tabs, {
-    item: '.buba-base-sort-row',
-    handle: '.buba-base-drag-handle',
-    onDrop: (from, to) => host.save(moveTab(host.layout(), from, to)),
-  });
+  if (!Platform.isMobile)
+    makeSortable(tabs, {
+      item: '.buba-base-sort-row',
+      handle: '.buba-base-drag-handle',
+      onDrop: (from, to) => host.save(moveTab(host.layout(), from, to)),
+    });
   const addTab = pageEditorAction(
     tabItems,
     { icon: 'plus', label: t('pageAddTab'), disabled: layout.tabs.length >= TABS_MAX },
@@ -459,7 +463,7 @@ function placeList(
   for (const prop of props) {
     const row = list.createDiv({ cls: 'buba-base-pop-row buba-base-sort-row' });
     row.setAttribute('data-place-prop', prop);
-    if (sortable) {
+    if (sortable && !Platform.isMobile) {
       row.setAttribute('data-group-prop', prop);
       grip(row);
       const handle = row.querySelector<HTMLElement>('.buba-base-drag-handle')!;

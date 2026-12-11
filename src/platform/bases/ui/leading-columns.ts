@@ -5,9 +5,7 @@ import { LIST_PREVIEW_MAX, moreChipWidth } from '../../../core/bases/chip-fit.ts
 export function fitLeadingColumns(body: HTMLElement, configuredRight?: boolean): boolean {
   const width = body.clientWidth;
   if (!width) return false;
-  const rows = [
-    ...body.querySelectorAll<HTMLElement>(':scope > .buba-base-list-row.is-aligned:not(.buba-base-add)'),
-  ];
+  const rows = [...body.querySelectorAll<HTMLElement>(':scope > .buba-base-list-row.is-aligned')];
   if (!rows.length) return false;
   const style = body.win.getComputedStyle(rows[0]!);
   const gap = parseFloat(style.columnGap) || 0;

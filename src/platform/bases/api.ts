@@ -3,6 +3,7 @@
 // undocumented ones the prototype proved necessary (view tabs, the toolbar, property display names, the
 // in-memory `.base` save) are read through the narrow `…Internals` shapes below, each with a fallback, so a
 // change in Obsidian breaks one file and degrades to the documented behaviour instead of throwing.
+import { t } from '../../core/i18n/dict/bases.ts';
 import {
   BasesView,
   parseYaml,
@@ -118,6 +119,9 @@ interface OpenBaseEditor {
   lastSavedData?: string;
   data?: string;
   savePromise?: Promise<void> | null;
+  saving?: boolean;
+  saveAgain?: boolean;
+  save?(): Promise<void>;
   getViewData?(): string;
   setViewData?(data: string, clear: boolean): void;
 }
@@ -707,6 +711,38 @@ export abstract class BasesHostView extends BasesView {
     });
   }
 
+  protected viewOptions(keys: readonly string[], config = this.#config): Record<string, unknown> {
+    return Object.fromEntries(
+      keys.map((key) => [
+        key,
+        structuredClone(
+          (key === 'order' ? config?.order : key === 'groupBy' ? config?.groupBy : config?.get?.(key)) ??
+            null,
+        ),
+      ]),
+    );
+  }
+
+  protected replayViewOptions(
+    file: TFile,
+    at: ViewAt,
+    expected: Record<string, unknown>,
+    next: Record<string, unknown>,
+  ): Promise<boolean> {
+    return this.#replaySettings(file, at, (_query, config) => {
+      const keys = Object.keys(expected);
+      if (!sameValue(this.viewOptions(keys, config), expected)) return false;
+      for (const key of keys) {
+        const value = structuredClone(next[key]);
+        if (key === 'order') config.order = value ?? undefined;
+        else if (key === 'groupBy') config.groupBy = value as ConfigInternals['groupBy'];
+        else if (config.set) config.set(key, value);
+        else return false;
+      }
+      return sameValue(this.viewOptions(keys, config), next);
+    });
+  }
+
   protected replaySort(
     file: TFile,
     at: ViewAt,
@@ -752,8 +788,10 @@ export abstract class BasesHostView extends BasesView {
     for (const { view, text: live } of buffers) {
       // Another pane may have a pending edit. The owner may be dirty, but only over the disk revision it read.
       const saved = view === editor ? view.lastSavedData : live;
+      // TextFileView in Obsidian 1.15.1 serializes saves with two flags. A busy save is retryable.
+      if (view.saving === true || view.savePromise) throw new Error(t('viewSaveBusy'));
       if (
-        view.savePromise !== null ||
+        (view.savePromise !== null && !(view.saving === false && view.save)) ||
         !view.setViewData ||
         live === undefined ||
         saved === undefined ||
@@ -768,10 +806,13 @@ export abstract class BasesHostView extends BasesView {
     if (!draft || !target || !apply(draft, target)) return false;
     const next = draft.toString();
 
-    // Native TextFileView.save waits for savePromise. Hold its debounce while replacing the file atomically.
+    // Block the native debounced save with the contract the open TextFileView actually implements.
     let release!: () => void;
     const saving = new Promise<void>((resolve) => (release = resolve));
-    for (const { view } of buffers) view.savePromise = saving;
+    for (const { view } of buffers) {
+      if (view.savePromise === null) view.savePromise = saving;
+      else view.saving = true;
+    }
     const changed = new Error('The base changed while replaying a view setting');
     try {
       await this.app.vault.process(file, (text) => {
@@ -802,8 +843,16 @@ export abstract class BasesHostView extends BasesView {
       if (error === changed) return false;
       throw error;
     } finally {
-      for (const { view } of buffers) if (view.savePromise === saving) view.savePromise = null;
+      const queued: OpenBaseEditor[] = [];
+      for (const { view } of buffers) {
+        if (view.savePromise === saving) view.savePromise = null;
+        else if (view.savePromise === undefined && view.saving === true) {
+          view.saving = false;
+          if (view.saveAgain) queued.push(view);
+        }
+      }
       release();
+      await Promise.all(queued.map((view) => view.save?.() ?? Promise.resolve()));
     }
   }
 
@@ -880,15 +929,21 @@ export abstract class BasesHostView extends BasesView {
   setSort(sort: { property: string; direction: 'ASC' | 'DESC' }[]): void {
     const config = this.#config;
     if (!config || this.commitRefused()) return;
+    const before = structuredClone(this.getSort());
     config.sort = sort as BasesSortConfig[];
     this.saveBase();
+    this.sortChanged(before);
   }
 
   setSortProperty(prop: string, direction: 'ASC' | 'DESC'): void {
     if (this.commitRefused()) return;
-    if (this.#config?.setSortProperty) this.#config.setSortProperty(prop, direction);
-    else this.setSort([{ property: prop, direction }]);
+    if (!this.#config?.setSortProperty) return this.setSort([{ property: prop, direction }]);
+    const before = structuredClone(this.getSort());
+    this.#config.setSortProperty(prop, direction);
+    this.sortChanged(before);
   }
+
+  protected sortChanged(_before: BasesSortConfig[]): void {}
 
   groupBy(): string | null {
     return this.#config?.groupBy?.property ?? null;

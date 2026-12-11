@@ -18,6 +18,7 @@ import { showDateTime } from '../platform/bases/ui/cells.ts';
 import { isA } from '../platform/dom.ts';
 import { PageToc } from './page-toc.ts';
 import { taskText } from './task-text.ts';
+import { markdownBlockEditing } from './markdown-block-editing.ts';
 import { mermaidActions } from './mermaid-actions.ts';
 import { quoteInNote } from '../core/comments/comments.ts';
 import { told } from '../platform/bases/ui/refused.ts';
@@ -25,6 +26,7 @@ import { TextStamps, type StampClock } from '../core/bases/stamps.ts';
 import { afterPaint } from '../platform/ui/frame.ts';
 import { bodyTypingScroll } from '../platform/bases/ui/keyboard.ts';
 import './mermaid.css';
+import './markdown-block-editing.css';
 
 /** The embedded Markdown editor, as Obsidian 1.10–1.14 builds it for canvas notes and embeds. */
 interface MarkdownEmbed {
@@ -612,6 +614,7 @@ export class NoteBody extends Component {
                 view?.dispatch({
                   effects: StateEffect.appendConfig.of([
                     taskText,
+                    markdownBlockEditing(() => !this.#sealed && !this.#readOnly() && this.#identity(file)()),
                     bodyTypingScroll(el),
                     mermaidActions({
                       app: this.app,

@@ -79,10 +79,12 @@ export function formatRelative(
   timeZone?: string,
 ): string {
   const ago = now - ms;
-  if (ago < MINUTE) return t('agoNow');
-  if (ago < HOUR) return t('agoMinutes', { count: Math.floor(ago / MINUTE) });
-  if (ago < DAY) return t('agoHours', { count: Math.floor(ago / HOUR) });
-  if (ago < WEEK) return t('agoDays', { count: Math.floor(ago / DAY) });
+  if (ago > -MINUTE) {
+    if (ago < MINUTE) return t('agoNow');
+    if (ago < HOUR) return t('agoMinutes', { count: Math.floor(ago / MINUTE) });
+    if (ago < DAY) return t('agoHours', { count: Math.floor(ago / HOUR) });
+    if (ago < WEEK) return t('agoDays', { count: Math.floor(ago / DAY) });
+  }
   const thisYear = yearOf(ms, timeZone) === yearOf(now, timeZone);
   const format = dateFormat(language, timeZone, !thisYear);
   const { day = '', month = '', year = '' } = parts(format, ms);

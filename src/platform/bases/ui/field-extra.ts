@@ -25,6 +25,7 @@ import {
   statusDefault,
   regroupStatus,
   statusLook,
+  statusOption,
   type StatusGroup,
   type StatusItem,
 } from '../../../core/bases/status.ts';
@@ -402,7 +403,11 @@ export function statusRows(nav: FieldNav, s: FieldSchema): void {
       if (e.key !== 'Enter' || !name || db.structureRefused()) return;
       const field = db.schema(prop);
       const opts = field.options ?? [];
-      if (opts.some((o) => o.name === name)) return;
+      const existing = statusOption(opts, name);
+      if (existing) {
+        new Notice(t('optionNameTaken', { name: existing.name }));
+        return;
+      }
       if (!canAddOption(opts.length)) {
         new Notice(t('optionsLimit', { count: OPTIONS_LIMIT }));
         return;

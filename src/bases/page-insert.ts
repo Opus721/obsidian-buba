@@ -42,7 +42,7 @@ import {
 import { locate } from '../core/bases/paths.ts';
 import { t } from '../core/i18n/dict/bases.ts';
 import { takeOverBaseInsert } from '../platform/bases/insert-base.ts';
-import type { SectionService } from '../platform/bases/section.ts';
+import { pageLink, type SectionService } from '../platform/bases/section.ts';
 import type { BasesStore } from '../platform/bases/store.ts';
 import { readBaseYaml, writeBaseYaml } from '../platform/bases/yaml.ts';
 import { baseItems, BaseSuggestModal } from '../platform/bases/ui/base-picker.ts';
@@ -280,8 +280,18 @@ function run(
   if (kind === 'page') {
     const id = pageIdOf(ctx, file);
     if (id) {
-      if (range.start.ch !== range.end.ch) applyBlock(editor, kind, range);
-      void newPage(id);
+      const place = deferredRange(ctx.app, editor, file, range);
+      void newPage(id, (child) => {
+        try {
+          const { start, end } = place();
+          editor.replaceRange(pageLink(child.basename, t('newPage')), start, end);
+          return true;
+        } catch (error) {
+          // The new child is still reachable from the tree and the parent's body.
+          new Notice(t('insertFailed', { error: String(error) }));
+          return false;
+        }
+      });
     }
     return;
   }

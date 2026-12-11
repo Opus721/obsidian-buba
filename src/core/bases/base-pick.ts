@@ -9,7 +9,8 @@ export interface BaseChoice {
   path: string[];
 }
 
-const norm = (s: string): string =>
+/*                                                                        */
+export const foldSearchText = (s: string): string =>
   s
     .toLocaleLowerCase()
     .replace(/\u0451/g, '\u0435')
@@ -21,13 +22,13 @@ const norm = (s: string): string =>
  * the name or the path. An empty query keeps the list as it is.
  */
 export function searchBases<T extends BaseChoice>(bases: readonly T[], query: string): T[] {
-  const q = norm(query);
+  const q = foldSearchText(query);
   if (!q) return [...bases];
   const words = q.split(/\s+/).filter(Boolean);
   const scored: { b: T; rank: number; i: number }[] = [];
   bases.forEach((b, i) => {
-    const name = norm(b.name);
-    const all = `${name} ${b.path.map(norm).join(' ')}`;
+    const name = foldSearchText(b.name);
+    const all = `${name} ${b.path.map(foldSearchText).join(' ')}`;
     if (!words.every((w) => all.includes(w))) return;
     const rank = name.startsWith(q)
       ? 0

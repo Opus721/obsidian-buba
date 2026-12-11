@@ -174,8 +174,12 @@ class ViewerModal extends Modal {
       this.#refit();
       this.#zoomAnimate(this.#fitView);
     });
-    this.scope.register([], 'ArrowLeft', () => this.#step(-1));
-    this.scope.register([], 'ArrowRight', () => this.#step(1));
+    const page = (event: KeyboardEvent, direction: -1 | 1) => {
+      if (this.#media?.instanceOf(HTMLVideoElement) && event.target === this.#media) return;
+      return this.#step(direction);
+    };
+    this.scope.register([], 'ArrowLeft', (event) => page(event, -1));
+    this.scope.register([], 'ArrowRight', (event) => page(event, 1));
     this.#nav = Platform.isPhone
       ? {
           prev: this.#navButton('mod-prev', 'lucide-chevron-left', t('previousFile'), -1),

@@ -14,6 +14,8 @@ import { canAddOption } from '../../../core/bases/limits.ts';
 import { t } from '../../../core/i18n/dict/bases.ts';
 import { pickFiles } from '../../files/pick.ts';
 import type { Db } from './db.ts';
+import { personId, personPath } from '../../../core/bases/people.ts';
+import { csvStructure, type CsvFieldEdit, type CsvPersonEdit } from './csv-import-history.ts';
 import { asStep, historyOf, takeBack } from './history.ts';
 import { progressNotice } from './progress.ts';
 import { errorText } from './refused.ts';
@@ -57,47 +59,82 @@ export async function fromFile(db: Db, file: File): Promise<void> {
   const link = relationLinks(db);
   let plan = csvPlan(table, fields, titleName, link, undefined, db.structureLocked());
   if ((plan.newFields.length || plan.newOptions.size) && db.structureRefused()) return;
-  // A column with no field of its name becomes a text field, then the table is read again with it.
-  if (plan.newFields.length) {
-    for (const name of plan.newFields) {
-      const prop = db.createProp(name, true);
-      if (!prop) break;
-      fields.push({ key: noteKey(prop)!, name, type: 'text' });
-    }
-    plan = csvPlan(table, fields, titleName, link);
-  }
-  // A key no field has (the field limit was reached) is not written into the notes.
-  const keys = new Set(fields.map((f) => f.key));
-  for (const [key, names] of plan.newOptions) {
-    const prop = `note.${key}`;
-    const field = db.schema(prop);
-    // A new name in a people field becomes a person of the vault: the field's own options are not its list (D-4).
-    if (field.people) {
-      await db.store.people?.ensure(names.map((name) => ({ name })));
-      continue;
-    }
-    const options = [...(field.options ?? [])];
-    for (const name of names) {
-      if (!canAddOption(options.length)) break;
-      options.push({ name, color: nextColor(options, name) });
-    }
-    db.saveSchema(prop, { ...field, options });
-  }
   const progress = progressNotice((done, total) => t('csvProgress', { done, total, name: file.name }));
   let done = 0;
+  let failure: string | null = null;
   const changes = await asStep(async (step) => {
+    const fieldEdits: CsvFieldEdit[] = [];
+    const peopleEdits: CsvPersonEdit[] = [];
+    let registered = false;
+    const ownStructure = () => {
+      if (registered) return;
+      registered = true;
+      step.record(csvStructure(db, fieldEdits, peopleEdits));
+    };
     try {
+      if (plan.newFields.length) {
+        for (const name of plan.newFields) {
+          let write: Promise<unknown> | undefined;
+          const prop = db.createProp(name, true, (saved) => {
+            write = saved;
+          });
+          if (!prop) break;
+          await write;
+          fieldEdits.push({ after: db.schema(prop) });
+          ownStructure();
+          fields.push({ key: noteKey(prop)!, name, type: 'text' });
+        }
+        plan = csvPlan(table, fields, titleName, link);
+        plan.ignored.push(...plan.newFields);
+      }
+      const keys = new Set(fields.map((f) => f.key));
+      for (const [key, names] of plan.newOptions) {
+        const prop = `note.${key}`;
+        const field = db.schema(prop);
+        if (field.people) {
+          const people = db.store.people;
+          if (!people) throw new Error(t('csvPeopleUnavailable'));
+          await people.ready();
+          for (const name of names) {
+            if (people.find(name)) continue;
+            if (db.app.vault.getFileByPath(personPath(personId(name)))) throw new Error(t('csvUndoChanged'));
+            const [person] = await people.ensure([{ name }]);
+            if (person) {
+              peopleEdits.push({ person });
+              ownStructure();
+            }
+          }
+          continue;
+        }
+        const options = [...(field.options ?? [])];
+        for (const name of names) {
+          if (!canAddOption(options.length))
+            throw new Error(t('csvOptionsFull', { field: db.displayName(prop) }));
+          options.push({ name, color: nextColor(options, name) });
+        }
+        const after = await db.store.saveField(db.baseId, { ...field, options }, undefined, true);
+        fieldEdits.push({ before: field, after });
+        ownStructure();
+      }
       for (const row of plan.rows) {
         const values = Object.fromEntries(Object.entries(row.values).filter(([k]) => keys.has(k)));
         const made = await db.createRow(row.title, values);
         step.record({ kind: 'create', app: db.app, store: db.store, file: made });
         progress.step(++done, plan.rows.length);
       }
+    } catch (error) {
+      failure = errorText(error);
     } finally {
       progress.close();
     }
   }, historyOf(db.store));
-  const text = t('csvImported', { count: plan.rows.length, name: file.name });
+  if (failure !== null) {
+    const message = t('csvPartial', { done, total: plan.rows.length, name: file.name, error: failure });
+    if (changes.length) undoNotice(message, () => takeBack(changes));
+    else new Notice(message);
+    return;
+  }
+  const text = t('csvImported', { count: done, name: file.name });
   const left = plan.skipped ? ` ${t('csvSkipped', { count: plan.skipped })}` : '';
   const ranges = plan.skippedDateRanges
     ? ` ${t('csvSkippedDateRanges', { count: plan.skippedDateRanges })}`

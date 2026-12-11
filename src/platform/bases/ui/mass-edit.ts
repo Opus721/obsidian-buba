@@ -39,6 +39,7 @@ import {
   renamedField,
   renamedValue,
   retypedField,
+  sameValue,
   undoEdits,
   valuesMet,
   type RowEdit,
@@ -142,6 +143,8 @@ async function apply(
   shown?: Shown,
   reverting = false,
   claims?: ReadonlyMap<TFile, unknown>,
+  requireComplete = false,
+  compareValues = false,
 ): Promise<{ done: RowEdit<TFile>[]; failed: RowEdit<TFile>[] }> {
   db.store.refuse(db.baseId, 'structure-write');
   const release = holdRedraws();
@@ -168,7 +171,14 @@ async function apply(
           // «Last edited» stays (G22), as Notion's after an option is renamed.
           await db.store.writeMany(e.row, e.after, {
             stamp: false,
-            ...(reverting ? { guard: guards.get(e) } : {}),
+            ...(reverting
+              ? { guard: guards.get(e) }
+              : compareValues
+                ? {
+                    guard: (actual: Record<string, unknown>) =>
+                      Object.entries(e.before).every(([key, before]) => sameValue(actual[key], before)),
+                  }
+                : {}),
             ...(reverting ? { author: { ...db.store.author?.(), via: 'revert' as const } } : {}),
           });
           ok = true;
@@ -182,6 +192,7 @@ async function apply(
       (handled, total) => progress.step(handled, total),
       pause,
     );
+    if (requireComplete && run.failed.length) return run;
     if (field) await db.store.saveField(db.baseId, field.last);
     await then?.();
     return run;
@@ -339,8 +350,22 @@ async function replay(
   const f = d.edit.field;
   if (f && d.edit.rename)
     return replayRename(d, back, back ? f.after : f.before, back ? f.before : f.after, d.edit.rename);
+  // An aside can move back before the type change is undone. Its old-path overlay is no longer authoritative.
+  const stored = new Map<TFile, Record<string, unknown> | null>();
+  if (f && f.before.type !== f.after.type)
+    for (let at = 0; at < d.rows.length; at += MASS_PORTION)
+      await Promise.all(
+        d.rows.slice(at, at + MASS_PORTION).map(async ({ row }) => {
+          if (d.db.app.vault.getFileByPath(row.path) === row)
+            stored.set(row, rowProperties(await d.db.app.vault.cachedRead(row)));
+        }),
+      );
   const plan = undoEdits(d.rows, (row) =>
-    d.db.app.vault.getFileByPath(row.path) === row ? d.db.store.frontmatter(row) : null,
+    d.db.app.vault.getFileByPath(row.path) === row
+      ? stored.has(row)
+        ? stored.get(row)!
+        : d.db.store.frontmatter(row)
+      : null,
   );
   const run = await apply(
     d.db,
@@ -453,7 +478,7 @@ export async function oneStartupNotice(moves: () => Promise<void>, signal?: Abor
  * on the module's undo stack and a stop on Buba's; the notice at the end undoes it. `false` — another mass edit is
  * running.
  */
-export async function runMassEdit(db: Db, edit: MassEdit): Promise<boolean> {
+export async function runMassEdit(db: Db, edit: MassEdit, requireComplete = false): Promise<boolean> {
   if (db.structureRefused()) {
     edit.shown?.rest();
     return false;
@@ -476,6 +501,10 @@ export async function runMassEdit(db: Db, edit: MassEdit): Promise<boolean> {
       edit.progress,
       edit.then,
       edit.shown,
+      false,
+      undefined,
+      requireComplete,
+      !!f && f.before.type !== f.after.type,
     );
   } finally {
     running = false;
@@ -495,8 +524,24 @@ export async function runMassEdit(db: Db, edit: MassEdit): Promise<boolean> {
     return true;
   }
   if (!edit.startup) recordFixed(db.app);
-  const step = recordMass([{ db, edit, rows: run.done }], undefined, false, !edit.startup);
+  // A failed CLI option update leaves both names available. Undo/redo covers just the
+  // rows actually written and the schema stage they reached. View rules still use the old name.
+  const incomplete = requireComplete && run.failed.length > 0;
+  const recorded =
+    incomplete && f
+      ? {
+          ...edit,
+          field: { before: f.before, after: sidesOf(f.before, f.after).first },
+          then: undefined,
+          undoThen: undefined,
+        }
+      : edit;
+  const step = recordMass([{ db, edit: recorded, rows: run.done }], undefined, false, !edit.startup);
   step.notice(doneNotice([edit.done(run.done.length)], run.failed.length, step.undo));
+  if (incomplete)
+    throw new Error(
+      `Option update wrote ${run.done.length} of ${edit.edits.length} rows. Failed rows: ${run.failed.length}. Previous options are still available.`,
+    );
   return true;
 }
 
@@ -560,10 +605,16 @@ function optionRenamed(
 }
 
 /** Option `from` renamed to `to` in the field and in every row (`optionRenamed`). */
-export function renameOption(db: Db, prop: string, from: string, to: string): Promise<boolean> {
+export function renameOption(
+  db: Db,
+  prop: string,
+  from: string,
+  to: string,
+  requireComplete = false,
+): Promise<boolean> {
   const key = noteKey(prop);
   if (!key || from === to) return Promise.resolve(false);
-  return runMassEdit(db, optionRenamed(db, prop, key, from, to));
+  return runMassEdit(db, optionRenamed(db, prop, key, from, to), requireComplete);
 }
 
 /* 
@@ -609,7 +660,7 @@ export async function renamePersonValues(
 }
 
 /** Option `name` deleted: rows lose it first, then the field. */
-export function deleteOption(db: Db, prop: string, name: string): Promise<boolean> {
+export function deleteOption(db: Db, prop: string, name: string, requireComplete = false): Promise<boolean> {
   const key = noteKey(prop);
   if (!key) return Promise.resolve(false);
   const before = fieldNow(db, prop);
@@ -617,12 +668,16 @@ export function deleteOption(db: Db, prop: string, name: string): Promise<boolea
     const next = removedValue(fm[key], name);
     return next === undefined ? null : { [key]: next };
   });
-  return runMassEdit(db, {
-    edits,
-    field: { before, after: removedField(before, name) },
-    progress: (done, total) => t('massDeleteProgress', { name, done, total }),
-    done: (count) => t('massDeleted', { name, count }),
-  });
+  return runMassEdit(
+    db,
+    {
+      edits,
+      field: { before, after: removedField(before, name) },
+      progress: (done, total) => t('massDeleteProgress', { name, done, total }),
+      done: (count) => t('massDeleted', { name, count }),
+    },
+    requireComplete,
+  );
 }
 
 /**
@@ -642,13 +697,14 @@ export function changeType(
   const before = fieldNow(db, prop);
   // A stamp's values are the module's (G22): never converted from or into a person's values.
   if (isStampType(type) || isStampType(before.type)) return Promise.resolve(false);
-  const edits = planEdits(rowsOf(db), (fm) => {
+  const rows = [...rowsOf(db), ...asideRows(db)];
+  const edits = planEdits(rows, (fm) => {
     const next = convertedValue(fm[key], before.type, type);
     return next === undefined ? null : { [key]: next };
   });
   const after = new Map(edits.map((e) => [e.row, e.after[key]]));
   const met = hasOptions(type)
-    ? valuesMet(rowsOf(db).map(({ row, fm }) => (after.has(row) ? after.get(row) : fm[key])))
+    ? valuesMet(rows.map(({ row, fm }) => (after.has(row) ? after.get(row) : fm[key])))
     : [];
   const field = retypedField(before, type, options, met);
   if (people === true) field.people = true;
@@ -700,7 +756,7 @@ export async function retype(db: Db, prop: string, type: MenuType): Promise<bool
     }
     const now = fieldNow(db, prop);
     const key = noteKey(prop);
-    const met = key ? valuesMet(rowsOf(db).map(({ fm }) => fm[key])) : [];
+    const met = key ? valuesMet([...rowsOf(db), ...asideRows(db)].map(({ fm }) => fm[key])) : [];
     const color = (name: string) => now.options?.find((o) => o.name === name)?.color;
     await db.store.people?.ensure(
       [...(now.options ?? []).map((o) => o.name), ...met].map((name) => ({ name, color: color(name) })),
@@ -991,7 +1047,7 @@ export async function deleteProperty(db: Db, prop: string): Promise<boolean> {
         if (file) await removePropInFile(db.app, file, prop);
         // The base's other views — placed on pages, tabs of row pages — lose it too, and its row templates (D-6)
         // no longer give it to new rows: a template's value would bring the deleted property back.
-        for (const other of await filesShowing(db.app, db.baseId))
+        for (const other of await filesShowing(db.app, db.baseId, db.store.root))
           if (other !== file) await removePropInFile(db.app, other, prop);
         for (const tpl of stamp ? [] : rowTemplates(db.app, db.store, db.baseId))
           if (Object.hasOwn(db.app.metadataCache.getFileCache(tpl.file)?.frontmatter ?? {}, key))

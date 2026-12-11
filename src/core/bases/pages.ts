@@ -18,6 +18,7 @@ export const PARENT_KEY = 'buba-parent';
 export const FULL_WIDTH_KEY = 'buba-full-width';
 
 export const pagePath = (pageId: string): string => `${PAGES_DIR}/${pageId}.md`;
+export const pageFilesPath = (pageId: string): string => `${PAGES_DIR}/attachments/p_${pageId}`;
 export const orderPath = (parent: string | null): string => `${ORDER_DIR}/${parent ?? ROOT_KEY}.json`;
 
 /** The page id of a vault path `__buba-data/pages/<id>.md`, else `null`. */

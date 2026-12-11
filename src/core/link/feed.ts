@@ -234,6 +234,7 @@ function commentOut(c: FileComment, r: FeedReading): CommentOut {
     done: !!c.done,
     ...(c.by ? { by: c.by } : {}),
     ...(c.role ? { role: c.role } : c.person ? { role: r.name(c.person) } : {}),
+    ...(r.seen.world.kind === 'vault' && c.files?.length ? { files: [...c.files] } : {}),
     ...(c.kind ? { kind: c.kind } : {}),
     ...(c.thread ? { thread: c.thread } : {}),
     ...(c.quote ? { quote: c.quote } : {}),

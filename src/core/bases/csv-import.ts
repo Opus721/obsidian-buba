@@ -6,6 +6,8 @@
 // No `obsidian` import.
 import type { FieldType, NumberFormat, SelectOption } from './fields.ts';
 import { strings } from '../i18n/dict/bases.ts';
+import { strings as keysWords } from '../i18n/dict/bases-keys.ts';
+import { readDate, writeDate } from './date-value.ts';
 import { parsePriority } from './status.ts';
 import { readNumber } from './values.ts';
 
@@ -152,6 +154,24 @@ const YES = new Set([
   ...dictWords('wordTrue'),
 ]);
 
+/** An unticked box as a table writes it, in every dictionary language; a word neither yes nor no does not fit. */
+const NO = new Set(
+  [
+    'no',
+    'false',
+    'n',
+    '0',
+    '-',
+    '✗',
+    '✕',
+    'unchecked',
+    ...Object.values(strings).map((d) => (d as Partial<Record<string, unknown>>).wordNo),
+    ...Object.values(keysWords).map((d) => (d as Partial<Record<string, unknown>>).wordFalse),
+  ]
+    .filter((w): w is string => typeof w === 'string' && !!w)
+    .map(fold),
+);
+
 /**
  * The plan of an import of `table` (its first row are the column names) into a base of `fields`. `titleName` —
  * the name of the title field; `link` — the link to the row a relation names by its title, or `null`.
@@ -245,7 +265,7 @@ export function cellValue(
       return typeof n === 'number' ? n : undefined;
     }
     case 'checkbox':
-      return YES.has(fold(text));
+      return isYes(text) ? true : NO.has(fold(text)) ? false : undefined;
     case 'select':
       return option(f, text, true) ?? undefined;
     case 'status':
@@ -270,7 +290,7 @@ export function cellValue(
     case 'relation': {
       // A comma can be part of a single row's title. Never guess a partial match or pick one of several namesakes.
       if (f.limit === 'one') return link(f.key, text, true) ?? undefined;
-      const found = parts().map((p) => link(f.key, p));
+      const found = parts().map((p) => link(f.key, p, true));
       const links = found.filter((l): l is string => l !== null);
       if (!links.length) return undefined;
       for (let i = links.length; i < found.length; i++) missed();
@@ -281,19 +301,40 @@ export function cellValue(
   }
 }
 
+// English month names are common in exports regardless of the display language.
+const englishMonths = new Map<string, number>();
+for (const width of ['short', 'long'] as const) {
+  const formatter = new Intl.DateTimeFormat('en-US', { month: width, timeZone: 'UTC' });
+  for (let month = 1; month <= 12; month++)
+    englishMonths.set(fold(formatter.format(Date.UTC(2000, month - 1, 1))), month);
+}
+
 /**
  * A date as a base stores it (`2026-10-27`, `2026-10-27T14:05`) from what a table holds: ISO with `-` or `/`, or
  * day.month.year as Russian Excel writes it, with an optional time. ISO seconds, fractions and zone are validated;
- * the result keeps the input day and minutes as a wall-clock value. `null` — not one of these.
+ * an explicit offset identifies an instant, stored at local civil minute precision like a date edited in the UI.
  */
 export function dateOf(text: string): string | null {
   const iso = /^(\d{4})([-/])(\d{1,2})\2(\d{1,2})(?:[T ](.+))?$/.exec(text);
-  const dmy = /^(\d{1,2})\.(\d{1,2})\.(\d{4})(?:,?[ \t]+(.+))?$/.exec(text);
+  const dmy = /^(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})(?:,?[ \t]+(.+))?$/.exec(text);
+  if (!iso && !dmy) {
+    const slash = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text);
+    if (slash) {
+      const a = +slash[1]!,
+        b = +slash[2]!;
+      if (a !== b && a <= 12 && b <= 12) return null;
+      return dateOf(`${slash[3]}-${Math.min(a, b)}-${Math.max(a, b)}`);
+    }
+    const dayFirst = /^(\d{1,2}) ([a-z]+) (\d{4})$/i.exec(text);
+    const monthFirst = /^([a-z]+) (\d{1,2}),? (\d{4})$/i.exec(text);
+    const match = dayFirst ?? monthFirst;
+    if (!match) return null;
+    const month = englishMonths.get(fold(match[dayFirst ? 2 : 1]!));
+    return month ? dateOf(`${match[3]}-${month}-${match[dayFirst ? 1 : 2]}`) : null;
+  }
   const [y, m, d, time] = iso
     ? [iso[1], iso[3], iso[4], iso[5]]
-    : dmy
-      ? [dmy[3], dmy[2], dmy[1], dmy[4]]
-      : [];
+    : [dmy![3]!.padStart(4, '20'), dmy![2], dmy![1], dmy![4]];
   if (!y || !m || !d) return null;
   const year = Number(y);
   const month = Number(m);
@@ -312,7 +353,9 @@ export function dateOf(text: string): string | null {
   if (!clock) return null;
   const [, h, min, second = '0', zoneHour = '0', zoneMinute = '0'] = clock;
   if (!h || !min || +h > 23 || +min > 59 || +second > 59 || +zoneHour > 23 || +zoneMinute > 59) return null;
-  return `${ymd}T${pad(h)}:${min}`;
+  const local = `${ymd}T${pad(h)}:${min}`;
+  const zone = iso && /(?:Z|[+-]\d{2}:?\d{2})$/.exec(time);
+  return zone ? writeDate(readDate(local + zone[0])!) : local;
 }
 
 function isDateRange(text: string): boolean {

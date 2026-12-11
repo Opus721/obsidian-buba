@@ -915,7 +915,8 @@ export class GridView extends ItemView implements BubaGridView {
     // "Then by": a key missing from the registry, or "None", means no second level.
     const thenKey = this.#assets.sortKeys().find((key) => key.id === this.#state.thenSort);
     const then = thenKey && { compare: thenKey.compare, dir: this.#state.thenDir };
-    const items = gridItems(paths, records, subfolders, sortKey?.compare, this.#state.dir, then);
+    const folderDir = sortKey?.id === 'name' ? this.#state.dir : 'asc';
+    const items = gridItems(paths, records, subfolders, sortKey?.compare, this.#state.dir, then, folderDir);
     tiles.update(items, this.#state, shown !== this.#shownSource);
     this.#shownSource = shown;
     this.#last = { tiles, items, at: null };

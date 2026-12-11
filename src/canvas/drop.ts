@@ -50,8 +50,12 @@ export function canvasDrop(app: App): { dragover: (evt: DragEvent) => void; drop
         return;
       }
       const paths = readBubaDragPaths(dt) ?? [];
-      const at = dropPoint(target, x, y);
       const count = paths.filter((path) => app.vault.getFileByPath(path) !== null).length;
+      if (!count) {
+        new Notice(t('dropFilesOnly'));
+        return;
+      }
+      const at = dropPoint(target, x, y);
       if (count > CONFIRM_ABOVE && !(await confirmCards(app, count))) return;
       journal ??= actionJournal(app, deviceId(app));
       await addCardsToCanvas(app, target.file.path, paths, at, journal.recordCanvasWrite);

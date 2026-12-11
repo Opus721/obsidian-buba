@@ -2,7 +2,7 @@
 // its plan goes to the device's action journal, and each move gets a line before and after; after a crash the
 // unfinished part is found in the journal and checked against disk, to finish or leave it. Only types come
 // from `obsidian`: the test substitutes a fake `app`.
-import type { App } from 'obsidian';
+import type { App, TFolder } from 'obsidian';
 import {
   planLines,
   reconcile,
@@ -60,6 +60,7 @@ async function rename(app: App, op: MoveOp): Promise<string | undefined> {
   try {
     const file = app.vault.getAbstractFileByPath(op.from);
     if (!file) throw new Error(t('fileMissing'));
+    if (await app.vault.adapter.exists(op.to, false)) throw new Error(t('moveNameTaken', { path: op.to }));
     await app.fileManager.renameFile(file, op.to);
   } catch (caught) {
     return caught instanceof Error && caught.message ? caught.message : String(caught);
@@ -114,7 +115,9 @@ export async function moveFiles(
   targetFolder: string,
   watch: MoveWatch = {},
 ): Promise<MoveResult> {
-  const { ops, skipped } = planMoves(paths, targetFolder, inVault(app));
+  const target = app.vault.getAbstractFileByPath(targetFolder || '/') as TFolder | null;
+  const names = target?.children?.map((child) => child.name) ?? [];
+  const { ops, skipped } = planMoves(paths, targetFolder, inVault(app), names);
   const { moved, failed, left } = await moveOps(app, ops, watch);
   return { moved, skipped, failed, ...(left && { left }) };
 }

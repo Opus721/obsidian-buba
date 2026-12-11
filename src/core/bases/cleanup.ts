@@ -44,6 +44,8 @@ export interface Orphan {
   reason: OrphanReason;
   files: number;
   bytes: number;
+  /** Exact schema contents at the time the cleanup list was presented. */
+  schemaText?: string;
   /** For a schema file that is readable: its property. */
   prop?: string;
 }

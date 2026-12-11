@@ -5,6 +5,7 @@ import { Notice, setIcon } from 'obsidian';
 import { commonMark as sharedMark, markCss, markName, pickedMark } from '../../core/marks/mark.ts';
 import { t } from '../../core/i18n/dict/marks.ts';
 import { MARKS, type FileMarks, type Mark } from '../../core/storage/types.ts';
+import { pressByKeys } from '../ui/press-by-keys.ts';
 import './mark-row.css';
 
 /** The mark all `paths` have; `null` — none, or they differ. */
@@ -51,12 +52,7 @@ export function drawMarkRow(
     });
     dot.setCssProps({ '--buba-mark': markCss(mark) });
     dot.addEventListener('click', () => pick(mark));
-    dot.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        pick(mark);
-      }
-    });
+    pressByKeys(dot);
   }
   const none = row.createDiv({
     cls: 'buba-mark-dot mod-none' + (now === null ? ' is-chosen' : ''),
@@ -64,5 +60,6 @@ export function drawMarkRow(
   });
   setIcon(none, 'ban');
   none.addEventListener('click', () => pick(null));
+  pressByKeys(none);
   return row;
 }
