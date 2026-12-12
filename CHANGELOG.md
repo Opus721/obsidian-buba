@@ -2,6 +2,15 @@
 
 What changed in each release of Buba, in plain words. The newest release is at the top.
 
+## 1.7.2
+
+- Choose any status as the default for new rows from the option menu. Existing rows keep their values. New status properties show a label beside the icon, and you can turn it off in the property settings.
+- Buba checks saved Canvas boards before moving or deleting a row with attachments. If an operation would break a file card on another board, Buba stops and names the board. A board attached to the row can go to the trash with its files.
+- Fixed cases where changes arriving during startup could leave an outdated property visible, hide the next property or leave reverse relations empty.
+- Aligned the Add option field in status lists and moved Delete option below the colors.
+
+No setup is required after updating.
+
 ## 1.7.1
 
 - Drag Markdown blocks by their handles on desktop. Move text, checklists, images, and other blocks between list levels, or drop a block into an empty line. A move keeps the surrounding items intact and can be undone.

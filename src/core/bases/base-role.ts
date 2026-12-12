@@ -145,6 +145,7 @@ export function planRole(
           id,
           prop: free(t('typeStatus')),
           type: 'status',
+          showLabel: true,
           options: [
             opt(t('tplBacklog'), 'gray', 'todo', 'backlog'),
             opt(t('tplToDo'), 'gray', 'todo'),

@@ -10,7 +10,7 @@ import { noteKey } from '../../../core/bases/fields.ts';
 import { parseLink } from '../../../core/bases/links.ts';
 import { asList } from '../../../core/bases/values.ts';
 import { obsidianIndexing } from '../environment.ts';
-import { externalFileLink } from '../row-file-references.ts';
+import { checkCanvasFileCards, externalFileLink, RowMoveBlocked } from '../row-file-references.ts';
 import { t } from '../../../core/i18n/dict/bases.ts';
 import type { Author } from '../row-history.ts';
 import type { BasesStore } from '../store.ts';
@@ -20,7 +20,7 @@ import { historyOf } from './history.ts';
 import { prepareRowReceiptRestore, returnMovedRow } from '../row-receipt-restore.ts';
 import { rowFormatOfText } from '../row-format.ts';
 
-export class RowMoveBlocked extends Error {}
+export { RowMoveBlocked };
 
 /** A parent and child must both belong to the source base for its tree to survive a move. */
 function linkedSubitem(app: App, store: BasesStore, base: string, row: TFile, parentId: string): boolean {
@@ -89,6 +89,7 @@ export async function relocate(
   await store.refuseMilestoneRemoval(file, toBase);
   const filesFrom = store.filesDir(from, file);
   const files = app.vault.getAbstractFileByPath(filesFrom);
+  if (files) await checkCanvasFileCards(app, filesFrom, 'move');
   guardRowMove(app, store, from, file, filesFrom, !!files);
   await store.ensureFolder(basePaths(toBase, store.root).rows);
   if (await store.rowFormatHeld(file)) return false;
@@ -122,6 +123,7 @@ export async function relocate(
     store.refuse(from, 'row-write');
     store.refuse(toBase, 'row-write');
     await store.refuseMilestoneRemoval(file, toBase);
+    if (files) await checkCanvasFileCards(app, filesFrom, 'move');
     // The fresh format check yields too: compare the exact owned version once more before rename.
     if ((await app.vault.read(file)) !== owned || (provenance && !provenance.current())) return false;
     store.refuse(from, 'row-write');
@@ -157,6 +159,7 @@ export async function relocate(
   if (files && !app.vault.getAbstractFileByPath(filesTo)) {
     try {
       await store.ensureFolder(basePaths(toBase, store.root).files);
+      await checkCanvasFileCards(app, filesFrom, 'move');
       await store.refuseFreshRow(file);
       store.refuse(from, 'row-write');
       store.refuse(toBase, 'row-write');

@@ -34,7 +34,7 @@ import { t as trel } from '../../../core/i18n/dict/bases-relations.ts';
 import { t as ta } from '../../../core/i18n/dict/bases-attention.ts';
 import { Notice } from 'obsidian';
 import { CHECKED, TODAY } from '../../../core/bases/row.ts';
-import { openOptionEditor, optionLabel, pill } from './cells.ts';
+import { chooseStatusDefault, openOptionEditor, optionLabel, pill } from './cells.ts';
 import { personChip, renderPeople } from './people.ts';
 import { conditionPages, opLabel, valueLabel } from './conditions.ts';
 import type { Db } from './db.ts';
@@ -322,10 +322,12 @@ function filterSummary(other: Db, filter: readonly Condition[]): string {
 
 // ---------- status ----------
 
-export function optionNameInput(parent: HTMLElement): HTMLInputElement {
+export function optionNameInput(parent: HTMLElement, kind: 'status' | 'label'): HTMLInputElement {
+  const name = t('addOption');
+  // Status lists place the same plus in the mark column, outside the name's typing area.
   return parent.createEl('input', {
     cls: 'buba-base-picker-input buba-base-option-control',
-    attr: { placeholder: t('addOption') },
+    attr: { placeholder: kind === 'status' ? name : '+ ' + name, 'aria-label': name },
   });
 }
 
@@ -395,7 +397,7 @@ export function statusRows(nav: FieldNav, s: FieldSchema): void {
     if (!slot) return;
     slot.empty();
     slot.show();
-    const input = optionNameInput(slot);
+    const input = optionNameInput(slot, 'status');
     input.focus();
     input.addEventListener('keydown', (e) => {
       const name = input.value.trim();
@@ -425,7 +427,7 @@ export function statusRows(nav: FieldNav, s: FieldSchema): void {
       subPage(nav, t('statusDefault'), (page) => {
         for (const o of options) {
           const row = menuRow(page, { label: o.name, checked: statusDefault(s) === o.name }, () => {
-            db.saveSchema(prop, { ...db.schema(prop), default: o.name });
+            chooseStatusDefault(db, s, o.name);
             nav.again();
           });
           const icon = row.querySelector<HTMLElement>('.buba-base-pop-icon');

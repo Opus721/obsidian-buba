@@ -689,8 +689,8 @@ export function changeType(
   prop: string,
   type: FieldType,
   options: readonly SelectOption[] | undefined,
-  /** The field as it ends is a «People» field (`true`) or no longer one (`false`); undo brings back the mark too. */
-  people?: boolean,
+  /** Presentation and type flags saved in the same undoable schema change. */
+  settings: Pick<FieldSchema, 'people' | 'showLabel'> = {},
 ): Promise<boolean> {
   const key = noteKey(prop);
   if (!key) return Promise.resolve(false);
@@ -707,8 +707,9 @@ export function changeType(
     ? valuesMet(rows.map(({ row, fm }) => (after.has(row) ? after.get(row) : fm[key])))
     : [];
   const field = retypedField(before, type, options, met);
-  if (people === true) field.people = true;
-  else if (people === false) delete field.people;
+  if (settings.people === true) field.people = true;
+  else if (settings.people === false) delete field.people;
+  if (settings.showLabel) field.showLabel = true;
   const name = db.displayName(prop);
   return runMassEdit(db, {
     edits,
@@ -723,7 +724,12 @@ export function changeType(
  * (the vault's people are its options; the names met in the rows join the people), any other type converts the
  * values (`changeType`). Leaving «People» for a select-like type gives the field the vault's people as its options.
  */
-export async function retype(db: Db, prop: string, type: MenuType): Promise<boolean> {
+export async function retype(
+  db: Db,
+  prop: string,
+  type: MenuType,
+  property: 'new' | 'existing' = 'existing',
+): Promise<boolean> {
   if (db.structureRefused()) return false;
   const cur = fieldNow(db, prop);
   if (menuType(cur) === type) return false;
@@ -752,7 +758,7 @@ export async function retype(db: Db, prop: string, type: MenuType): Promise<bool
     if (cur.type !== 'select' && cur.type !== 'multi') {
       const copied = cur.options?.map((o) => ({ name: o.name, color: o.color }));
       // One step of the undo: the values and the mark go back together.
-      if (!(await changeType(db, prop, 'multi', copied, true))) return false;
+      if (!(await changeType(db, prop, 'multi', copied, { people: true }))) return false;
     }
     const now = fieldNow(db, prop);
     const key = noteKey(prop);
@@ -776,7 +782,10 @@ export async function retype(db: Db, prop: string, type: MenuType): Promise<bool
     return true;
   }
   // Leaving «People» for another type: the flag goes with the values, and comes back with them on Ctrl+Z.
-  return changeType(db, prop, type, options, cur.people ? false : undefined);
+  return changeType(db, prop, type, options, {
+    people: cur.people ? false : undefined,
+    showLabel: property === 'new' && type === 'status',
+  });
 }
 
 /**

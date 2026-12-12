@@ -32,6 +32,7 @@ import {
   groupLabel,
   groupOf,
   parsePriority,
+  statusDefault,
   statusLook,
   statusOption,
   type StatusGroup,
@@ -1334,6 +1335,15 @@ export function openSelectPicker(
   focusSearch(input);
 }
 
+/** Both status menus choose the same schema default, which is consumed only at row creation. */
+export function chooseStatusDefault(db: Db, opened: FieldSchema, name: string): void {
+  if (db.structureRefused()) return;
+  const field = db.schema(opened.prop);
+  if (field.id !== opened.id || field.type !== 'status' || !field.options?.some((o) => o.name === name))
+    return;
+  db.saveSchema(field.prop, { ...field, default: name });
+}
+
 /** Menu of an option: rename, color, delete. */
 export function openOptionEditor(
   db: Db,
@@ -1411,15 +1421,32 @@ export function openOptionEditor(
       if (ok) changed();
     });
   });
-  menuRow(pop.el, { icon: 'trash-2', label: t('deleteOption'), danger: true }, () => {
-    pop.close();
-    afterRename(() => {
-      if (currentOption()) void deleteOption(db, prop, currentName).then(changed);
+  const deleteRow = () =>
+    menuRow(pop.el, { icon: 'trash-2', label: t('deleteOption'), danger: true }, () => {
+      pop.close();
+      afterRename(() => {
+        if (currentOption()) void deleteOption(db, prop, currentName).then(changed);
+      });
     });
-  });
   // A status option belongs to a group; "Incoming", "Backlog" and "Cancelled" are looks within "Not started" and
   // "Done".
-  if (db.schema(prop).type === 'status') {
+  if (initial.type === 'status') {
+    const selected = statusDefault(initial) === o.name;
+    menuRow(
+      pop.el,
+      {
+        icon: 'star',
+        label: t(selected ? 'statusDefault' : 'makeStatusDefault'),
+        checked: selected,
+        disabled: selected,
+      },
+      () =>
+        afterRename(() => {
+          chooseStatusDefault(db, initial, currentName);
+          pop.close();
+          changed();
+        }),
+    );
     pop.el.createDiv({ cls: 'buba-base-pop-section', text: t('statusGroup') });
     const looks: { group: StatusGroup; kind?: StatusKind; label: string }[] = [
       { group: 'todo', kind: 'inbox', label: tr('statusInbox') },
@@ -1444,7 +1471,7 @@ export function openOptionEditor(
       const icon = row.querySelector<HTMLElement>('.buba-base-pop-icon');
       if (icon) statusMark(icon, statusLook({ ...o, group: l.group, kind: l.kind }), o.color);
     }
-  }
+  } else deleteRow();
   optionSetRows(initial, pop.el, o, (set) =>
     afterRename(() => {
       const state = currentOption();
@@ -1488,6 +1515,10 @@ export function openOptionEditor(
       pop.close();
     }),
   );
+  if (initial.type === 'status') {
+    pop.el.createDiv({ cls: 'buba-base-pop-sep' });
+    deleteRow();
+  }
 }
 
 /** Panel of a files field: list with open and delete, "Add a file", "Download all". */

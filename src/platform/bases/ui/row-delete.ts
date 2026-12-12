@@ -29,7 +29,7 @@ import {
   restoreConflictPath,
 } from './row-restore-schema.ts';
 import { removeEmptyFolder } from '../empty-folder.ts';
-import { requireRowFileIndex, requireUnusedRowFiles } from '../row-file-references.ts';
+import { checkCanvasFileCards, requireRowFileIndex, requireUnusedRowFiles } from '../row-file-references.ts';
 import { returnMovedRow } from '../row-receipt-restore.ts';
 import { cleanCache, obsidianIndexing } from '../environment.ts';
 
@@ -68,9 +68,13 @@ export async function setAside(app: App, store: BasesStore, row: TFile, author?:
   const root = store.root ?? BASES_DIR;
   const dir = deletedDir(baseId, rowId, root);
   const folder = store.filesDir(baseId, row);
-  if (app.vault.getAbstractFileByPath(folder)) requireUnusedRowFiles(app, row.path, folder);
+  if (app.vault.getAbstractFileByPath(folder)) {
+    await checkCanvasFileCards(app, folder, 'delete');
+    requireUnusedRowFiles(app, row.path, folder);
+  }
   await ensureFolder(app, `${basePaths(baseId, root).dir}/${DELETED}`);
   await ensureFolder(app, dir);
+  if (app.vault.getAbstractFileByPath(folder)) await checkCanvasFileCards(app, folder, 'delete');
   await store.rowFormatHeld(row);
   store.refuse(baseId, 'row-write');
   const files = app.vault.getAbstractFileByPath(folder);
@@ -89,6 +93,8 @@ export async function setAside(app: App, store: BasesStore, row: TFile, author?:
   }
   if (files) {
     try {
+      await checkCanvasFileCards(app, folder, 'delete');
+      store.refuse(baseId, 'row-write');
       requireUnusedRowFiles(app, row.path, folder);
       await app.vault.rename(files, `${dir}/files`);
     } catch (error) {
@@ -163,13 +169,15 @@ export async function toTrash(app: App, asides: readonly SetAside[]): Promise<vo
         !(await cleanCache(app, 5000))
       )
         continue;
+      const originalFolder = `${basePaths(aside.baseId, aside.root).files}/${aside.rowId}`;
+      if (app.vault.getAbstractFileByPath(filesPath))
+        await checkCanvasFileCards(app, filesPath, 'delete', originalFolder);
       if (await asideHeld(app, aside, note)) continue;
       if (note.path !== notePath || app.vault.getFileByPath(notePath) !== note) continue;
       const files = app.vault.getAbstractFileByPath(filesPath);
       // Only the row's two registered components. Other direct children may have arrived after Undo or through Sync.
       // Attachments first: if their trash fails, keep the pending note so the next sweep can retry the same bundle.
       if (files instanceof TFolder) {
-        const originalFolder = `${basePaths(aside.baseId, aside.root).files}/${aside.rowId}`;
         requireUnusedRowFiles(app, notePath, files.path, originalFolder);
         await app.fileManager.trashFile(files);
       }

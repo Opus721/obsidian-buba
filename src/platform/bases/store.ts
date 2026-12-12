@@ -16,7 +16,7 @@ import {
   type EventRef,
   type TAbstractFile,
 } from 'obsidian';
-import { requireRowFileIndex, requireUnusedRowFiles } from './row-file-references.ts';
+import { checkCanvasFileCards, requireRowFileIndex, requireUnusedRowFiles } from './row-file-references.ts';
 import {
   admitMilestoneEdit,
   admitMilestoneField,
@@ -239,6 +239,8 @@ export class BasesStore {
   readonly #bases = new Map<string, BaseInfo>();
   readonly #baseWrites = new Map<string, { tail: Promise<void>; confirmed?: BaseInfo }>();
   readonly #fields = new Map<string, Map<string, FieldSchema>>();
+  /** Only the newest read of each description may publish. Startup waits for the read that overtook it. */
+  readonly #descriptionReads = new Map<string, { emit: boolean; done: Promise<void> }>();
   readonly #listeners = new Set<Listener>();
   readonly #rowListeners = new Set<(file: TFile) => void>();
   readonly #goneListeners = new Set<(path: string) => void>();
@@ -526,6 +528,7 @@ export class BasesStore {
     if (this.#retired) return this.#disposing ?? Promise.resolve();
     this.#retired = true;
     this.#unwatchFormats();
+    this.#descriptionReads.clear();
     this.#late.dispose();
     if (this.#tellTimer !== null) window.clearTimeout(this.#tellTimer);
     this.#tellTimer = null;
@@ -600,21 +603,21 @@ export class BasesStore {
   async #loadAll(): Promise<void> {
     const root = this.app.vault.getAbstractFileByPath(this.root);
     if (!(root instanceof TFolder)) return;
-    for (const dir of root.children) {
-      if (!(dir instanceof TFolder)) continue;
-      await this.#reloadPath(basePaths(dir.name, this.root).json, false);
-      const schema = this.app.vault.getAbstractFileByPath(basePaths(dir.name, this.root).schema);
-      if (schema instanceof TFolder)
-        for (const f of schema.children) if (f instanceof TFile) await this.#reloadPath(f.path, false);
-    }
+    // Obsidian splices children in place. A deletion during an await must not skip the next entry.
+    for (const dir of [...root.children]) if (dir instanceof TFolder) await this.#loadDescription(dir.name);
+  }
+
+  async #loadDescription(baseId: string): Promise<void> {
+    const paths = basePaths(baseId, this.root);
+    await this.#reloadPath(paths.json, false);
+    const schema = this.app.vault.getAbstractFileByPath(paths.schema);
+    if (schema instanceof TFolder)
+      for (const f of [...schema.children]) if (f instanceof TFile) await this.#reloadPath(f.path, false);
   }
 
   /** Reads a base's `base.json` and fields again (a folder repaired at start, platform/bases/repair.ts). */
   async reloadBase(baseId: string): Promise<void> {
-    await this.#reloadPath(basePaths(baseId, this.root).json, false);
-    const schema = this.app.vault.getAbstractFileByPath(basePaths(baseId, this.root).schema);
-    if (schema instanceof TFolder)
-      for (const f of schema.children) if (f instanceof TFile) await this.#reloadPath(f.path, false);
+    await this.#loadDescription(baseId);
     this.#emit(baseId);
   }
 
@@ -623,7 +626,7 @@ export class BasesStore {
    * writes its content in two steps, and the second step is a change that reads it again (review RG-3). It is
    * reported only when the `final` read, after the wait, fails too.
    */
-  async #readJson(path: string, final = false): Promise<unknown> {
+  async #readJson(path: string, current: () => boolean, final: boolean): Promise<unknown> {
     const file = this.app.vault.getAbstractFileByPath(path);
     if (!(file instanceof TFile)) {
       this.#late.forget(path);
@@ -633,9 +636,12 @@ export class BasesStore {
     try {
       text = await this.app.vault.cachedRead(file);
     } catch (error) {
-      console.error(`Buba: ${path} not read`, error);
+      if (!current()) return undefined;
+      if (final) console.error(`Buba: ${path} not read`, error);
+      else this.#late.failed(path);
       return undefined;
     }
+    if (!current()) return undefined; // Keep the newer read's retry timer intact.
     const read = jsonText(text);
     if (read.ok) {
       this.#late.forget(path);
@@ -646,26 +652,36 @@ export class BasesStore {
     return undefined;
   }
 
-  async #reloadPath(path: string, emit = true, final = false): Promise<void> {
+  #reloadPath(path: string, emit = true, final = false): Promise<void> {
     const where = this.#locate(path);
-    if (!where || (where.kind !== 'json' && where.kind !== 'schema')) return;
-    const data = await this.#readJson(path, final);
-    if (where.kind === 'json') {
-      const info = parseBase(data, where.baseId);
-      if (info) this.#bases.set(where.baseId, { ...info, id: where.baseId });
-    } else {
-      const field = parseField(data);
-      if (field) {
-        let fields = this.#fields.get(where.baseId);
-        if (!fields) this.#fields.set(where.baseId, (fields = new Map<string, FieldSchema>()));
-        // The file name is the field id: a copied file with an old id inside still lands in its own place.
-        fields.set(where.fieldId!, { ...field, id: where.fieldId! });
+    if (this.#retired || !where || (where.kind !== 'json' && where.kind !== 'schema'))
+      return Promise.resolve();
+    const reads = this.#descriptionReads;
+    const pending = { emit: emit || !!reads.get(path)?.emit, done: Promise.resolve() };
+    reads.set(path, pending);
+    const current = () => reads.get(path) === pending;
+    pending.done = this.#readJson(path, current, final).then((data) => {
+      if (!current()) return reads.get(path)?.done;
+      reads.delete(path);
+      if (where.kind === 'json') {
+        const info = parseBase(data, where.baseId);
+        if (info) this.#bases.set(where.baseId, { ...info, id: where.baseId });
+      } else {
+        const field = parseField(data);
+        if (field) {
+          let fields = this.#fields.get(where.baseId);
+          if (!fields) this.#fields.set(where.baseId, (fields = new Map<string, FieldSchema>()));
+          // The file name is the field id: a copied file with an old id inside still lands in its own place.
+          fields.set(where.fieldId!, { ...field, id: where.fieldId! });
+        }
       }
-    }
-    if (emit) this.#emit(where.baseId);
+      if (pending.emit) this.#emit(where.baseId);
+    });
+    return pending.done;
   }
 
   #forget(path: string): void {
+    this.#descriptionReads.delete(path);
     this.#late.forget(path);
     const where = this.#locate(path);
     if (!where) return;
@@ -674,6 +690,8 @@ export class BasesStore {
     if (where.kind === 'dir' || where.kind === 'log') this.history?.logs.forget(where.baseId);
     if (where.kind === 'log') return;
     if (where.kind === 'dir') {
+      for (const key of this.#descriptionReads.keys())
+        if (key.startsWith(`${path}/`)) this.#descriptionReads.delete(key);
       this.#bases.delete(where.baseId);
       this.#fields.delete(where.baseId);
     } else if (where.kind === 'json') this.#bases.delete(where.baseId);
@@ -2852,6 +2870,8 @@ export class BasesStore {
       const path = file.path;
       const files = this.filesDir(baseId, file);
       if (this.app.vault.getAbstractFileByPath(files)) {
+        await checkCanvasFileCards(this.app, files, 'delete');
+        this.refuse(baseId, 'row-write');
         requireRowFileIndex(this.app);
         requireUnusedRowFiles(this.app, path, files);
       }
@@ -2871,6 +2891,10 @@ export class BasesStore {
       this.history?.deleted(this, baseId, rowId, author, opts.to);
       const dir = this.app.vault.getAbstractFileByPath(files);
       if (dir) {
+        await checkCanvasFileCards(this.app, files, 'delete');
+        this.refuse(baseId, 'row-write');
+        if (this.app.vault.getFileByPath(path) || this.app.vault.getAbstractFileByPath(files) !== dir)
+          return false;
         requireUnusedRowFiles(this.app, path, files);
         await this.app.fileManager.trashFile(dir);
       }

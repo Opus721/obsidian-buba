@@ -643,6 +643,7 @@ export function specField(spec: FieldSpec, prop: string, links: SpecLinks = {}):
     field.people = true;
     delete field.options;
   }
+  if (type === 'status') field.showLabel = true;
   if (type === 'relation') {
     if (!links.target) throw new CliError('no-base', `${spec.name}: the related base`);
     field.target = links.target;

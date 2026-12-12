@@ -1,6 +1,47 @@
 import type { App } from 'obsidian';
 import { t } from '../../core/i18n/dict/bases.ts';
 import { obsidianIndexing } from './environment.ts';
+import { canvasCardPaths, canvasFiles } from './yaml.ts';
+
+export class RowMoveBlocked extends Error {}
+
+function belongsToRow(path: string, folder: string, originalFolder?: string): boolean {
+  return path.startsWith(folder + '/') || (!!originalFolder && path.startsWith(originalFolder + '/'));
+}
+
+/** A board trashed with its own files cannot become an orphan. Moving it still breaks absolute paths. */
+function trashedBoard(path: string, folder: string, operation: 'move' | 'delete'): boolean {
+  return operation === 'delete' && path.startsWith(folder + '/') && path.toLowerCase().endsWith('.canvas');
+}
+
+export async function checkCanvasFileCards(
+  app: App,
+  folder: string,
+  operation: 'move' | 'delete',
+  originalFolder?: string,
+): Promise<void> {
+  const belongs = (path: string) => belongsToRow(path, folder, originalFolder);
+  // Canvas file cards can be absent from resolvedLinks even after core Canvas is re-enabled.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const boards = canvasFiles(app);
+    for (const file of boards.files) {
+      if (trashedBoard(file.path, folder, operation)) continue;
+      try {
+        if (!(await canvasCardPaths(app, file)).some(belongs)) continue;
+      } catch (cause) {
+        const message = t('rowCanvasUnreadable', { source: file.path });
+        if (operation === 'move') throw new RowMoveBlocked(message, { cause });
+        throw new Error(message, { cause });
+      }
+      if (operation === 'move') throw new RowMoveBlocked(t('rowMoveExternalLink', { source: file.path }));
+      throw new Error(t('rowDeleteExternalLink', { source: file.path }));
+    }
+    // Sync may have changed a board already checked while we awaited another one.
+    if (boards.current()) return;
+  }
+  if (operation === 'move') throw new RowMoveBlocked(t('rowFileLinksIndexing'));
+  throw new Error(t('rowFileLinksIndexing'));
+}
 
 /** vault.rename does not rewrite other notes. Only a unique, basename-only wiki link survives independent of location. */
 export function externalFileLink(
@@ -12,20 +53,20 @@ export function externalFileLink(
 ): string | null {
   const cache = app.metadataCache;
   let names: Map<string, number> | undefined;
-  const belongs = (path: string) =>
-    path.startsWith(folder + '/') || (!!originalFolder && path.startsWith(originalFolder + '/'));
+  const belongs = (path: string) => belongsToRow(path, folder, originalFolder);
   // Older staged rows may already have broken absolute links to the former location. Keep the file recoverable.
   if (originalFolder)
     for (const [source, targets] of Object.entries(cache?.unresolvedLinks ?? {})) {
       if (
         source !== rowPath &&
+        !trashedBoard(source, folder, operation) &&
         app.vault.getFileByPath(source) &&
         Object.keys(targets).some((path) => belongs(path.split('#')[0]!.replace(/^\//, '')))
       )
         return source;
     }
   for (const [source, targets] of Object.entries(cache?.resolvedLinks ?? {})) {
-    if (source === rowPath) continue;
+    if (source === rowPath || trashedBoard(source, folder, operation)) continue;
     const affected = new Map(Object.entries(targets).filter(([path]) => belongs(path)));
     if (!affected.size) continue;
     const file = app.vault.getFileByPath(source);

@@ -263,14 +263,15 @@ export class RelationService {
   async #build(): Promise<void> {
     await Promise.all(this.#stores.map((s) => s.ready()));
     const started = performance.now();
-    const fields = this.#relationFields();
-    const key = fieldsKey(fields);
-    this.#sources = bySource(fields);
     let cache: BuildStats['cache'] = 'none';
     const snapshot = await this.#load().catch((error: unknown) => {
       console.error('Buba: relation cache not read', error);
       return undefined;
     });
+    // fieldsChanged() skips rebuilds until #built. Read the schema after the last await.
+    const fields = this.#relationFields();
+    const key = fieldsKey(fields);
+    this.#sources = bySource(fields);
     if (snapshot === null) cache = 'broken';
     else if (snapshot && snapshot.fields !== key) cache = 'other-fields';
     else if (snapshot) {

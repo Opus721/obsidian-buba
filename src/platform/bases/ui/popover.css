@@ -590,7 +590,8 @@ body:not(.is-phone) .buba-base-picker-head > .buba-base-picker-current {
 }
 /*                                                                */
 .buba-base-pop > .buba-base-picker-input,
-.buba-base-field-options > .buba-base-picker-input {
+.buba-base-field-options > .buba-base-picker-input,
+.buba-base-status-add > .buba-base-picker-input {
   height: var(--buba-row);
   margin-bottom: var(--buba-gap);
   background: var(--buba-field) !important;
@@ -1149,8 +1150,32 @@ body.is-phone > :is(.buba-base-pop.mod-sheet, .buba-base-pop-cover) {
   padding: 0 var(--buba-pad);
   background: transparent !important;
 }
+/* Match the grip, mark and name columns of the options, including groups with no options yet. */
+.buba-base-status-add {
+  position: relative;
+  --mark-start: calc(var(--buba-pad) + var(--buba-icon) + var(--buba-gap-pair));
+}
 .buba-base-pop.mod-sheet .buba-base-status-add {
-  padding: 0;
+  --mark-start: calc(var(--buba-pad) + var(--buba-icon-small) + var(--buba-gap-pair));
+}
+.buba-base-status-add:has(> input:placeholder-shown)::before {
+  content: '+';
+  position: absolute;
+  inset-inline-start: var(--mark-start);
+  width: var(--buba-status);
+  line-height: var(--buba-row);
+  text-align: center;
+  color: var(--text-faint);
+  font-size: var(--buba-size);
+  pointer-events: none;
+}
+.buba-base-pop.mod-sheet .buba-base-status-add::before {
+  line-height: var(--buba-choice-height);
+  font-size: 16px;
+}
+.buba-base-pop .buba-base-status-add > input.buba-base-option-control {
+  padding-inline-start: calc(var(--mark-start) + var(--buba-status) + var(--buba-gap-pair));
+  min-width: 0;
 }
 /* «Another date…» of a row's left swipe (swipe.ts): the date across the sheet, the whole year seen (R7-8). */
 .buba-base-pop .buba-base-swipe-date {

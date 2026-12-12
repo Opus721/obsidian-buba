@@ -373,7 +373,7 @@ export function newPropertyPage(
       return;
     }
     const prop = db.createProp(typed, show, observe);
-    finish(prop, type === 'text' || !prop ? undefined : () => retype(db, prop, type));
+    finish(prop, type === 'text' || !prop ? undefined : () => retype(db, prop, type, 'new'));
   };
   // The types scroll under the name, which stays in sight (the list is taller than a small window).
   const types = el.createDiv({ cls: 'buba-base-new-prop-types' });
@@ -1847,7 +1847,7 @@ export function fieldPage(
         row.querySelector<HTMLElement>('.buba-base-menu-action')?.click();
       });
     }
-    const add = optionNameInput(list);
+    const add = optionNameInput(list, 'label');
     // After an option is added the menu re-renders: the cursor goes back to the field to type the next one.
     if (refocusAddOption) {
       refocusAddOption = false;

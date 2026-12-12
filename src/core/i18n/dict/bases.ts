@@ -298,7 +298,7 @@ const en = {
   decimalsAsTyped: 'As typed',
   options: 'Options',
   option: 'Option',
-  addOption: '+ Add option',
+  addOption: 'Add option',
   sortAsc: 'Sort ascending',
   sortDesc: 'Sort descending',
   groupByField: 'Group by this property',
@@ -748,6 +748,7 @@ const en = {
   addOptionTo: 'Add an option to {group}',
   defaultMark: 'default',
   statusDefault: 'Default',
+  makeStatusDefault: 'Set as default',
   statusAsCircle: 'Circle',
   statusAsCheckbox: 'Checkbox',
   statusLook: 'Look',
@@ -852,6 +853,7 @@ const en = {
   bulkPickerNotSaved: 'The selection could not be saved for any row.',
   rowDeleteExternalLink:
     'A link in {source} still uses an attachment of this row. Update the link before deleting the row.',
+  rowCanvasUnreadable: 'Could not check file cards on {source}. Open and repair that canvas, then try again.',
   rowFileLinksIndexing: 'Wait for Obsidian to finish indexing links, then try again.',
   rowMoveSubitems:
     'The row “{name}” belongs to a sub-item tree. Remove its parent or child links before moving it to another base.',
@@ -1776,7 +1778,7 @@ export const strings: Dictionary<typeof en> = {
     decimalsAsTyped: 'Как введено',
     options: 'Варианты',
     option: 'Вариант',
-    addOption: '+ Добавить вариант',
+    addOption: 'Добавить вариант',
     sortAsc: 'Сортировать по возрастанию',
     sortDesc: 'Сортировать по убыванию',
     groupByField: 'Группировать по этому полю',
@@ -2252,6 +2254,7 @@ export const strings: Dictionary<typeof en> = {
     addOptionTo: 'Добавить вариант в «{group}»',
     defaultMark: 'по умолчанию',
     statusDefault: 'По умолчанию',
+    makeStatusDefault: 'Сделать по умолчанию',
     statusAsCircle: 'Кружок',
     statusAsCheckbox: 'Галочка',
     statusLook: 'Вид',
@@ -2356,6 +2359,8 @@ export const strings: Dictionary<typeof en> = {
     bulkPickerNotSaved: 'Выбор не удалось сохранить ни в одной строке.',
     rowDeleteExternalLink:
       'На вложение строки ссылается «{source}». Перед удалением строки измените эту ссылку.',
+    rowCanvasUnreadable:
+      'Не удалось проверить файловые карточки в «{source}». Проверьте, открывается ли этот холст, и повторите попытку.',
     rowFileLinksIndexing: 'Дождитесь окончания индексации ссылок в Obsidian и повторите операцию.',
     rowMoveSubitems:
       'Строка «{name}» входит в дерево подзадач. Перед переносом в другую базу снимите связь с родителем или подзадачами.',

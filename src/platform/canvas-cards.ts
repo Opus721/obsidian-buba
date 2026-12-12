@@ -76,15 +76,19 @@ export function pointRightOfContent(canvasText: string): CanvasPoint {
   };
 }
 
-/** Whether a file card for `path` is on the canvas; broken JSON throws, as in `addFileCards`. */
-export function hasFileCard(canvasText: string, path: string): boolean {
-  return parseCanvas(canvasText).nodes.some(
-    (node) =>
-      typeof node === 'object' &&
-      node !== null &&
-      (node as { type?: unknown }).type === 'file' &&
-      (node as { file?: unknown }).file === path,
-  );
+/** Keep only the referenced vault paths, never the entire board or its embedded content. */
+export function fileCardPaths(canvasText: string): string[] {
+  const paths: string[] = [];
+  for (const node of parseCanvas(canvasText).nodes) {
+    if (typeof node !== 'object' || node === null) continue;
+    const { type, file } = node as { type?: unknown; file?: unknown };
+    if (type === 'file' && typeof file === 'string') paths.push(file);
+  }
+  return paths;
+}
+
+export function hasFileCard(canvasText: string, target: string): boolean {
+  return fileCardPaths(canvasText).includes(target);
 }
 
 /**

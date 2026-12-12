@@ -14,6 +14,7 @@ import { fullProp } from '../../core/bases/fields.ts';
 import { BASES_DIR, collectionRoots, showsBase } from '../../core/bases/paths.ts';
 import { baseRefusalAt, refuseBaseAt, NewerBase } from './read-only.ts';
 import { RowFormatLatches } from './row-format.ts';
+import { fileCardPaths } from '../canvas-cards.ts';
 import { removePropInBase, renamePropInBase, stampPropInBase } from '../../core/bases/rename-prop.ts';
 import {
   duplicatedView,
@@ -324,53 +325,95 @@ export async function renamePropInFile(app: App, file: TFile, from: string, to: 
   );
 }
 
+type FileReads<T> = WeakMap<TFile, { mtime: number; size: number; read: Promise<T> }>;
+
 interface ViewFiles {
   files?: Set<TFile>;
-  texts: WeakMap<TFile, { mtime: number; size: number; read: Promise<string> }>;
+  canvases?: Set<TFile>;
+  cards: FileReads<readonly string[]>;
+  canvasRevision: number;
+  texts: FileReads<string>;
 }
 
 const viewFiles = new WeakMap<App, ViewFiles>();
 
-/** Mass edits discover the files once and invalidate individual YAML reads on vault changes. */
+/** Discover boards and views lazily. Sync can replace a file without changing its size or mtime. */
 export function watchViewFiles(plugin: Plugin): void {
   const { app } = plugin;
-  const index: ViewFiles = { texts: new WeakMap() };
+  const index: ViewFiles = { texts: new WeakMap(), cards: new WeakMap(), canvasRevision: 0 };
   viewFiles.set(app, index);
   plugin.register(() => viewFiles.delete(app));
   const changed = (file: TAbstractFile): void => {
-    if (file instanceof TFile) index.texts.delete(file);
+    if (!(file instanceof TFile)) return;
+    index.texts.delete(file);
+    if (file.extension.toLowerCase() === 'canvas' || index.canvases?.has(file)) {
+      index.cards.delete(file);
+      index.canvasRevision++;
+    }
   };
   plugin.registerEvent(app.vault.on('modify', changed));
   plugin.registerEvent(
     app.vault.on('create', (file) => {
+      changed(file);
       if (file instanceof TFile && file.extension === 'base') index.files?.add(file);
+      if (file instanceof TFile && file.extension.toLowerCase() === 'canvas') index.canvases?.add(file);
     }),
   );
   plugin.registerEvent(
     app.vault.on('delete', (file) => {
-      if (file instanceof TFile) index.files?.delete(file);
-      else index.files = undefined;
+      changed(file);
+      if (file instanceof TFile) {
+        index.files?.delete(file);
+        index.canvases?.delete(file);
+      } else {
+        index.files = undefined;
+        index.canvases = undefined;
+      }
     }),
   );
   plugin.registerEvent(
     app.vault.on('rename', (file, oldPath) => {
+      changed(file);
+      if (!(file instanceof TFile)) index.canvases = undefined;
+      else if (file.extension.toLowerCase() === 'canvas') index.canvases?.add(file);
+      else index.canvases?.delete(file);
       if (!(file instanceof TFile) || file.extension === 'base' || oldPath.endsWith('.base')) {
         index.files = undefined;
-        changed(file);
       }
     }),
   );
 }
 
-function viewText(app: App, file: TFile, index: ViewFiles | undefined): Promise<string> {
-  if (!index) return app.vault.cachedRead(file);
+/** Row attachment checks discover saved boards on demand and follow vault create, rename and delete events. */
+export function canvasFiles(app: App) {
+  const index = viewFiles.get(app);
+  const find = () => app.vault.getFiles().filter((file) => file.extension.toLowerCase() === 'canvas');
+  const files = index ? (index.canvases ??= new Set(find())) : find();
+  const revision = index?.canvasRevision;
+  return {
+    files,
+    current: () =>
+      !index ||
+      (viewFiles.get(app) === index && index.canvases === files && index.canvasRevision === revision),
+  };
+}
+
+export function canvasCardPaths(app: App, file: TFile): Promise<readonly string[]> {
+  return cachedFileRead(file, viewFiles.get(app)?.cards, () =>
+    app.vault.cachedRead(file).then(fileCardPaths),
+  );
+}
+
+/** Only cache while vault events are observed. A failed read must be retried on the next operation. */
+function cachedFileRead<T>(file: TFile, cache: FileReads<T> | undefined, load: () => Promise<T>): Promise<T> {
+  if (!cache) return load();
   const { mtime, size } = file.stat;
-  const known = index.texts.get(file);
+  const known = cache.get(file);
   if (known && known.mtime === mtime && known.size === size) return known.read;
-  const read = app.vault.cachedRead(file);
-  index.texts.set(file, { mtime, size, read });
+  const read = load();
+  cache.set(file, { mtime, size, read });
   void read.catch(() => {
-    if (index.texts.get(file)?.read === read) index.texts.delete(file);
+    if (cache.get(file)?.read === read) cache.delete(file);
   });
   return read;
 }
@@ -392,7 +435,7 @@ export async function filesShowing(app: App, baseId: string, root: string = BASE
     if (f.extension !== 'base' || !roots.some((r) => f.path.startsWith(r)) || f.path.includes('/migration/'))
       continue;
     // A view kept in a base of a newer Buba (a tab of its row page) is that Buba's: not followed by this one.
-    const text = await viewText(app, f, index);
+    const text = await cachedFileRead(f, index?.texts, () => app.vault.cachedRead(f));
     if (baseRefusalAt(app, f.path, 'view-write', text)) continue;
     if (showsBase(text, baseId, root)) out.push(f);
   }

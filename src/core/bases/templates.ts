@@ -151,6 +151,7 @@ export function trackerPlan(input: TrackerInput): TrackerPlan {
           prop: note(n.status),
           type: 'status',
           display: 'checkbox',
+          showLabel: true,
           options: [
             opt(t('tplBacklog'), 'gray', 'todo', 'backlog'),
             opt(t('tplToDo'), 'gray', 'todo'),
