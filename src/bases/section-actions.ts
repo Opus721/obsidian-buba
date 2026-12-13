@@ -113,7 +113,7 @@ function reveal(parent: string | null): void {
 export async function newPage(parent: string | null, insert?: (file: TFile) => boolean): Promise<void> {
   if (!ctx) return;
   try {
-    const file = await ctx.service.createPage(parent, t('newPage'));
+    const file = await ctx.service.createPage(parent, t('newPage'), undefined, !insert);
     reveal(parent);
     if (insert && !insert(file)) return;
     await ctx.openPage(file, { focusTitle: true });
@@ -259,7 +259,7 @@ export function copyLink(entry: SectionEntry): void {
 }
 
 /** Delete with a confirmation: what goes with the item, a base's size, where it goes; then the trash. */
-export function askDelete(entry: SectionEntry, after?: () => void): void {
+export function askDelete(entry: SectionEntry, after?: () => void, valid?: () => boolean): void {
   if (!ctx) return;
   const { app, service } = ctx;
   const name = entry.title || t('untitled');
@@ -274,8 +274,13 @@ export function askDelete(entry: SectionEntry, after?: () => void): void {
   const inside = service.deletion(entry).filter((n) => n.entry.id !== entry.id);
   const lines: string[] = [];
   if (entry.kind === 'base') lines.push(t('deleteBaseText', { size: sizeText(service, entry.id) }));
-  // Where it goes: the vault's .trash or the system trash (review 5B, R5B-8), in Obsidian's own words.
-  lines.push(trashLine(trashOption(app), entry.kind === 'page').text);
+  // Bind the confirmation to the exact subtree, its sources and Obsidian's deletion setting.
+  const mode = trashOption(app, true);
+  const snapshot = () =>
+    JSON.stringify(service.deletion(entry).map((n) => [n.entry.id, n.entry.parent, n.entry.title]));
+  const before = snapshot();
+  const sources = service.deletion(entry).map((n) => ({ entry: n.entry, file: service.fileOf(n.entry) }));
+  lines.push(trashLine(mode, entry.kind === 'page' && !inside.length).text, t('noFileUndo'));
   if (inside.length) {
     const names = inside
       .reverse()
@@ -291,9 +296,19 @@ export function askDelete(entry: SectionEntry, after?: () => void): void {
   }
   const heading = entry.kind === 'base' ? t('deleteBaseTitle', { name }) : t('deletePageTitle', { name });
   confirm(app, heading, lines, t('deleteConfirm'), () => {
+    if (
+      (valid && !valid()) ||
+      trashOption(app, true) !== mode ||
+      before !== snapshot() ||
+      sources.some((s) => service.fileOf(s.entry) !== s.file) ||
+      service.node(entry.id)?.entry.parent !== entry.parent
+    ) {
+      new Notice(t('insertPlaceChanged'));
+      return;
+    }
     const progress = progressNotice((done, total) => t('deleteProgress', { name, done, total }));
     service
-      .remove(entry, (done, total) => progress.step(done, total), rowComments())
+      .remove(entry, (done, total) => progress.step(done, total), rowComments(), mode)
       .then(
         (retained) => {
           progress.close();
@@ -511,6 +526,31 @@ class MoveModal extends FuzzySuggestModal<Place> {
   onChooseItem(p: Place): void {
     this.pick(p);
   }
+}
+
+export function pickLinkedPage(
+  app: App,
+  service: SectionService,
+  source: TFile,
+  pick: (id: string, title: string) => void,
+) {
+  const paths = new Map<string, string>();
+  const places: Place[] = [];
+  for (const n of flatten(service.tree())) {
+    if (n.entry.kind !== 'page') continue;
+    const title = n.entry.title || t('untitled');
+    const path = (n.parent ? (paths.get(n.parent) ?? '') + ' / ' : '') + title;
+    paths.set(n.entry.id, path);
+    if (service.pageFile(n.entry.id) !== source) places.push({ id: n.entry.id, title, path });
+  }
+  new MoveModal(
+    app,
+    places,
+    (p) => {
+      if (p.id && service.pageFile(p.id)) pick(p.id, p.title);
+    },
+    t('insPageLink'),
+  ).open();
 }
 
 export function askMove(entry: SectionEntry): void {

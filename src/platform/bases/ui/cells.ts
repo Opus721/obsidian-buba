@@ -76,9 +76,8 @@ import { peopleOptions, type Person, type PersonKind } from '../../../core/bases
 import { peopleOrderRow, sortablePeople } from './people-directory.ts';
 import { addPerson, askNewPerson } from './people-add.ts';
 import { optionSetRows } from './option-set-menu.ts';
-import { movedToSet, optionsBySet, pickValue, reorderedRun } from '../../../core/bases/labels.ts';
-import { moveItem } from '../../../core/bases/order.ts';
-import { makeSortable } from './drag.ts';
+import { movedToSet, pickValue } from '../../../core/bases/labels.ts';
+import { optionGrip, optionRuns } from './option-order.ts';
 import { renderIcon } from './icon.ts';
 import { openBaseColorPicker } from './color-dots.ts';
 import { colorPickerLabel } from '../../color/picker.ts';
@@ -1187,20 +1186,17 @@ export function openSelectPicker(
       orderBox.empty();
       if (!db.structureLocked() && !q) peopleOrderRow(orderBox, db.app, people, peopleRefused, renderList);
     }
-    // A multi-select's option groups (D-5): the loose options, then each group under its name.
-    const runs = multi && !people ? optionsBySet(field, found) : [{ set: null, options: found }];
-    // An option's handle moves it among its run, as in Notion (a finger too, drag.ts); a search shows a few found,
-    // not the order, so the handles are gone while it is typed (audit 31.10: the handle moved nothing).
-    const sortable = !q && !db.structureLocked();
-    for (const run of runs) {
-      if (run.set)
-        list.createDiv({
-          cls: 'buba-base-pop-section',
-          text: run.set.one ? `${run.set.name} · ${t('optionSetOne').toLowerCase()}` : run.set.name,
-        });
+    // A search shows only matches, never the manual order.
+    const sortable =
+      !q &&
+      !db.structureLocked() &&
+      field.id === opened.id &&
+      field.type === opened.type &&
+      !!field.people === !!opened.people;
+    if (people && directory) {
       const box = list.createDiv({ cls: 'buba-base-picker-run' });
-      for (const o of run.options) optionRow(o, box, sortable, byName?.get(o.name));
-      if (sortable && people && directory)
+      for (const o of found) optionRow(o, box, sortable, byName?.get(o.name));
+      if (sortable)
         sortablePeople(
           box,
           people,
@@ -1208,22 +1204,8 @@ export function openSelectPicker(
           peopleRefused,
           renderList,
         );
-      else if (sortable && run.options.length > 1)
-        makeSortable(box, {
-          item: '.buba-base-picker-row',
-          handle: '.buba-base-drag',
-          onDrop: (from, to) => {
-            if (db.structureRefused()) return;
-            const now = db.schema(prop);
-            const names = moveItem(
-              run.options.map((o) => o.name),
-              from,
-              to,
-            );
-            db.saveSchema(prop, { ...now, options: reorderedRun(now.options ?? [], names) });
-            renderList();
-          },
-        });
+    } else {
+      optionRuns(list, db, field, found, sortable, (box, o) => optionRow(o, box, sortable), renderList);
     }
     renderCreate();
     keys();
@@ -1234,11 +1216,7 @@ export function openSelectPicker(
     });
     row.dataset.choice = o.name;
     if (person) row.dataset.choiceId = person.id;
-    if (sortable)
-      setIcon(
-        row.createSpan({ cls: 'buba-base-drag', attr: { 'aria-label': t('dragToMove') } }),
-        'grip-vertical',
-      );
+    if (sortable) optionGrip(row);
     optionLabel(row, db.schema(prop), o.name, o.color, person?.kind ?? db.personKind(o.name));
     const check = row.createSpan({ cls: 'buba-base-option-check buba-base-pop-check' });
     check.dataset.choice = o.name;

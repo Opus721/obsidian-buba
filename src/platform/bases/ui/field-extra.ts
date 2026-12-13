@@ -44,6 +44,7 @@ import { limitLabel } from './relation-picker.ts';
 import { confirm } from './confirm.ts';
 import { priorityMark, statusMark } from './status-cell.ts';
 import { told } from './refused.ts';
+import { optionGrip, optionTarget } from './option-order.ts';
 import { makeSortable } from './drag.ts';
 import { moveItem } from '../../../core/bases/order.ts';
 import { showTruncatedMenuText } from '../../ui/menu-row.ts';
@@ -357,10 +358,7 @@ export function statusRows(nav: FieldNav, s: FieldSchema): void {
         cls: 'buba-base-picker-row buba-base-status-item buba-base-option-control',
         attr: { 'data-name': o.name },
       });
-      setIcon(
-        row.createSpan({ cls: 'buba-base-drag', attr: { 'aria-label': t('dragToMove') } }),
-        'grip-vertical',
-      );
+      optionGrip(row);
       statusMark(row, statusLook(o), o.color);
       row.createSpan({ cls: 'buba-base-pop-label', text: o.name });
       if (statusDefault(s) === o.name) row.createSpan({ cls: 'buba-base-pop-value', text: t('defaultMark') });
@@ -374,16 +372,22 @@ export function statusRows(nav: FieldNav, s: FieldSchema): void {
     const slot = list.createDiv({ cls: 'buba-base-status-add', attr: { 'data-group': g } });
     slot.hide();
   }
+  const current = optionTarget(db, list, s);
   makeSortable(list, {
     item: '.buba-base-status-item',
     handle: '.buba-base-drag',
     onDrop: (from, to) => {
-      if (db.structureRefused()) return;
+      const field = current();
+      if (
+        !field?.options ||
+        field.options.length !== options.length ||
+        field.options.some((o, i) => o.name !== options[i]!.name || groupOf(o) !== groupOf(options[i]))
+      )
+        return;
       const items: StatusItem[] = [...list.querySelectorAll<HTMLElement>('.buba-base-status-item')].map(
         (row) =>
           row.dataset.head ? { head: row.dataset.head as StatusGroup } : { name: row.dataset.name ?? '' },
       );
-      const field = db.schema(prop);
       db.saveSchema(prop, {
         ...field,
         options: regroupStatus(field.options ?? [], moveItem(items, from, to)),

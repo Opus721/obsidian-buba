@@ -2,6 +2,15 @@
 
 What changed in each release of Buba, in plain words. The newest release is at the top.
 
+## 1.7.4
+
+- Moving a child page or database in the tree moves its block to the end of the new parent. Opening an older page adds missing child blocks without moving existing ones. Reorder blocks in the editor to choose where they appear.
+- Use the slash menu to link an existing page or database view. Inside this page lists children first and links separately. Local database views show their names.
+- **Check the action before deleting.** Removing a link keeps the original. Deleting a child page or database also deletes its contents. Buba asks for confirmation and uses your Obsidian deletion setting, including permanent deletion if selected. Editor Undo cannot restore deleted files. Shared attachments are kept.
+- Drag options into order when editing single and multiple choice properties, just as in the value picker.
+
+No manual conversion is needed. Back up your vault before updating, especially if you use permanent deletion.
+
 ## 1.7.3
 
 - Use the slash menu to place a page or database between paragraphs. A database opens as a compact link. Expand it in place to see its rows, then collapse it again to keep the selected view.

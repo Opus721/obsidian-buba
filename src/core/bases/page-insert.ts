@@ -22,6 +22,7 @@ export type InsertKind =
   | 'mermaid'
   | 'toc'
   | 'page'
+  | 'pageLink'
   | 'base'
   | 'baseView';
 
@@ -40,6 +41,7 @@ export interface InsertItem {
 /** In the order of the «/» menu: the module's own first (Notion's «Suggested»), then the text blocks. */
 export const INSERT_ITEMS: readonly InsertItem[] = [
   { kind: 'page', icon: 'file-plus-2', words: 'page subpage', group: 'insert' },
+  { kind: 'pageLink', icon: 'link', words: 'link existing page', group: 'insert' },
   { kind: 'base', icon: 'table-2', words: 'base database table new', group: 'insert' },
   {
     kind: 'baseView',
@@ -214,7 +216,7 @@ export function blockEdit(
     return { text: next.line, cursor: next.indent + prefix.length + Math.max(0, from - next.cut) };
   }
   if (!block) return { text: kept, cursor: from };
-  if (kind === 'page' || kind === 'base' || kind === 'baseView') {
+  if (kind === 'page' || kind === 'pageLink' || kind === 'base' || kind === 'baseView') {
     const prefix = line.slice(0, from).trimEnd();
     const before = prefix ? prefix + '\n' : '';
     const after = line.slice(to).trimStart();

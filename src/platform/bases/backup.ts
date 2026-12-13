@@ -89,6 +89,7 @@ export const START_KINDS: ReadonlySet<string> = new Set([
   'stamps',
   //                                                                       
   'numbers',
+  'page-children',
 ]);
 
 /**
@@ -116,6 +117,7 @@ export function holdWhat(kinds: readonly string[] | null): string {
     people: t('holdWhatPeople'),
     created: t('holdWhatCreated'),
     copies: t('holdWhatCopies'),
+    'page-children': t('holdPageChildren'),
     prototype: t('holdWhatPrototype'),
     schedule: t('holdWhatSchedule'),
     stamps: stampsT('holdWhatStamps'),

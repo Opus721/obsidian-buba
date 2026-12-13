@@ -1150,13 +1150,26 @@ body.is-phone > :is(.buba-base-pop.mod-sheet, .buba-base-pop-cover) {
   padding: 0 var(--buba-pad);
   background: transparent !important;
 }
-/* Match the grip, mark and name columns of the options, including groups with no options yet. */
+/* Keep the picker row spacing inside each option group, including the tighter phone sheet. */
+.buba-base-field-options > .buba-base-picker-run {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: inherit;
+}
+/* Both lists reserve the grip slot before the plus. Status also reserves the mark column. */
 .buba-base-status-add {
   position: relative;
+}
+.buba-base-field-options,
+.buba-base-status-add {
   --mark-start: calc(var(--buba-pad) + var(--buba-icon) + var(--buba-gap-pair));
 }
+.buba-base-pop.mod-sheet .buba-base-field-options,
 .buba-base-pop.mod-sheet .buba-base-status-add {
   --mark-start: calc(var(--buba-pad) + var(--buba-icon-small) + var(--buba-gap-pair));
+}
+.buba-base-field-options > .buba-base-picker-run + input.buba-base-option-control {
+  padding-inline-start: var(--mark-start);
 }
 .buba-base-status-add:has(> input:placeholder-shown)::before {
   content: '+';

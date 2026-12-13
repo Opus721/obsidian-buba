@@ -8,8 +8,9 @@ import { FULL_WIDTH_KEY } from '../core/bases/pages.ts';
 import type { SectionNode } from '../core/bases/section.ts';
 import { ICON_KEY } from '../core/bases/row.ts';
 import { t } from '../core/i18n/dict/bases.ts';
-import { pageLink, type SectionService } from '../platform/bases/section.ts';
-import { compactBaseLink } from '../core/bases/page-block.ts';
+import type { SectionService } from '../platform/bases/section.ts';
+import { sectionTarget, referenceMark } from '../core/bases/child-blocks.ts';
+import { hereTitle } from './here-title.ts';
 import { COMMENT_OPEN_EVENT, type CommentOpenDetail } from '../platform/comments/marks.ts';
 import {
   commentOnSelection,
@@ -92,6 +93,13 @@ export class DocPage extends Component {
     this.register(attachmentTabs(this.app, this.root, () => this.#file.path));
     this.#text = this.addChild(
       new NoteBody(this.app, () => this.#file, {
+        child: (text, from, path) => {
+          const id = sectionTarget(path);
+          if (!id || this.service.childBlocks(this.#file, text).get(id)?.from !== from) return;
+          const entry = this.service.node(id)?.entry;
+          if (!entry || entry.parent !== this.#file.basename) return;
+          return { kind: entry.kind, delete: (valid) => askDelete(entry, undefined, valid) };
+        },
         commentsAvailable: () => !!this.#threadsHost(),
         comment: (block, quote) => this.#threadOver(block, { quote }),
       }),
@@ -120,7 +128,7 @@ export class DocPage extends Component {
         if (f.path !== this.#file.path) return;
         this.#refresh();
         this.#width();
-        // A base embedded or taken out of the text moves out of or into «Inside the page».
+        // Keep body references current even when no tree item changed.
         this.#children();
         this.#opts.onTitle?.();
       }),
@@ -200,8 +208,7 @@ export class DocPage extends Component {
     this.#crumbEl = bar.createDiv({ cls: 'buba-base-page-crumb buba-doc-crumbs' });
     this.#crumbs();
     bar.createDiv({ cls: 'buba-base-page-bar-gap' });
-    // What is inside the page — its sub-pages, the bases shown as a link — is a button by the discussions, not a
-    //                                                                                                     
+    //                                                                          
     const inside = bar.createDiv({
       cls: 'buba-base-page-btn buba-doc-inside-btn clickable-icon',
       attr: { 'aria-label': t('pagesInside') },
@@ -238,36 +245,47 @@ export class DocPage extends Component {
     this.#children();
   }
 
-  /**
-   * What is inside the page, as Notion lists sub-pages: the pages, and the bases whose embed is not in the text (an
-   * embedded base is already shown where it stands). Drawn from the section's tree, so the text is never written; a
-   * page deleted elsewhere leaves no dead link.
-   */
-  #inside(): SectionNode[] {
-    const node = this.service.node(this.#file.basename);
-    // A base is in the text by an embed of its file or of a file of its own view here (`tabs/here-…`, E7).
-    const embedded = new Set(
-      (this.app.metadataCache.getFileCache(this.#file)?.embeds ?? [])
-        .map((e) => this.app.metadataCache.getFirstLinkpathDest(e.link, this.#file.path)?.path)
-        .filter((p): p is string => !!p && p.endsWith('.base'))
-        .map((p) => this.#store.baseIdOf(p))
-        .filter((id): id is string => !!id),
-    );
-    return (node?.children ?? []).filter((c) => c.entry.kind === 'page' || !embedded.has(c.entry.id));
+  insideItems() {
+    const children = this.service.node(this.#file.basename)?.children ?? [];
+    const direct = new Set(children.map((c) => c.entry.id));
+    const cache = this.app.metadataCache.getFileCache(this.#file);
+    const seen = new Set<string>();
+    const links: { node: SectionNode; file: TFile; target: string }[] = [];
+    for (const ref of [...(cache?.links ?? []), ...(cache?.embeds ?? [])].sort(
+      (a, b) => (a.position?.start.offset ?? 0) - (b.position?.start.offset ?? 0),
+    )) {
+      const path = ref.link.split('#')[0]!;
+      const file = this.app.metadataCache.getFirstLinkpathDest(path, this.#file.path);
+      if (!file || file === this.#file) continue;
+      const id = sectionTarget(file.path);
+      const target = file.path + ref.link.slice(path.length);
+      if (!id || seen.has(target)) continue;
+      if (
+        direct.has(id) &&
+        !ref.original?.includes('|' + referenceMark) &&
+        !(file.extension === 'md' && ref.link.includes('#'))
+      )
+        continue;
+      const node = this.service.node(id);
+      if (!node) continue;
+      seen.add(target);
+      links.push({ node, file, target });
+    }
+    return { children, links, length: children.length + links.length };
   }
 
   /** The header button follows what is inside: hidden when nothing, the number beside the icon; an open list redraws. */
   #children(): void {
     const el = this.#insideEl;
     if (!el) return;
-    const shown = this.#inside();
+    const shown = this.insideItems();
     el.toggle(shown.length > 0);
     el.querySelector('.buba-doc-inside-count')?.setText(shown.length ? String(shown.length) : '');
     if (!shown.length) this.#insidePop?.close();
     else if (this.#insidePop) this.#drawInside(this.#insidePop.el, shown);
   }
 
-  /** «Inside the page»: its sub-pages and the bases shown as a link, a press opens one (the middle button — a tab). */
+  /** A press opens the item, the middle button opens it in another tab. */
   #insideMenu(): void {
     const anchor = this.#insideEl;
     if (!anchor) return;
@@ -278,19 +296,13 @@ export class DocPage extends Component {
       if (this.#insidePop === pop) this.#insidePop = null;
       anchor.removeClass('is-active');
     };
-    this.#drawInside(pop.el, this.#inside());
+    this.#drawInside(pop.el, this.insideItems());
   }
 
-  #drawInside(el: HTMLElement, shown: readonly SectionNode[]): void {
+  #drawInside(el: HTMLElement, shown: ReturnType<DocPage['insideItems']>): void {
     el.empty();
-    el.createDiv({ cls: 'buba-base-pop-section', text: t('pagesInside') });
-    const cache = this.app.metadataCache.getFileCache(this.#file);
-    const linked = new Set(
-      [...(cache?.links ?? []), ...(cache?.embeds ?? [])].map(
-        (ref) => this.app.metadataCache.getFirstLinkpathDest(ref.link.split('#')[0]!, this.#file.path)?.path,
-      ),
-    );
-    for (const c of shown) {
+    if (shown.children.length) el.createDiv({ cls: 'buba-base-pop-section', text: t('pagesInside') });
+    const draw = (c: SectionNode, file?: TFile, target?: string) => {
       const row = el.createDiv({
         cls: 'buba-doc-child',
         attr: { 'data-id': c.entry.id, role: 'link', tabindex: 0 },
@@ -301,48 +313,42 @@ export class DocPage extends Component {
           row.click();
         }
       });
-      const childFile = this.service.fileOf(c.entry);
+      const childFile = file ?? this.service.fileOf(c.entry);
       if (childFile) row.dataset.bubaOpen = childFile.path;
       renderIcon(
         row.createSpan({ cls: 'buba-doc-child-icon' }),
         c.entry.icon,
         c.entry.kind === 'page' ? PAGE_ICON : BASE_ICON,
       );
-      row.createSpan({ cls: 'buba-doc-child-title', text: c.entry.title || t('untitled') });
+      const label =
+        file &&
+        hereTitle(this.app, file, () => {
+          if (el.isConnected) this.#children();
+        });
+      const view = target?.slice((file?.path.length ?? 0) + 1);
+      const title = c.entry.title || t('untitled');
+      const detail = view && shown.links.some((link) => link.node === c && link.target !== target);
+      row.createSpan({ cls: 'buba-doc-child-title', text: label || (detail ? title + ' — ' + view : title) });
+      const open = (newTab = false) =>
+        target
+          ? this.app.workspace.openLinkText(target, this.#file.path, newTab)
+          : openEntry(c.entry, newTab);
       row.addEventListener('click', () => {
         this.#insidePop?.close();
-        void openEntry(c.entry);
+        void open();
       });
       // The middle button opens it in a new tab.
       row.addEventListener('auxclick', (e) => {
         if (e.button !== 1) return;
         this.#insidePop?.close();
-        void openEntry(c.entry, true);
+        void open(true);
       });
-      // Children from older pages may have only a tree relationship. Place them on request.
-      if (childFile && !linked.has(childFile.path)) {
-        const more = row.createSpan({
-          cls: 'buba-doc-child-more clickable-icon',
-          attr: { 'aria-label': t('blockPlace'), role: 'button', tabindex: 0 },
-        });
-        setIcon(more, 'plus');
-        more.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            e.stopPropagation();
-            more.click();
-          }
-        });
-        more.addEventListener('click', (e) => {
-          e.stopPropagation();
-          this.#insidePop?.close();
-          const link =
-            c.entry.kind === 'page'
-              ? pageLink(c.entry.id, c.entry.title)
-              : compactBaseLink(childFile.path, c.entry.title);
-          if (!link || !this.#text?.placeChild(childFile, link)) new Notice(t('insertPlaceChanged'));
-        });
-      }
+    };
+    for (const child of shown.children) draw(child);
+    if (shown.links.length) {
+      if (shown.children.length) rule(el);
+      el.createDiv({ cls: 'buba-base-pop-section', text: t('linksTo') });
+      for (const link of shown.links) draw(link.node, link.file, link.target);
     }
   }
 

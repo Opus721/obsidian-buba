@@ -7,6 +7,7 @@ import type { PeopleStore } from '../people.ts';
 import type { BasesStore } from '../store.ts';
 import type { FieldNav } from './field-extra.ts';
 import { confirm } from './confirm.ts';
+import { optionGrip } from './option-order.ts';
 import { makeSortable } from './drag.ts';
 import { addPerson } from './people-add.ts';
 import { avatar, personChip } from './people.ts';
@@ -51,8 +52,10 @@ export function sortablePeople(
     item: '.buba-base-picker-row',
     handle: '.buba-base-drag',
     onDrop: (from, to) => {
-      if (!refused())
-        void told(people.setOrder('manual', moveItem(ids, from, to)), 'people order').then(changed);
+      if (!list.isConnected || list.closest('.is-closing') || refused()) return;
+      const live = people.list();
+      if (live.length !== ids.length || live.some((person, i) => person.id !== ids[i])) return;
+      void told(people.setOrder('manual', moveItem(ids, from, to)), 'people order').then(changed);
     },
   });
 }
@@ -84,11 +87,7 @@ function renderPeopleDirectory(
       cls: 'buba-base-picker-row buba-base-option-control',
       attr: { 'data-person-id': person.id },
     });
-    if (visible.length > 1)
-      setIcon(
-        row.createSpan({ cls: 'buba-base-drag', attr: { 'aria-label': t('dragToMove') } }),
-        'grip-vertical',
-      );
+    if (visible.length > 1) optionGrip(row);
     personChip(row, person.name, person.color, person.kind, 'option');
     const open = () => {
       if (!refused()) edit(person);
@@ -128,7 +127,10 @@ export function peopleDirectory(nav: FieldNav): void {
     app: db.app,
     store: db.store,
     people,
-    refused: () => db.structureRefused() || db.schema(prop).id !== field.id || !db.schema(prop).people,
+    refused: () => {
+      const live = db.schema(prop);
+      return db.structureRefused() || live.id !== field.id || live.type !== field.type || !live.people;
+    },
   };
   el.createDiv({ cls: 'buba-base-pop-section', text: t('vaultPeople') });
   renderPeopleDirectory(el, access, {

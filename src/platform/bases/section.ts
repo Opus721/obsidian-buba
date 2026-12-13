@@ -31,6 +31,7 @@ import {
   orderPath,
   ORDER_DIR,
   PAGES_DIR,
+  parentOf,
   pageEntry,
   pageIdOf,
   pagePath,
@@ -40,11 +41,13 @@ import {
 import { BASES_DIR, basePaths, fieldPath, locate, rowPath } from '../../core/bases/paths.ts';
 import { suggestPrefix, takenPrefixes } from '../../core/bases/base-role.ts';
 import { withoutNumber } from '../../core/bases/log/numbers.ts';
+import { appendBlocks, placements, sectionTarget } from '../../core/bases/child-blocks.ts';
+import { compactBaseLink } from '../../core/bases/page-block.ts';
 import { isHerePath } from '../../core/bases/embed-here.ts';
 import { ICON_KEY, type Frontmatter } from '../../core/bases/row.ts';
 import {
   buildSection,
-  findNode,
+  flatten,
   orderJson,
   parseOrder,
   planMove,
@@ -233,6 +236,7 @@ export class SectionService {
   readonly #orders = new Map<string | null, string[]>();
   readonly #listeners = new Set<() => void>();
   #tree: SectionNode[] | null = null;
+  #nodes: Map<string, SectionNode> | null = null;
   #timer = 0;
   #ready: Promise<void> | null = null;
   /** Frontmatter of pages just made here, until the metadata cache has read them: no flash at the top. */
@@ -284,6 +288,7 @@ export class SectionService {
 
   #changed(): void {
     this.#tree = null;
+    this.#nodes = null;
     window.clearTimeout(this.#timer);
     this.#timer = window.setTimeout(() => {
       for (const listener of [...this.#listeners]) {
@@ -351,7 +356,8 @@ export class SectionService {
   }
 
   node(id: string): SectionNode | null {
-    return findNode(this.tree(), id);
+    this.#nodes ??= new Map(flatten(this.tree()).map((n) => [n.entry.id, n]));
+    return this.#nodes.get(id) ?? null;
   }
 
   /** The file an item opens: a page's note or a base's `.base` file. */
@@ -563,7 +569,7 @@ export class SectionService {
   }
 
   /** A new page in `parent` (the top when `null`), with the same parent as a sibling `after` when given. */
-  async createPage(parent: string | null, title = '', after?: string): Promise<TFile> {
+  async createPage(parent: string | null, title = '', after?: string, place = true): Promise<TFile> {
     const now = Date.now();
     let id = newId(now);
     while (this.app.vault.getAbstractFileByPath(pagePath(id))) id = newId(now);
@@ -572,6 +578,7 @@ export class SectionService {
     this.#fresh.set(pagePath(id), fm);
     const file = await this.app.vault.create(pagePath(id), `---\n${stringifyYaml(fm)}---\n`);
     await this.#place(id, parent, after);
+    if (parent && place) await this.#append(parent, id, pageLink(id, title));
     return file;
   }
 
@@ -709,7 +716,21 @@ export class SectionService {
   }
 
   /** Moves an item by a drop in the tree: its parent written where it lives, the orders of both parents. */
-  async move(id: string, drop: Drop): Promise<boolean> {
+  #pending = Promise.resolve();
+  #serial<T>(run: () => Promise<T>): Promise<T> {
+    const work = this.#pending.then(run);
+    this.#pending = work.then(
+      () => {},
+      () => {},
+    );
+    return work;
+  }
+
+  move(id: string, drop: Drop): Promise<boolean> {
+    return this.#serial(() => this.#move(id, drop));
+  }
+
+  async #move(id: string, drop: Drop): Promise<boolean> {
     this.store.refuse(id, 'structure-write');
     const plan = planMove(this.tree(), id, drop);
     if (!plan) return false;
@@ -730,38 +751,131 @@ export class SectionService {
     return this.move(id, { kind: 'inside', target: parent });
   }
 
+  childBlocks(file: TFile, text: string) {
+    return placements(text, (path) => {
+      const match = this.app.metadataCache.getFirstLinkpathDest?.(path, file.path);
+      return sectionTarget(match?.path ?? path);
+    });
+  }
+
+  #block(entry: SectionEntry) {
+    if (entry.kind === 'page') return pageLink(entry.id, entry.title);
+    const file = this.store.baseFile(entry.id);
+    return file ? compactBaseLink(file.path, entry.title) : null;
+  }
+
+  #add(file: TFile, text: string, lines: Map<string, string>) {
+    const placed = this.childBlocks(file, text);
+    const missing = [...lines].filter(([id]) => !placed.has(id));
+    if (!missing.length) return text;
+    const add = missing.map(([, line]) => line);
+    // A lazy continuation of a quote or list needs one blank line before the first new block.
+    for (const lines of [add, ['', ...add]]) {
+      const next = appendBlocks(text, lines);
+      const result = this.childBlocks(file, next);
+      if (missing.every(([id]) => result.get(id)?.nested === false)) return next;
+    }
+    throw new Error(t('insertPlaceChanged'));
+  }
+
+  async #append(parent: string, id: string, line: string) {
+    const file = this.pageFile(parent);
+    if (!file) throw new Error(t('insertPlaceChanged'));
+    await this.app.vault.process(file, (text) => this.#add(file, text, new Map([[id, line]])));
+  }
+
+  /** Only repair missing direct children. Leave existing positions and aliases alone. */
+  ensureChildren(file: TFile) {
+    return this.#serial(async () => {
+      const children = this.node(file.basename)?.children;
+      const backups = this.store.backups;
+      const kind = 'page-children';
+      if (!children?.length || backups?.held(kind)) return;
+      const lines = new Map<string, string>();
+      for (const { entry } of children) {
+        const line = this.#block(entry);
+        if (line) lines.set(entry.id, line);
+      }
+      const text = await this.app.vault.read(file);
+      const next = this.#add(file, text, lines);
+      if (next === text) return;
+      const write = async () => {
+        await this.app.vault.process(file, (current) => {
+          if (
+            current !== text ||
+            this.pageFile(file.basename) !== file ||
+            this.node(file.basename)
+              ?.children.map((c) => c.entry.id)
+              .join() !== children.map((c) => c.entry.id).join()
+          )
+            throw new Error(t('insertPlaceChanged'));
+          return next;
+        });
+      };
+      if (backups)
+        await backups.around(kind, t('pagesInside'), [], async (backup) => {
+          await backup.keep([file.path]);
+          await write();
+        });
+      else await write();
+    });
+  }
+
   async #setParent(id: string, parent: string | null): Promise<void> {
     const node = this.node(id);
     if (!node || node.entry.parent === parent) return;
-    if (node.entry.kind === 'page') {
-      const file = this.pageFile(id);
-      if (file) await this.store.write(file, PARENT_KEY, parent);
-      return;
-    }
-    const info = this.store.base(id);
-    if (!info) return;
-    const next = { ...info };
-    if (parent) next.parent = parent;
-    else delete next.parent;
-    const file = this.store.baseFile(id);
-    const oldPage = node.entry.parent ? this.pageFile(node.entry.parent) : null;
-    const embeds = oldPage ? this.#childEmbeds(oldPage, id) : [];
-    const paths = oldPage ? embeds.map((e) => e.file.path) : file ? [file.path] : [];
-    await this.store.saveBase(next);
+    const { entry } = node;
+    const old = entry.parent && this.pageFile(entry.parent);
+    const next = parent && this.pageFile(parent);
+    if (parent && !next) throw new Error(t('insertPlaceChanged'));
+    const original = old ? await this.app.vault.read(old) : '';
+    const found = old ? this.childBlocks(old, original).get(id) : null;
+    const line = found?.line ?? this.#block(entry);
+    const undo: (() => Promise<void>)[] = [];
+    const change = async (page: TFile, edit: (text: string) => string) => {
+      let before = '',
+        after = '';
+      await this.app.vault.process(page, (text) => {
+        before = text;
+        after = edit(text);
+        return after;
+      });
+      if (before !== after)
+        undo.push(async () => {
+          await this.app.vault.process(page, (text) => (text === after ? before : text));
+        });
+    };
     try {
-      if (parent && paths.length) await this.#embedIn(parent, ...paths);
-    } catch (error) {
-      // The source still has its original contents. Restore just the parent if this move still owns it.
-      const current = this.store.base(id);
-      if (current && (current.parent ?? null) === parent) {
-        const restored = { ...current };
-        if (info.parent) restored.parent = info.parent;
-        else delete restored.parent;
-        await this.store.saveBase(restored);
+      if (next) {
+        if (!line) throw new Error(t('insertPlaceChanged'));
+        await change(next, (text) => this.#add(next, text, new Map([[id, line]])));
       }
+      if (old && found)
+        await change(old, (text) => {
+          if (text !== original) throw new Error(t('insertPlaceChanged'));
+          return text.slice(0, found.from) + text.slice(found.end);
+        });
+      if (entry.kind === 'page') {
+        const file = this.pageFile(id);
+        if (!file) throw new Error(t('insertPlaceChanged'));
+        await this.store.write(file, PARENT_KEY, parent, {}, (actual) => {
+          if (parentOf({ [PARENT_KEY]: actual }) !== entry.parent) throw new Error(t('insertPlaceChanged'));
+          return parent;
+        });
+      } else {
+        const info = this.store.base(id);
+        if (!info || (info.parent ?? null) !== entry.parent) throw new Error(t('insertPlaceChanged'));
+        const updated = { ...info };
+        if (parent) updated.parent = parent;
+        else delete updated.parent;
+        await this.store.saveBase(updated);
+      }
+      this.#changed();
+    } catch (error) {
+      for (const reverse of undo.reverse())
+        await reverse().catch((e) => console.error('Buba: placement rollback', e));
       throw error;
     }
-    if (oldPage) await this.#removeEmbeds(oldPage, embeds);
   }
 
   /** Use Obsidian's parsed embeds so code samples, prose links and unrelated inline content survive. */
@@ -902,6 +1016,14 @@ export class SectionService {
           });
       for (const run of finish) await run();
       if (first) await this.#place(ids.get(entry.id)!, parent, entry.id);
+      if (first && parent) {
+        const id = ids.get(entry.id)!;
+        const line =
+          entry.kind === 'page'
+            ? pageLink(id, this.store.title(first))
+            : compactBaseLink(first.path, first.basename);
+        if (line) await this.#append(parent, id, line);
+      }
       return first;
     } catch (error) {
       await this.#rollbackCopies(copies);
@@ -1166,10 +1288,37 @@ export class SectionService {
    * set to («Deleted files»).
    * Progress advances once a whole item has reached the trash.
    */
-  async remove(
+  remove(
     entry: SectionEntry,
     progress?: (done: number, total: number) => void,
     refs?: PageFileReferences,
+    confirmed?: ReturnType<typeof trashOption>,
+  ): Promise<string[]> {
+    const expected = this.deletion(entry).map(({ entry }) => {
+      const path = entry.kind === 'page' ? pagePath(entry.id) : basePaths(entry.id).dir;
+      return {
+        entry,
+        path,
+        file: this.app.vault.getAbstractFileByPath(path),
+        source: this.fileOf(entry),
+        order: this.app.vault.getFileByPath(orderPath(entry.id)),
+      };
+    });
+    return this.#serial(() => this.#remove(entry, expected, progress, refs, confirmed));
+  }
+
+  async #remove(
+    entry: SectionEntry,
+    expected: {
+      entry: SectionEntry;
+      path: string;
+      file: TAbstractFile | null;
+      source: TFile | null;
+      order: TFile | null;
+    }[],
+    progress?: (done: number, total: number) => void,
+    refs?: PageFileReferences,
+    confirmed?: ReturnType<typeof trashOption>,
   ): Promise<string[]> {
     const retained: string[] = [];
     const nodes = this.deletion(entry);
@@ -1177,11 +1326,37 @@ export class SectionService {
     //                                                                                                     
     const newer = this.#newerIn(nodes);
     if (newer) throw new NewerBase(newer);
-    const targets = nodes.map(({ entry }) => ({
-      entry,
-      path: entry.kind === 'page' ? pagePath(entry.id) : basePaths(entry.id).dir,
-      count: entry.kind === 'page' ? 1 : this.#baseFiles(entry.id).length,
+    if (
+      nodes.length !== expected.length ||
+      nodes.some(
+        (n, i) => n.entry.id !== expected[i]?.entry.id || n.entry.parent !== expected[i]?.entry.parent,
+      ) ||
+      this.node(entry.id)?.entry.parent !== entry.parent
+    )
+      throw new Error(t('insertPlaceChanged'));
+    const trash = async (file: TAbstractFile) => {
+      if (!confirmed) return this.#trash(file);
+      if (
+        confirmed !== trashOption(this.app, true) ||
+        this.app.vault.getAbstractFileByPath(file.path) !== file
+      )
+        throw new Error(t('insertPlaceChanged'));
+      if (confirmed === 'system') await this.app.vault.trash(file, true);
+      else await this.app.fileManager.trashFile(file);
+    };
+    const targets = expected.map((target) => ({
+      ...target,
+      count: target.entry.kind === 'page' ? 1 : this.#baseFiles(target.entry.id).length,
     }));
+    const check = (target: (typeof targets)[number]) => {
+      const { entry, path, file, source } = target;
+      if (
+        this.app.vault.getAbstractFileByPath(path) !== file ||
+        this.fileOf(entry) !== source ||
+        this.node(entry.id)?.entry.parent !== entry.parent
+      )
+        throw new Error(t('insertPlaceChanged'));
+    };
     for (const { entry, path } of targets) {
       if (entry.kind !== 'base') continue;
       const staging = `.buba-deleting/${entry.id}`;
@@ -1189,21 +1364,30 @@ export class SectionService {
     }
     const total = targets.reduce((sum, target) => sum + target.count, 0);
     let done = 0;
-    for (const { entry, path, count } of targets) {
+    for (const target of targets) check(target);
+    for (const target of targets) {
+      check(target);
+      const { entry, file: f, count } = target;
       if (entry.kind === 'base') this.store.refuse(entry.id, 'structure-write');
-      const f = this.app.vault.getAbstractFileByPath(path);
       if (f) {
         const clean =
           entry.kind === 'page' && f instanceof TFile ? pageAttachmentCleanup(this.app, f, refs) : null;
-        await this.#trash(f);
+        await trash(f);
         const kept = await clean?.((file) => this.#trash(file));
         if (kept) retained.push(kept);
         done += count;
         progress?.(done, total);
       }
       const order = this.app.vault.getFileByPath(orderPath(entry.id));
-      if (order) await this.#trash(order);
+      if (order && order === target.order) await trash(order);
     }
+    const parent = entry.parent && this.pageFile(entry.parent);
+    if (parent)
+      await this.app.vault.process(parent, (text) => {
+        const block = this.childBlocks(parent, text).get(entry.id);
+        return block ? text.slice(0, block.from) + text.slice(block.end) : text;
+      });
+    this.#changed();
     return retained;
   }
 }
@@ -1221,9 +1405,10 @@ export async function removeEmptyFolders(adapter: Pick<DataAdapter, 'list'>, dir
   return removeEmptyFolder(adapter, dir);
 }
 
-/** Where the section's deletes go: the vault's .trash folder, or the system trash (any other setting). */
-export function trashOption(app: App): 'local' | 'system' {
-  return coreSetting(app, 'trashOption') === 'local' ? 'local' : 'system';
+/** Only a confirmed user action may opt in to permanent deletion. Internal cleanup stays reversible. */
+export function trashOption(app: App, explicit = false): 'local' | 'system' | 'none' {
+  const mode = coreSetting(app, 'trashOption');
+  return explicit && mode === 'none' ? 'none' : mode === 'local' ? 'local' : 'system';
 }
 
 /** Whether a vault path is a page of the section. */

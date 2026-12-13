@@ -8,7 +8,19 @@ import {
 } from '@codemirror/view';
 import { type App, type TFile, Menu, Notice, Platform } from 'obsidian';
 import { linkRow } from '../platform/ui/link-row.ts';
-import { StateEffect } from '@codemirror/state';
+import { hereTitle } from './here-title.ts';
+import {
+  mentions,
+  attachmentEmbed,
+  isOwnedAttachment,
+  attachmentAction,
+  prepareAttachmentTrash,
+} from '../platform/bases/block-attachment.ts';
+import { rowComments } from '../platform/bases/ui/comments.ts';
+import { confirm } from '../platform/bases/ui/confirm.ts';
+import { trashLine } from '../core/actions/trash-text.ts';
+import { splitNote } from '../core/bases/page-text.ts';
+import { StateEffect, Transaction } from '@codemirror/state';
 import { LongPress, pressTimeStamp } from '../core/gestures/long-press.ts';
 import { type MarkdownBlock, markdownBlockAt, adjacentMove } from '../core/bases/markdown-blocks.ts';
 import { blockLink, blockRemoval } from '../core/bases/page-block.ts';
@@ -25,6 +37,13 @@ export interface BlockHost {
   app: App;
   file: TFile;
   writable: () => boolean;
+  liveUse?: (mentions: (text: string) => boolean) => boolean;
+  flush?: () => Promise<void>;
+  child?: (
+    text: string,
+    from: number,
+    path: string,
+  ) => { kind: 'page' | 'base'; delete: (current: () => boolean) => void } | undefined;
 }
 
 function objectLink(host: BlockHost, line: string) {
@@ -111,9 +130,7 @@ function canEdit(view: EditorView, host: BlockHost) {
   );
 }
 
-/** Never write a stale range, in particular after awaiting the system clipboard. */
-export function showBlockMenu(view: EditorView, host: BlockHost, block: MarkdownBlock, at: Point) {
-  if (!canEdit(view, host) || block.separator) return;
+function blockActions(view: EditorView, host: BlockHost, block: MarkdownBlock) {
   const doc = view.state.doc;
   const source = doc.sliceString(block.from, block.to);
   const link =
@@ -123,14 +140,114 @@ export function showBlockMenu(view: EditorView, host: BlockHost, block: Markdown
     new Notice(t('insertPlaceChanged'));
     return false;
   };
+  const child = link?.targetFile && host.child?.(doc.toString(), block.from, link.targetFile.path);
+  const file =
+    (block.kind === 'embed' || block.kind === 'image') && host.flush && !child
+      ? attachmentEmbed(host.app, host.file, source)
+      : null;
+  const owned = file && isOwnedAttachment(host.file, file) ? file : null;
   const remove = () => {
     if (!current()) return;
     view.dispatch({ changes: blockRemoval(doc.toString(), block), userEvent: 'delete' });
   };
+  const destroy = async () => {
+    if (!current()) return;
+    if (!child && !owned) return remove();
+    await host.flush?.();
+    if (!current()) return;
+    if (child) return child.delete(current);
+    if (!owned) return;
+    const refs = rowComments();
+    const trash = prepareAttachmentTrash(host.app, host.file, owned, refs);
+    const shared = () => host.liveUse?.((text) => mentions(owned, text));
+    const action =
+      (await trash.ready) && !shared()
+        ? await attachmentAction(host.app, host.file, owned, doc.toString(), block.from, block.to, refs)
+        : 'shared';
+    if (!current()) return;
+    if (action !== 'trash') {
+      remove();
+      new Notice(t('fileKept'));
+      return;
+    }
+    confirm(
+      host.app,
+      t('fileDeleteQuestion', { name: owned.name }),
+      [trashLine(trash.option, true).text, t('noFileUndo')],
+      t('deleteConfirm'),
+      () => {
+        if (!current()) return;
+        view.dispatch({
+          changes: blockRemoval(doc.toString(), block),
+          annotations: Transaction.addToHistory.of(false),
+        });
+        const body = splitNote(view.state.doc.toString()).body;
+        const stillCurrent = () =>
+          !shared() && canEdit(view, host) && splitNote(view.state.doc.toString()).body === body;
+        void host.flush!()
+          .then(async () => {
+            const saved = (await host.app.vault.read(host.file)).replace(/\r\n/g, '\n');
+            if (splitNote(saved).body !== body || !(await trash(saved, stillCurrent)))
+              new Notice(t('fileKept'));
+          })
+          .catch(() => new Notice(t('fileKept')));
+      },
+    );
+  };
+
+  return { doc, source, link, current, child, owned, remove, destroy };
+}
+
+// A selected object, or a key facing the edge of an atomic object. Never interpret a
+// multi-block text selection, undo, composition or cut as authorization to delete files.
+function deleteObject(view: EditorView, host: BlockHost, e: KeyboardEvent) {
+  if (
+    (e.key !== 'Backspace' && e.key !== 'Delete') ||
+    e.isComposing ||
+    e.metaKey ||
+    e.ctrlKey ||
+    e.altKey ||
+    e.shiftKey ||
+    !canEdit(view, host)
+  )
+    return false;
+  const { doc, selection } = view.state;
+  if (selection.ranges.length !== 1) return false;
+  const { from, to, empty } = selection.main;
+  const line = doc.lineAt(from);
+  if (!line.text.trimStart().match(/^!?\[/)) return false;
+  const block = markdownBlockAt(doc.toString(), from);
+  if (!block || (block.kind !== 'embed' && block.kind !== 'image')) return false;
+  if (empty ? from !== (e.key === 'Delete' ? block.from : block.to) : from !== block.from || to !== block.to)
+    return false;
+  const actions = blockActions(view, host, block);
+  if (!actions.child && !actions.owned) return false;
+  if (!e.repeat)
+    void actions.destroy().catch((error) => new Notice(t('insertFailed', { error: String(error) })));
+  return true;
+}
+
+/** Never write a stale range, in particular after awaiting the system clipboard. */
+export function showBlockMenu(view: EditorView, host: BlockHost, block: MarkdownBlock, at: Point) {
+  if (!canEdit(view, host) || block.separator) return;
+  const { doc, source, link, current, child, owned, remove, destroy } = blockActions(view, host, block);
   const copy = async (cut: boolean) => {
     if (!current()) return;
     try {
-      await writeClipboardText(source, view.dom.win);
+      const copied =
+        child && link
+          ? source.replace(
+              /(!?)\[\[[^\n]+?\]\]/,
+              (_, bang: string) =>
+                bang +
+                '[[' +
+                link.target +
+                '|↗ ' +
+                (link.alias || link.targetFile?.basename || link.path) +
+                ']]',
+            )
+          : source;
+      await writeClipboardText(copied, view.dom.win);
     } catch (error) {
       new Notice(t('copyFailed', { error: String(error) }));
       return;
@@ -157,12 +274,13 @@ export function showBlockMenu(view: EditorView, host: BlockHost, block: Markdown
     menu.addSeparator();
   }
   if (source) {
-    menu.addItem((i) =>
-      i
-        .setIcon('scissors')
-        .setTitle(t('blockCut'))
-        .onClick(() => copy(true)),
-    );
+    if (!child)
+      menu.addItem((i) =>
+        i
+          .setIcon('scissors')
+          .setTitle(t('blockCut'))
+          .onClick(() => copy(true)),
+      );
     menu.addItem((i) =>
       i
         .setIcon('copy')
@@ -187,7 +305,20 @@ export function showBlockMenu(view: EditorView, host: BlockHost, block: Markdown
     }
   }
   menu.addSeparator();
-  menu.addItem((i) => i.setIcon('minus-circle').setTitle(t('blockRemove')).setWarning(true).onClick(remove));
+  const title = child
+    ? t(child.kind === 'page' ? 'deletePage' : 'blockDeleteBase')
+    : owned
+      ? t('blockDeleteFile')
+      : t('blockRemove');
+  menu.addItem((i) =>
+    i
+      .setIcon(child || owned ? 'trash' : 'minus-circle')
+      .setTitle(title)
+      .setWarning(true)
+      .onClick(
+        () => void destroy().catch((error) => new Notice(t('insertFailed', { error: String(error) }))),
+      ),
+  );
   menu.showAtPosition(at, view.dom.ownerDocument);
 }
 
@@ -258,7 +389,12 @@ function compactLinks(view: EditorView, host: BlockHost, paths: Set<string>) {
       paths.add(link.path);
       if (file) paths.add(file.path);
       const title = file && link.page ? titleOf(host.app.metadataCache.getFileCache(file)?.frontmatter) : '';
-      const label = title || link.alias || file?.basename || link.path;
+      const local =
+        file &&
+        hereTitle(host.app, file, () => {
+          if (view.dom.isConnected && editors.has(view)) view.dispatch({ effects: refreshLinks.of(null) });
+        });
+      const label = local || title || link.alias?.replace(/^↗ /, '') || file?.basename || link.path;
       const widget = new CompactLink(
         host,
         link,
@@ -439,5 +575,9 @@ export function blockObjects(host: BlockHost) {
     },
     { decorations: (v) => v.decorations },
   );
-  return [plugin, EditorView.atomicRanges.of((view) => view.plugin(plugin)?.decorations ?? Decoration.none)];
+  return [
+    plugin,
+    EditorView.domEventHandlers({ keydown: (e, v) => deleteObject(v, host, e) }),
+    EditorView.atomicRanges.of((view) => view.plugin(plugin)?.decorations ?? Decoration.none),
+  ];
 }

@@ -129,10 +129,10 @@ export function retargetEmbeds(
   let count = 0;
   const next = text.replace(
     /!\[\[([^\]|#\n]+)(#[^\]|\n]*)?(\|[^\]\n]*)?\]\]/g,
-    (all, link: string, sub?: string) => {
+    (all, link: string, sub?: string, alias?: string) => {
       if (!matches(link.trim(), (sub ?? '').slice(1).trim())) return all;
       count++;
-      return `![[${to}]]`;
+      return `![[${to}${alias?.startsWith('|↗ ') ? alias : ''}]]`;
     },
   );
   return { text: next, count };

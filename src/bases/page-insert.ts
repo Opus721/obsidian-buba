@@ -45,7 +45,8 @@ import { pageLink, type SectionService } from '../platform/bases/section.ts';
 import type { BasesStore } from '../platform/bases/store.ts';
 import { readBaseYaml } from '../platform/bases/yaml.ts';
 import { baseItems, BaseSuggestModal } from '../platform/bases/ui/base-picker.ts';
-import { newPage } from './section-actions.ts';
+import { referenceMark } from '../core/bases/child-blocks.ts';
+import { newPage, pickLinkedPage } from './section-actions.ts';
 import './page-insert.css';
 
 interface InsertCtx {
@@ -70,6 +71,7 @@ const LABEL_KEYS = {
   mermaid: 'insMermaid',
   toc: 'insToc',
   page: 'insPage',
+  pageLink: 'insPageLink',
   base: 'insBase',
   baseView: 'insBaseView',
 } as const satisfies Record<InsertKind, string>;
@@ -78,6 +80,7 @@ export const insertLabel = (kind: InsertKind): string => t(LABEL_KEYS[kind]);
 
 const WORD_KEYS = {
   page: 'insWordsPage',
+  pageLink: 'insPageLink',
   base: 'insWordsBase',
   baseView: 'insWordsBaseView',
   text: 'insWordsText',
@@ -257,7 +260,7 @@ function baseViewHere(ctx: InsertCtx, editor: Editor, file: TFile, range: Insert
               file,
               views[index]?.name,
               index,
-              file.basename,
+              referenceMark + file.basename,
               () => !!place(),
             );
             insertLinkBlock(editor, 'baseView', link, place());
@@ -282,6 +285,16 @@ function run(
 ): void {
   if (kind === 'base') return void newBaseHere(ctx, editor, file, range);
   if (kind === 'baseView') return baseViewHere(ctx, editor, file, range);
+  if (kind === 'pageLink') {
+    const place = deferredRange(ctx.app, editor, file, range);
+    return pickLinkedPage(ctx.app, ctx.service, file, (id, title) => {
+      try {
+        insertLinkBlock(editor, 'page', pageLink(id, referenceMark + title), place());
+      } catch (error) {
+        new Notice(t('insertFailed', { error: String(error) }));
+      }
+    });
+  }
   if (kind === 'page') {
     const id = pageIdOf(ctx, file);
     if (id) {
@@ -382,7 +395,7 @@ function longMenu(ctx: InsertCtx, menu: Menu, editor: Editor, file: TFile): void
   const inner = menu as Menu & MenuInternals;
   const items = inner.items;
   const own = itemsFor(ctx, file).filter((it) =>
-    ['page', 'base', 'baseView', 'toc', 'mermaid'].includes(it.kind),
+    ['page', 'pageLink', 'base', 'baseView', 'toc', 'mermaid'].includes(it.kind),
   );
   // Obsidian's «New base» (Bases plugin): the module's «New base» takes its place.
   if (items)

@@ -42,6 +42,7 @@ import { addOption, openOptionEditor, optionLabel, showDate } from './cells.ts';
 import { CURRENCIES, isCurrency } from '../../../core/bases/currency.ts';
 import { currencyName, formatNumber } from '../../../core/bases/values.ts';
 import { peopleDirectory } from './people-directory.ts';
+import { optionGrip, optionRuns } from './option-order.ts';
 import { optionSetsRow } from './option-sets.ts';
 import {
   defaultRow,
@@ -1838,15 +1839,24 @@ export function fieldPage(
   else if (s.type === 'select' || s.type === 'multi') {
     el.createDiv({ cls: 'buba-base-pop-section', text: t('options') });
     const list = el.createDiv({ cls: 'buba-base-field-options' });
-    for (const o of s.options ?? []) {
-      const row = list.createDiv({ cls: 'buba-base-picker-row buba-base-option-control' });
-      optionLabel(row, s, o.name, o.color);
-      optionActions(row, o.name, (button) => openOptionEditor(db, button, prop, o, again));
-      row.addEventListener('click', (e) => {
-        e.stopPropagation();
-        row.querySelector<HTMLElement>('.buba-base-menu-action')?.click();
-      });
-    }
+    optionRuns(
+      list,
+      db,
+      s,
+      s.options ?? [],
+      true,
+      (box, o) => {
+        const row = box.createDiv({ cls: 'buba-base-picker-row buba-base-option-control' });
+        optionGrip(row);
+        optionLabel(row, s, o.name, o.color);
+        optionActions(row, o.name, (button) => openOptionEditor(db, button, prop, o, again));
+        row.addEventListener('click', (e) => {
+          e.stopPropagation();
+          row.querySelector<HTMLElement>('.buba-base-menu-action')?.click();
+        });
+      },
+      again,
+    );
     const add = optionNameInput(list, 'label');
     // After an option is added the menu re-renders: the cursor goes back to the field to type the next one.
     if (refocusAddOption) {

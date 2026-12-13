@@ -680,6 +680,12 @@ function basesRowPages(store: BasesStore): RowPages {
       if (isPage(file) && section && deps?.enabled()) {
         await section.ready();
         if (tab.file !== file) return null;
+        try {
+          await section.ensureChildren(file);
+        } catch (error) {
+          new Notice(t('insertFailed', { error: String(error) }));
+        }
+        if (tab.file !== file) return null;
         const app = tab.app;
         return new DocPage(app, section, file, tab.contentEl, {
           focusTitle,

@@ -14,11 +14,11 @@ import {
   withBody,
 } from '../core/bases/page-text.ts';
 import { t } from '../core/i18n/dict/bases.ts';
-import { markdownBlockAt } from '../core/bases/markdown-blocks.ts';
 import { showDateTime } from '../platform/bases/ui/cells.ts';
 import { isA } from '../platform/dom.ts';
 import { PageToc } from './page-toc.ts';
 import { taskText } from './task-text.ts';
+import { trackPageText } from '../platform/bases/page-files.ts';
 import { markdownBlockEditing } from './markdown-block-editing.ts';
 import { mermaidActions } from './mermaid-actions.ts';
 import { quoteInNote } from '../core/comments/comments.ts';
@@ -72,6 +72,7 @@ type EmbedFactory = (
 
 /** What a page asks of its text editor beyond the text. */
 export interface NoteBodyOptions {
+  child?: import('./markdown-block-menu.ts').BlockHost['child'];
   commentsAvailable?: () => boolean;
   comment?: (block: HTMLElement, quote: string) => void;
   /**
@@ -250,6 +251,8 @@ export class NoteBody extends Component {
   }
 
   override onload(): void {
+    editors.add(this);
+    this.register(trackPageText(this.app, () => this.quoteText()));
     this.#toc = this.addChild(new PageToc(this.app, this.#file, () => this.el));
     this.registerEvent(
       this.app.metadataCache.on('changed', (f) => {
@@ -464,42 +467,6 @@ export class NoteBody extends Component {
     return value == null ? null : splitNote(value).body;
   }
 
-  /** Place a tree-only child in the live buffer, including any edits not yet saved to disk. */
-  placeChild(child: TFile, link: string): boolean {
-    this.#activateEditor?.();
-    const editor = this.#editor();
-    if (!editor || this.#sealed || this.#readOnly() || this.app.vault.getFileByPath(child.path) !== child)
-      return false;
-    const cm = (editor as EmbedEditor & { cm?: EditorView }).cm;
-    if (!cm?.dom.isConnected || cm.state.readOnly || !cm.state.facet(EditorView.editable) || cm.composing)
-      return false;
-    const text = editor.getValue();
-    const { front, body } = splitNote(text);
-    for (const ref of body.matchAll(/\[\[([^\]|#\n]+)/g)) {
-      const target = ref[1]!.trim();
-      if (
-        target === child.path ||
-        this.app.metadataCache.getFirstLinkpathDest(target, this.#file().path) === child
-      )
-        return false;
-    }
-    const caret = Math.max(front.length, cm.state.selection.main.head);
-    const block = markdownBlockAt(text, caret);
-    if (!block && caret < text.length) return false;
-    const pos =
-      block && block.kind !== 'paragraph' && block.kind !== 'blank' && caret > block.from ? block.to : caret;
-    const before = pos > 0 && text[pos - 1] !== '\n' ? '\n' : '';
-    const after = pos === text.length || text[pos] !== '\n' ? '\n' : '';
-    const insert = before + link + after;
-    cm.dispatch({
-      changes: { from: pos, insert },
-      selection: { anchor: pos + insert.length },
-      userEvent: 'input',
-      scrollIntoView: true,
-    });
-    return true;
-  }
-
   /** Navigate only if this exact quote still has one place. Native selection reveals folded ancestors. */
   revealQuote(quote: string): void {
     if (quote) this.#reveal({ quote });
@@ -654,6 +621,13 @@ export class NoteBody extends Component {
                     markdownBlockEditing(() => !this.#sealed && !this.#readOnly() && this.#identity(file)(), {
                       app: this.app,
                       file,
+                      child: this.#options.child,
+                      liveUse: (mentions) =>
+                        [...editors].some(
+                          (editor) =>
+                            editor !== this && editor.app === this.app && mentions(editor.quoteText() ?? ''),
+                        ),
+                      flush: () => this.flush(),
                     }),
                     bodyTypingScroll(el),
                     mermaidActions({
