@@ -93,6 +93,7 @@ export class DocPage extends Component {
     this.register(attachmentTabs(this.app, this.root, () => this.#file.path));
     this.#text = this.addChild(
       new NoteBody(this.app, () => this.#file, {
+        linkStore: this.#store,
         child: (text, from, path) => {
           const id = sectionTarget(path);
           if (!id || this.service.childBlocks(this.#file, text).get(id)?.from !== from) return;

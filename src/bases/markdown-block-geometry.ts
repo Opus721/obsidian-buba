@@ -200,7 +200,7 @@ export function blockGeometry(view: EditorView, block: MarkdownBlock) {
     : null;
   // The grip follows the first reading line; the drop target still covers the whole widget.
   const header = media?.querySelector(
-    '.bases-header .bases-toolbar-item svg, .pdf-toolbar, .markdown-embed-title, .embed-title',
+    '.buba-link-row-icon, .bases-header .bases-toolbar-item svg, .pdf-toolbar, .markdown-embed-title, .embed-title',
   );
   const first = painted(table?.querySelector('tr')) ?? object ?? glyph ?? itemMarker ?? footnoteMarker;
   const firstTop = first?.top ?? cmTop;

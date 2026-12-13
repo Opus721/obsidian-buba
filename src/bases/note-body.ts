@@ -72,6 +72,7 @@ type EmbedFactory = (
 
 /** What a page asks of its text editor beyond the text. */
 export interface NoteBodyOptions {
+  linkStore?: import('./markdown-block-menu.ts').BlockHost['linkStore'];
   child?: import('./markdown-block-menu.ts').BlockHost['child'];
   commentsAvailable?: () => boolean;
   comment?: (block: HTMLElement, quote: string) => void;
@@ -621,6 +622,7 @@ export class NoteBody extends Component {
                     markdownBlockEditing(() => !this.#sealed && !this.#readOnly() && this.#identity(file)(), {
                       app: this.app,
                       file,
+                      linkStore: this.#options.linkStore,
                       child: this.#options.child,
                       liveUse: (mentions) =>
                         [...editors].some(

@@ -2,6 +2,13 @@
 
 What changed in each release of Buba, in plain words. The newest release is at the top.
 
+## 1.7.5
+
+- Compact links to pages and databases now show the icons and colors chosen in the tree. Changing an icon updates open pages too.
+- The drag handle lines up with the icon. Hovering reveals the menu without shading the whole row.
+
+No changes to your notes or settings are needed.
+
 ## 1.7.4
 
 - Moving a child page or database in the tree moves its block to the end of the new parent. Opening an older page adds missing child blocks without moving existing ones. Reorder blocks in the editor to choose where they appear.

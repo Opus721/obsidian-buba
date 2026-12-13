@@ -5,9 +5,6 @@
   align-items: center;
   border-radius: var(--buba-radius);
 }
-.buba-link-row:hover {
-  background: var(--background-modifier-hover);
-}
 .buba-link-row > button.buba-link-row-open {
   flex: 1;
   min-width: 0;
@@ -21,9 +18,13 @@
   box-shadow: none;
   cursor: var(--cursor);
 }
-.buba-link-row-open > span:first-child {
+.buba-link-row-icon {
+  flex: none;
   display: flex;
   color: var(--text-muted);
+}
+.buba-link-row-icon.has-color {
+  color: var(--buba-base-icon);
 }
 .buba-link-row > .buba-link-row-more {
   opacity: 0;

@@ -28,12 +28,15 @@ import { writeClipboardText } from '../platform/clipboard.ts';
 import { onMiddleClick } from '../platform/middle-click.ts';
 import { pageIdOf, pagePath } from '../core/bases/pages.ts';
 import { isId } from '../core/bases/ids.ts';
-import { titleOf } from '../core/bases/row.ts';
+import { renderIcon } from '../platform/bases/ui/icon.ts';
+import type { BasesStore } from '../platform/bases/store.ts';
+import { ICON_KEY, titleOf } from '../core/bases/row.ts';
 import { t } from '../core/i18n/dict/bases.ts';
 import { ownsMarkdownSurface, renderedAt } from './markdown-block-geometry.ts';
 import { pageViewLink } from './page-view-link.ts';
 
 export interface BlockHost {
+  linkStore?: Pick<BasesStore, 'baseIdOf' | 'base' | 'onChange'>;
   app: App;
   file: TFile;
   writable: () => boolean;
@@ -326,14 +329,17 @@ class CompactLink extends WidgetType {
   readonly host: BlockHost;
   readonly link: ObjectLink;
   readonly title: string;
-  constructor(host: BlockHost, link: ObjectLink, title: string) {
+  readonly icon: unknown;
+  constructor(host: BlockHost, link: ObjectLink, title: string, icon: unknown) {
     super();
     this.host = host;
     this.link = link;
     this.title = title;
+    this.icon = icon;
   }
   override eq(other: CompactLink) {
     return (
+      this.icon === other.icon &&
       this.title === other.title &&
       this.link.target === other.link.target &&
       this.link.targetFile === other.link.targetFile
@@ -341,7 +347,8 @@ class CompactLink extends WidgetType {
   }
   override toDOM(view: EditorView) {
     const icon = this.link.base ? 'table-2' : this.link.page ? 'file-text' : 'paperclip';
-    const { row: el, open, more } = linkRow(this.title, icon, t('more'));
+    const { row: el, open, icon: slot, more } = linkRow(this.title, t('more'));
+    renderIcon(slot, this.icon, icon);
     el.addClass('buba-page-block-link');
     open.addClass('buba-page-block-open');
     more.addClass('buba-page-block-more');
@@ -388,7 +395,10 @@ function compactLinks(view: EditorView, host: BlockHost, paths: Set<string>) {
       const file = link.targetFile;
       paths.add(link.path);
       if (file) paths.add(file.path);
-      const title = file && link.page ? titleOf(host.app.metadataCache.getFileCache(file)?.frontmatter) : '';
+      const fm = file && link.page ? host.app.metadataCache.getFileCache(file)?.frontmatter : undefined;
+      const title = fm ? titleOf(fm) : '';
+      const base = file && link.base ? host.linkStore?.baseIdOf(file.path) : null;
+      if (base) paths.add('base:' + base);
       const local =
         file &&
         hereTitle(host.app, file, () => {
@@ -399,6 +409,7 @@ function compactLinks(view: EditorView, host: BlockHost, paths: Set<string>) {
         host,
         link,
         !file && link.base ? t('baseDeletedNamed', { name: label }) : label,
+        base ? host.linkStore?.base(base)?.icon : fm?.[ICON_KEY],
       );
       marks.push(Decoration.replace({ widget, inclusive: true }).range(line.from + link.offset, line.to));
     }
@@ -532,6 +543,7 @@ export function blockObjects(host: BlockHost) {
               view.dispatch({ effects: refreshLinks.of(null) });
           });
         };
+        const offBase = host.linkStore?.onChange((id) => refresh('base:' + id));
         const ref = metadataCache.on('changed', (file) => refresh(file.path));
         const refs = [
           vault.on('create', (file) => refresh(file.path)),
@@ -542,6 +554,7 @@ export function blockObjects(host: BlockHost) {
           }),
         ];
         this.events.signal.addEventListener('abort', () => {
+          offBase?.();
           metadataCache.offref(ref);
           for (const listener of refs) vault.offref(listener);
         });

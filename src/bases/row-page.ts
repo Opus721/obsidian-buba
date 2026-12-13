@@ -292,6 +292,7 @@ export class RowPage extends Component {
     // The text typed on the page is an edit of the row: «Last edited» follows, at most once a minute (G22).
     this.#text = this.addChild(
       new NoteBody(this.app, () => this.#file, {
+        linkStore: this.db.store,
         stamp: this.db.store.textStamper(this.#file),
         //                                                                            
         readOnly: () => this.db.baseLocked(this.db.store.baseIdOf(this.#file.path) ?? this.db.baseId),
