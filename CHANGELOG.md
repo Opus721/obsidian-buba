@@ -2,6 +2,15 @@
 
 What changed in each release of Buba, in plain words. The newest release is at the top.
 
+## 1.7.3
+
+- Use the slash menu to place a page or database between paragraphs. A database opens as a compact link. Expand it in place to see its rows, then collapse it again to keep the selected view.
+- Right-click a block or click its handle to cut, copy or remove it from the page. Removing a block leaves the original page, database or attachment intact. You can also remove a block whose database is missing.
+- Child pages stay in the navigation tree. To place an existing child in the text, set the cursor and use the plus in Inside the page. The editor no longer repeats unplaced children at the bottom.
+- On mobile, long-press a block or tap the menu on a compact link to move it up or down. Fixed a problem opening rows on Android.
+
+Existing embedded views stay expanded. No migration is required.
+
 ## 1.7.2
 
 - Choose any status as the default for new rows from the option menu. Existing rows keep their values. New status properties show a label beside the icon, and you can turn it off in the property settings.

@@ -105,7 +105,8 @@ function firstTextLine(el: Element | null): TextLine | null {
   return line;
 }
 
-const widgetSelector = '.cm-table-widget, .cm-embed-block, .internal-embed, .mermaid, .math-block';
+const widgetSelector =
+  '.buba-page-block-link, .cm-table-widget, .cm-embed-block, .internal-embed, .mermaid, .math-block';
 
 function renderedLine(view: EditorView, pos: number) {
   const at = view.domAtPos(pos);
@@ -115,7 +116,7 @@ function renderedLine(view: EditorView, pos: number) {
   return el?.closest('.cm-line, ' + widgetSelector) ?? null;
 }
 
-function renderedAt(view: EditorView, block: MarkdownBlock): Element | null {
+export function renderedAt(view: EditorView, block: MarkdownBlock): Element | null {
   const line = renderedLine(view, block.from);
   const selector =
     block.kind === 'table'
@@ -168,7 +169,7 @@ export function blockGeometry(view: EditorView, block: MarkdownBlock) {
   let media: Element | null | undefined;
   if (block.kind === 'image' || block.kind === 'embed' || block.kind === 'math' || block.kind === 'rule') {
     media =
-      selfOrChild(line, '.pdf-embed,.canvas-embed,.bases-embed') ??
+      selfOrChild(line, '.buba-page-block-link,.pdf-embed,.canvas-embed,.bases-embed') ??
       selfOrChild(line, 'img:not(.cm-widgetBuffer),video,audio,iframe,hr,mjx-container') ??
       selfOrChild(line, '.internal-embed,.math-block,.cm-embed-block');
   } else if (block.kind === 'code') {

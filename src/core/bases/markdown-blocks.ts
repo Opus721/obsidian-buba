@@ -63,14 +63,15 @@ function linesOf(doc: string): Line[] {
 
 function embedKind(raw: string, inline: Token[]): Kind | null {
   const line = raw.trim();
-  const wiki = /^!\[\[([^\]]+)\]\]$/.exec(line);
+  // A standalone wiki link can be moved independently even between two lines of prose.
+  if (/^\[\[[^[\]\n]+\]\]$/.test(line)) return 'embed';
+  const wiki = /^!\[\[([^[\]]+)\]\]$/.exec(line);
   const markdownImage = inline.length === 1 && inline[0]?.type === 'image';
-  const path =
-    wiki && inline.length === 1 && inline[0]?.type === 'text'
-      ? wiki[1]!.split(/[|#]/)[0]
-      : markdownImage
-        ? String(inline[0]!.attrGet('src') ?? '')
-        : undefined;
+  const path = wiki
+    ? wiki[1]!.split(/[|#]/)[0]
+    : markdownImage
+      ? String(inline[0]!.attrGet('src') ?? '')
+      : undefined;
   if (path === undefined) return null;
   const ext = path.split(/[?#]/)[0]!.split('.').at(-1)!.toLowerCase();
   if (AUDIO_EXTS.has(ext) || VIDEO_EXTS.has(ext) || OWN_VIEW_EXTS.has(ext)) return 'embed';
@@ -623,6 +624,31 @@ function spliceBlocks(
     };
   }
   return null;
+}
+
+/** A menu move swaps adjacent siblings, leaving the blank lines between them in place. */
+export function adjacentMove(doc: string, source: MarkdownBlock, direction: -1 | 1) {
+  const ix = indexed(doc);
+  const unit = resolve(ix, source);
+  if (!unit) return null;
+  let n = direction < 0 ? unit.first - 1 : unit.end;
+  while (ix.units[n]?.kind === 'blank') n += direction;
+  let other = ix.units[n];
+  while (direction < 0 && other?.parent && other.depth > unit.depth) other = other.parent;
+  if (!other || other.kind === 'protected' || unit.parent !== other.parent) return null;
+  const [a, b] = direction < 0 ? [other, unit] : [unit, other];
+  const lines = ix.lines.slice();
+  const swapped = [
+    ...lines.slice(b.first, b.end),
+    ...lines.slice(a.end, b.first),
+    ...lines.slice(a.first, a.end),
+  ];
+  for (const [i, row] of swapped.entries()) lines[a.first + i] = { ...row, eol: ix.lines[a.first + i]!.eol };
+  const result = lines.map((row) => row.text + row.eol).join('');
+  if (result === doc) return null;
+  if (validate(ix, indexLines(lines, ix.defaultEol), unit, unit.parent)) return minimalChange(doc, result);
+  const target = exposed(ix, other);
+  return target && moveMarkdownBlock(doc, source, target, direction < 0 ? 'before' : 'after');
 }
 
 export function moveMarkdownBlock(doc: string, source: MarkdownBlock, target: MarkdownBlock, side: Side) {

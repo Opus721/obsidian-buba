@@ -6,8 +6,7 @@
 //                                                                                                                
 //                                                                                                           
 //                                                              
-//                                                                                                              
-//                                                                                                             
+//                                                                                                          
 import { EditorView } from '@codemirror/view';
 import {
   editorInfoField,
@@ -26,8 +25,8 @@ import {
   type Plugin,
   type TFile,
 } from 'obsidian';
-import { herePath, hereYaml } from '../core/bases/embed-here.ts';
-import { newId } from '../core/bases/ids.ts';
+import { compactBaseLink } from '../core/bases/page-block.ts';
+import { pageViewLink } from './page-view-link.ts';
 import {
   blockEdit,
   INSERT_ITEMS,
@@ -44,7 +43,7 @@ import { t } from '../core/i18n/dict/bases.ts';
 import { takeOverBaseInsert } from '../platform/bases/insert-base.ts';
 import { pageLink, type SectionService } from '../platform/bases/section.ts';
 import type { BasesStore } from '../platform/bases/store.ts';
-import { readBaseYaml, writeBaseYaml } from '../platform/bases/yaml.ts';
+import { readBaseYaml } from '../platform/bases/yaml.ts';
 import { baseItems, BaseSuggestModal } from '../platform/bases/ui/base-picker.ts';
 import { newPage } from './section-actions.ts';
 import './page-insert.css';
@@ -184,9 +183,9 @@ function deferredRange(app: App, editor: Editor, file: TFile, range: InsertRange
   };
 }
 
-function insertEmbed(editor: Editor, kind: InsertKind, path: string, place: () => InsertRange): void {
-  const text = `![[${path}]]\n`;
-  applyBlock(editor, kind, place(), { text, cursor: text.length });
+function insertLinkBlock(editor: Editor, kind: InsertKind, link: string, range: InsertRange): void {
+  const text = link + '\n';
+  applyBlock(editor, kind, range, { text, cursor: text.length });
 }
 
 /** A new base inside the page, or at the top when editing a row. */
@@ -200,7 +199,9 @@ async function newBaseHere(
     const place = deferredRange(ctx.app, editor, file, range);
     place();
     const { file: base } = await ctx.service.createBase(pageIdOf(ctx, file), t('newBase'), { embed: false });
-    insertEmbed(editor, 'base', base.path, place);
+    const link = compactBaseLink(base.path, base.basename);
+    if (!link) throw new Error(t('insertPlaceChanged'));
+    insertLinkBlock(editor, 'base', link, place());
   } catch (error) {
     console.error('Buba: base not inserted', error);
     new Notice(t('insertFailed', { error: String(error) }));
@@ -234,9 +235,8 @@ class ViewModal extends SuggestModal<{ name: string; index: number }> {
   }
 }
 
-/* 
-                                                                                                                 
-                                                                                                                 
+/**
+ * Use Obsidian's view subpath so the same view and its settings survive either display mode.
  */
 function baseViewHere(ctx: InsertCtx, editor: Editor, file: TFile, range: InsertRange): void {
   const place = deferredRange(ctx.app, editor, file, range);
@@ -252,10 +252,15 @@ function baseViewHere(ctx: InsertCtx, editor: Editor, file: TFile, range: Insert
         });
         const put = async (index: number) => {
           try {
-            place();
-            const path = herePath(item.id, newId(Date.now()));
-            await writeBaseYaml(app, path, hereYaml(yaml, index, item.id, undefined));
-            insertEmbed(editor, 'baseView', path, place);
+            const link = await pageViewLink(
+              app,
+              file,
+              views[index]?.name,
+              index,
+              file.basename,
+              () => !!place(),
+            );
+            insertLinkBlock(editor, 'baseView', link, place());
           } catch (error) {
             console.error('Buba: view not inserted', error);
             new Notice(t('insertFailed', { error: String(error) }));
@@ -283,11 +288,10 @@ function run(
       const place = deferredRange(ctx.app, editor, file, range);
       void newPage(id, (child) => {
         try {
-          const { start, end } = place();
-          editor.replaceRange(pageLink(child.basename, t('newPage')), start, end);
+          insertLinkBlock(editor, 'page', pageLink(child.basename, t('newPage')), place());
           return true;
         } catch (error) {
-          // The new child is still reachable from the tree and the parent's body.
+          // The new child is still reachable from the tree and the parent's header.
           new Notice(t('insertFailed', { error: String(error) }));
           return false;
         }

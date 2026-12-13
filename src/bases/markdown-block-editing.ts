@@ -18,6 +18,7 @@ import {
   type MarkdownDropTarget,
 } from './markdown-block-geometry.ts';
 import { markdownBlockPresentation } from './markdown-block-presentation.ts';
+import { blockObjects, showBlockMenu, type BlockHost } from './markdown-block-menu.ts';
 
 type Move = ReturnType<typeof moveMarkdownBlock>;
 const visibleHandle = new WeakMap<Document, MarkdownBlockControls>();
@@ -42,7 +43,9 @@ export class MarkdownBlockControls {
   readonly #anchorObserver: ResizeObserver | null;
   #observed: Element | null = null;
 
-  constructor(view: EditorView, writable: () => boolean) {
+  readonly host?: BlockHost;
+  constructor(view: EditorView, writable: () => boolean, host?: BlockHost) {
+    this.host = host;
     this.view = view;
     this.writable = writable;
     const doc = view.dom.ownerDocument;
@@ -54,8 +57,9 @@ export class MarkdownBlockControls {
     const handle = (this.handle = doc.createElement('button'));
     handle.type = 'button';
     handle.classList.add('clickable-icon', 'buba-markdown-block-handle');
-    handle.setAttribute('aria-label', t('dragToMove'));
-    handle.title = t('dragToMove');
+    handle.setAttribute('aria-label', t('blockHandle'));
+    handle.title = t('blockHandle');
+    handle.setAttribute('aria-haspopup', 'menu');
     handle.hidden = true;
     setIcon(handle, 'grip-vertical');
     this.marker = doc.createElement('div');
@@ -95,6 +99,25 @@ export class MarkdownBlockControls {
     handle.addEventListener('pointerdown', (e) => this.#start(e), events);
     handle.addEventListener('pointermove', (e) => this.#over(e), events);
     handle.addEventListener('pointerup', (e) => this.#finish(e), events);
+    handle.addEventListener(
+      'contextmenu',
+      (e) => {
+        if (!host || !this.#current) return;
+        e.preventDefault();
+        e.stopPropagation();
+        showBlockMenu(view, host, this.#current, { x: e.clientX, y: e.clientY });
+      },
+      events,
+    );
+    handle.addEventListener(
+      'click',
+      (e) => {
+        if (!host || !this.#current || e.detail !== 0) return;
+        const rect = handle.getBoundingClientRect();
+        showBlockMenu(view, host, this.#current, { x: rect.left, y: rect.bottom });
+      },
+      events,
+    );
     handle.addEventListener('lostpointercapture', () => this.#cancel(), events);
     handle.addEventListener('pointercancel', () => this.#cancel(), events);
     handle.addEventListener('dragstart', (e) => e.preventDefault(), events);
@@ -329,6 +352,13 @@ export class MarkdownBlockControls {
         : null;
     const move = target && this.#plan(drag.source, target);
     this.#cancel();
+    if (
+      !drag.active &&
+      this.host &&
+      drag.doc === this.view.state.doc &&
+      Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5
+    )
+      return showBlockMenu(this.view, this.host, drag.source, { x: e.clientX, y: e.clientY });
     this.#apply(move);
   }
 
@@ -438,12 +468,14 @@ export function blockEnter(view: EditorView, soft: boolean): boolean {
   return true;
 }
 
-export function markdownBlockEditing(writable: () => boolean) {
+export function markdownBlockEditing(writable: () => boolean, context?: Omit<BlockHost, 'writable'>) {
+  const host = context ? { ...context, writable } : undefined;
   return [
     markdownBlockPresentation,
+    host ? Prec.highest(blockObjects(host)) : [],
     Platform.isMobile
       ? Prec.highest(EditorView.domEventHandlers({ dragstart: () => true, drop: () => true }))
-      : ViewPlugin.define((view) => new MarkdownBlockControls(view, writable)),
+      : ViewPlugin.define((view) => new MarkdownBlockControls(view, writable, host)),
     Prec.highest(
       EditorView.domEventHandlers({
         keydown(event, view) {

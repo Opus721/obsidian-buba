@@ -214,6 +214,12 @@ export function blockEdit(
     return { text: next.line, cursor: next.indent + prefix.length + Math.max(0, from - next.cut) };
   }
   if (!block) return { text: kept, cursor: from };
+  if (kind === 'page' || kind === 'base' || kind === 'baseView') {
+    const prefix = line.slice(0, from).trimEnd();
+    const before = prefix ? prefix + '\n' : '';
+    const after = line.slice(to).trimStart();
+    return { text: before + block.text + after, cursor: before.length + block.cursor };
+  }
   let before = kept.trim() ? kept + '\n' : '';
   // A divider under prose is a Setext heading. At the start of a note it can open YAML.
   if (kind === 'divider' && (before || previous === null || previous.trim())) before += '\n';

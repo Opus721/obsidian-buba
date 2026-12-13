@@ -8,7 +8,8 @@ import { FULL_WIDTH_KEY } from '../core/bases/pages.ts';
 import type { SectionNode } from '../core/bases/section.ts';
 import { ICON_KEY } from '../core/bases/row.ts';
 import { t } from '../core/i18n/dict/bases.ts';
-import type { SectionService } from '../platform/bases/section.ts';
+import { pageLink, type SectionService } from '../platform/bases/section.ts';
+import { compactBaseLink } from '../core/bases/page-block.ts';
 import { COMMENT_OPEN_EVENT, type CommentOpenDetail } from '../platform/comments/marks.ts';
 import {
   commentOnSelection,
@@ -27,7 +28,6 @@ import {
   rowComments,
   selectionRect,
 } from '../platform/bases/ui/comments.ts';
-import { openChildBaseMenu } from './embed-menu.ts';
 import { attachmentTabs, openAttachment, savePageFiles } from '../platform/bases/ui/files.ts';
 import { openIconPicker, renderIcon } from '../platform/bases/ui/icon.ts';
 import { keepFieldAboveKeyboard, phoneTitleTap, selectPageTitle } from '../platform/bases/ui/keyboard.ts';
@@ -235,7 +235,6 @@ export class DocPage extends Component {
     this.#discussion(discussion);
     const body = doc.createDiv({ cls: 'buba-base-page-tab-body' });
     this.#text?.mount(body);
-    doc.createDiv({ cls: 'buba-doc-body-children' });
     this.#children();
   }
 
@@ -262,21 +261,6 @@ export class DocPage extends Component {
     const el = this.#insideEl;
     if (!el) return;
     const shown = this.#inside();
-    const body = this.root.querySelector<HTMLElement>('.buba-doc-body-children');
-    if (body) {
-      const cache = this.app.metadataCache.getFileCache(this.#file);
-      const linked = new Set(
-        [...(cache?.links ?? []), ...(cache?.embeds ?? [])].map(
-          (ref) =>
-            this.app.metadataCache.getFirstLinkpathDest(ref.link.split('#')[0]!, this.#file.path)?.path,
-        ),
-      );
-      this.#drawInside(
-        body,
-        shown.filter((child) => !linked.has(this.service.fileOf(child.entry)?.path)),
-        false,
-      );
-    }
     el.toggle(shown.length > 0);
     el.querySelector('.buba-doc-inside-count')?.setText(shown.length ? String(shown.length) : '');
     if (!shown.length) this.#insidePop?.close();
@@ -297,9 +281,15 @@ export class DocPage extends Component {
     this.#drawInside(pop.el, this.#inside());
   }
 
-  #drawInside(el: HTMLElement, shown: readonly SectionNode[], menu = true): void {
+  #drawInside(el: HTMLElement, shown: readonly SectionNode[]): void {
     el.empty();
-    if (menu) el.createDiv({ cls: 'buba-base-pop-section', text: t('pagesInside') });
+    el.createDiv({ cls: 'buba-base-pop-section', text: t('pagesInside') });
+    const cache = this.app.metadataCache.getFileCache(this.#file);
+    const linked = new Set(
+      [...(cache?.links ?? []), ...(cache?.embeds ?? [])].map(
+        (ref) => this.app.metadataCache.getFirstLinkpathDest(ref.link.split('#')[0]!, this.#file.path)?.path,
+      ),
+    );
     for (const c of shown) {
       const row = el.createDiv({
         cls: 'buba-doc-child',
@@ -329,13 +319,13 @@ export class DocPage extends Component {
         this.#insidePop?.close();
         void openEntry(c.entry, true);
       });
-      // A base listed here is shown as a link; «…» shows it inline in the text (E7).
-      if (c.entry.kind === 'base') {
+      // Children from older pages may have only a tree relationship. Place them on request.
+      if (childFile && !linked.has(childFile.path)) {
         const more = row.createSpan({
           cls: 'buba-doc-child-more clickable-icon',
-          attr: { 'aria-label': t('more'), role: 'button', tabindex: 0 },
+          attr: { 'aria-label': t('blockPlace'), role: 'button', tabindex: 0 },
         });
-        setIcon(more, 'more-horizontal');
+        setIcon(more, 'plus');
         more.addEventListener('keydown', (e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
@@ -346,8 +336,11 @@ export class DocPage extends Component {
         more.addEventListener('click', (e) => {
           e.stopPropagation();
           this.#insidePop?.close();
-          const anchor = menu ? this.#insideEl : more;
-          if (anchor) openChildBaseMenu(this.app, anchor, c.entry.id);
+          const link =
+            c.entry.kind === 'page'
+              ? pageLink(c.entry.id, c.entry.title)
+              : compactBaseLink(childFile.path, c.entry.title);
+          if (!link || !this.#text?.placeChild(childFile, link)) new Notice(t('insertPlaceChanged'));
         });
       }
     }

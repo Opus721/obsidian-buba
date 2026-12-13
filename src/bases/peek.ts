@@ -96,7 +96,8 @@ export class RowModal extends Modal {
    * is a page, it shows and goes at once, as a page in a tab did.
    */
   canAnimate(): boolean {
-    return !this.#layer && Platform.isPhone;
+    // Older Android builds ask from the Modal constructor, before subclass fields exist.
+    return Platform.isPhone && #layer in this && !this.#layer;
   }
 
   /**

@@ -14,6 +14,7 @@ import {
   withBody,
 } from '../core/bases/page-text.ts';
 import { t } from '../core/i18n/dict/bases.ts';
+import { markdownBlockAt } from '../core/bases/markdown-blocks.ts';
 import { showDateTime } from '../platform/bases/ui/cells.ts';
 import { isA } from '../platform/dom.ts';
 import { PageToc } from './page-toc.ts';
@@ -463,6 +464,42 @@ export class NoteBody extends Component {
     return value == null ? null : splitNote(value).body;
   }
 
+  /** Place a tree-only child in the live buffer, including any edits not yet saved to disk. */
+  placeChild(child: TFile, link: string): boolean {
+    this.#activateEditor?.();
+    const editor = this.#editor();
+    if (!editor || this.#sealed || this.#readOnly() || this.app.vault.getFileByPath(child.path) !== child)
+      return false;
+    const cm = (editor as EmbedEditor & { cm?: EditorView }).cm;
+    if (!cm?.dom.isConnected || cm.state.readOnly || !cm.state.facet(EditorView.editable) || cm.composing)
+      return false;
+    const text = editor.getValue();
+    const { front, body } = splitNote(text);
+    for (const ref of body.matchAll(/\[\[([^\]|#\n]+)/g)) {
+      const target = ref[1]!.trim();
+      if (
+        target === child.path ||
+        this.app.metadataCache.getFirstLinkpathDest(target, this.#file().path) === child
+      )
+        return false;
+    }
+    const caret = Math.max(front.length, cm.state.selection.main.head);
+    const block = markdownBlockAt(text, caret);
+    if (!block && caret < text.length) return false;
+    const pos =
+      block && block.kind !== 'paragraph' && block.kind !== 'blank' && caret > block.from ? block.to : caret;
+    const before = pos > 0 && text[pos - 1] !== '\n' ? '\n' : '';
+    const after = pos === text.length || text[pos] !== '\n' ? '\n' : '';
+    const insert = before + link + after;
+    cm.dispatch({
+      changes: { from: pos, insert },
+      selection: { anchor: pos + insert.length },
+      userEvent: 'input',
+      scrollIntoView: true,
+    });
+    return true;
+  }
+
   /** Navigate only if this exact quote still has one place. Native selection reveals folded ancestors. */
   revealQuote(quote: string): void {
     if (quote) this.#reveal({ quote });
@@ -614,7 +651,10 @@ export class NoteBody extends Component {
                 view?.dispatch({
                   effects: StateEffect.appendConfig.of([
                     taskText,
-                    markdownBlockEditing(() => !this.#sealed && !this.#readOnly() && this.#identity(file)()),
+                    markdownBlockEditing(() => !this.#sealed && !this.#readOnly() && this.#identity(file)(), {
+                      app: this.app,
+                      file,
+                    }),
                     bodyTypingScroll(el),
                     mermaidActions({
                       app: this.app,

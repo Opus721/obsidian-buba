@@ -144,7 +144,6 @@
   color: var(--text-faint);
 }
 
-/* Pages inside a page, listed under its text as Notion shows sub-pages; the text itself is never written. */
 /*                                                                                                            */
 .buba-doc-inside-btn {
   gap: var(--size-2-2);
@@ -203,7 +202,7 @@ body.is-mobile .buba-template-item .buba-template-icon {
   padding-top: 2px;
 }
 
-/* «…» of a base listed under «Inside the page» (E7): shown on hover, at the row's end. */
+/* Place a child that only exists in the tree at the editor cursor. */
 .buba-doc-child-more {
   margin-left: auto;
   opacity: 0;

@@ -1,0 +1,43 @@
+.buba-link-row {
+  display: inline-flex;
+  width: 100%;
+  vertical-align: middle;
+  align-items: center;
+  border-radius: var(--buba-radius);
+}
+.buba-link-row:hover {
+  background: var(--background-modifier-hover);
+}
+.buba-link-row > button.buba-link-row-open {
+  flex: 1;
+  min-width: 0;
+  height: var(--buba-row);
+  justify-content: flex-start;
+  gap: var(--buba-gap-pair);
+  padding: 0;
+  font: inherit;
+  color: var(--text-normal);
+  background: transparent;
+  box-shadow: none;
+  cursor: var(--cursor);
+}
+.buba-link-row-open > span:first-child {
+  display: flex;
+  color: var(--text-muted);
+}
+.buba-link-row > .buba-link-row-more {
+  opacity: 0;
+}
+.buba-link-row:is(:hover, :focus-within) > .buba-link-row-more,
+.is-mobile .buba-link-row > .buba-link-row-more {
+  opacity: 1;
+}
+.is-mobile .buba-link-row > button {
+  min-height: var(--buba-touch);
+  min-width: var(--buba-touch);
+}
+.buba-link-row-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
