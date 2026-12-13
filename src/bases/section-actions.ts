@@ -242,20 +242,10 @@ class TemplateModal extends SuggestModal<TemplateChoice> {
   }
 }
 
-export function copyLink(entry: SectionEntry): void {
-  if (!ctx) return;
-  const file = ctx.service.fileOf(entry);
-  const text =
-    entry.kind === 'page'
-      ? pageLink(entry.id, entry.title)
-      : file
-        ? `[[${file.path}|${linkLabel(entry.title)}]]`
-        : '';
-  if (!text) return;
-  navigator.clipboard.writeText(text).then(
-    () => new Notice(t('linkCopied')),
-    (e: unknown) => new Notice(t('copyFailed', { error: String(e) })),
-  );
+export function sectionLink(entry: SectionEntry, file: TFile): string {
+  return entry.kind === 'page'
+    ? pageLink(entry.id, entry.title)
+    : `[[${file.path}|${linkLabel(entry.title)}]]`;
 }
 
 /** Delete with a confirmation: what goes with the item, a base's size, where it goes; then the trash. */

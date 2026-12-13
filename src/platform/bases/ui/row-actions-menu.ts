@@ -2,6 +2,7 @@ import { Menu, Notice, type TFile } from 'obsidian';
 import { obsidianUrl } from '../../../core/bases/screens.ts';
 import { t } from '../../../core/i18n/dict/bases.ts';
 import { showRowMenu, type RowMenuAt } from '../../row-menus.ts';
+import { copyPathMenu } from './copy-path.ts';
 import { openThread, rowComments } from './comments.ts';
 import { saveToRowFolder } from './files.ts';
 import { deleteRows } from './row-delete.ts';
@@ -104,12 +105,7 @@ export function rowActionsMenu(
         .onClick(() => void actions.subitem(file)),
     );
   m.addSeparator();
-  m.addItem((i) =>
-    i
-      .setTitle(t('copyLink'))
-      .setIcon('link')
-      .onClick(() => void copy(db.rowLink(file))),
-  );
+  copyPathMenu(m, db.app, at.row, file, () => db.rowLink(file));
   m.addItem((i) =>
     i
       .setTitle(t('copyUrl'))

@@ -110,6 +110,7 @@ import { drawBaseTab, tabName } from './page-tabs.ts';
 import { rowTitlePlaceholder } from '../platform/bases/ui/db.ts';
 import { keepFieldAboveKeyboard, phoneTitleTap, selectPageTitle } from '../platform/bases/ui/keyboard.ts';
 import { NoteBody } from './note-body.ts';
+import { copyPathRow } from '../platform/bases/ui/copy-path.ts';
 import { BackStep, menuRow, Popover } from '../platform/bases/ui/popover.ts';
 import { deleteRows } from '../platform/bases/ui/row-delete.ts';
 import { moveRowsTo } from '../platform/bases/ui/row-move.ts';
@@ -1161,13 +1162,8 @@ export class RowPage extends Component {
     const ref = milestoneRowRef(this.db, this.#file);
     const service = milestonesFor(this.db);
     const stage = ref && service ? service.describeMilestone(ref) : { kind: 'none' as const };
-    menuRow(pop.el, { icon: 'link', label: t('copyLink') }, () => {
-      pop.close();
-      navigator.clipboard.writeText(this.db.rowLink(this.#file)).then(
-        () => new Notice(t('linkCopied')),
-        (e: unknown) => new Notice(t('copyFailed', { error: String(e) })),
-      );
-    });
+    const rowFile = this.#file;
+    copyPathRow(pop, this.app, rowFile, () => this.db.rowLink(rowFile));
     menuRow(pop.el, { icon: 'globe', label: t('copyUrl') }, () => {
       pop.close();
       const url = obsidianUrl(this.app.vault.getName(), this.#file.path, this.db.rowNumber(this.#file));

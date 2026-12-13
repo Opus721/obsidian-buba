@@ -35,7 +35,8 @@ import { keepFieldAboveKeyboard, phoneTitleTap, selectPageTitle } from '../platf
 import { NoteBody } from './note-body.ts';
 import { pageFileDrops } from './page-drop.ts';
 import { menuRow, Popover } from '../platform/bases/ui/popover.ts';
-import { askDelete, BASE_ICON, copyLink, openEntry, PAGE_ICON } from './section-actions.ts';
+import { copyPathRow } from '../platform/bases/ui/copy-path.ts';
+import { askDelete, BASE_ICON, sectionLink, openEntry, PAGE_ICON } from './section-actions.ts';
 import { told } from '../platform/bases/ui/refused.ts';
 import './section.css';
 import './row-page.css';
@@ -391,10 +392,8 @@ export class DocPage extends Component {
   #moreMenu(anchor: HTMLElement): void {
     const pop = new Popover(this.app, anchor, 'buba-base-menu', 240);
     const entry = this.service.node(this.#file.basename)?.entry;
-    menuRow(pop.el, { icon: 'link', label: t('copyLink') }, () => {
-      pop.close();
-      if (entry) copyLink(entry);
-    });
+    const file = this.#file;
+    if (entry) copyPathRow(pop, this.app, file, () => sectionLink(entry, file));
     // A page's own setting, off by default (E7): the text and the bases in it take the whole width of the tab.
     const wide = this.#fullWidth();
     menuRow(pop.el, { icon: 'move-horizontal', label: t('pageFullWidth'), checked: wide }, () => {

@@ -15,6 +15,7 @@ import type { Drop, SectionNode } from '../core/bases/section.ts';
 import { t } from '../core/i18n/dict/bases.ts';
 import { pageLink, type SectionService } from '../platform/bases/section.ts';
 import { iconButton } from '../platform/ui/icon-button.ts';
+import { copyPathMenu } from '../platform/bases/ui/copy-path.ts';
 import { RowMenus, showRowMenu } from '../platform/row-menus.ts';
 import type { SectionAction, SectionHost } from '../platform/sections.ts';
 import { renderIcon } from '../platform/bases/ui/icon.ts';
@@ -25,7 +26,7 @@ import {
   BASE_ICON,
   PAGE_ICON,
   askMove,
-  copyLink,
+  sectionLink,
   newBase,
   newPage,
   openCleanup,
@@ -342,12 +343,8 @@ class SectionList {
         .setIcon('copy')
         .onClick(() => askDuplicate(entry)),
     );
-    menu.addItem((i) =>
-      i
-        .setTitle(t('copyLink'))
-        .setIcon('link')
-        .onClick(() => copyLink(entry)),
-    );
+    const file = this.#service.fileOf(entry);
+    if (file) copyPathMenu(menu, this.#app, row, file, () => sectionLink(entry, file));
     if (!structureLocked)
       menu.addItem((i) =>
         i

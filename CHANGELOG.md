@@ -2,6 +2,13 @@
 
 What changed in each release of Buba, in plain words. The newest release is at the top.
 
+## 1.7.7
+
+- Use **Copy path** on a page, database or row to copy its path from the vault folder, its full system path on a supported desktop, or its internal Obsidian link.
+- The previous wikilink format is available under **Internal Obsidian link**. Rows also keep their separate **Copy Obsidian URL** action.
+
+No changes to your notes or settings are needed.
+
 ## 1.7.6
 
 - Press Enter to save a renamed option. The open list, selected values and checkmarks now reflect changes, including edits that only change capitalization.
