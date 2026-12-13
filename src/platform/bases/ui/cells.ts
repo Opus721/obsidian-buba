@@ -13,6 +13,7 @@ import { Notice, Platform, Scope, setIcon, type TFile } from 'obsidian';
 import { formatPhone } from '../../../core/bases/phone.ts';
 import {
   colorLabel,
+  isMarkField,
   nextColor,
   optionToCreate,
   type FieldSchema,
@@ -75,6 +76,7 @@ import { emptyPerson, personChip, renderPeople, type AvatarContext } from './peo
 import { peopleOptions, type Person, type PersonKind } from '../../../core/bases/people.ts';
 import { peopleOrderRow, sortablePeople } from './people-directory.ts';
 import { addPerson, askNewPerson } from './people-add.ts';
+import { told } from './refused.ts';
 import { optionSetRows } from './option-set-menu.ts';
 import { movedToSet, pickValue } from '../../../core/bases/labels.ts';
 import { optionGrip, optionRuns } from './option-order.ts';
@@ -1091,6 +1093,7 @@ function inlineInput(
 function addOption(db: Db, prop: string, name: string): boolean {
   if (db.structureRefused()) return false;
   const field = db.schema(prop);
+  if (isMarkField(field)) return false;
   const options = field.options ?? [];
   const existing = statusOption(options, name);
   if (existing) {
@@ -1133,7 +1136,13 @@ export function openSelectPicker(
   const chosen = head.createDiv({ cls: 'buba-base-pills' });
   const input = head.createEl('input', {
     cls: 'buba-base-picker-input',
-    attr: { placeholder: people ? t('findOrAddPerson') : t('findOrCreateOption') },
+    attr: {
+      placeholder: people
+        ? t('findOrAddPerson')
+        : isMarkField(opened)
+          ? t('search')
+          : t('findOrCreateOption'),
+    },
   });
   input.value = resume?.query ?? '';
   //                                                         
@@ -1224,6 +1233,8 @@ export function openSelectPicker(
     if (!people && !db.structureLocked())
       optionActions(row, o.name, (button) =>
         openOptionEditor(db, button, prop, o, () => {
+          if (pop.isClosed) return;
+          selection.refresh();
           renderChosen();
           renderList();
         }),
@@ -1247,7 +1258,7 @@ export function openSelectPicker(
     });
   };
   const renderCreate = () => {
-    if (db.structureLocked()) return;
+    if (db.structureLocked() || isMarkField(opened)) return;
     const typed = input.value.trim();
     const options = db.schema(prop).options ?? [];
     if (people) {
@@ -1332,6 +1343,7 @@ export function openOptionEditor(
 ): void {
   if (db.structureRefused()) return;
   const initial = db.schema(prop);
+  const baseId = db.baseId;
   const pop = new Popover(db.app, anchor, 'buba-base-menu buba-base-option-editor', 248);
   //                                                                                                         
   popHeader(pop.el, t('option'), () => pop.close());
@@ -1350,10 +1362,11 @@ export function openOptionEditor(
     else action();
   };
   const currentOption = () => {
-    if (db.structureRefused()) return null;
+    if (db.baseId !== baseId || db.view?.gone?.() || db.structureRefused()) return null;
     const schema = db.schema(prop);
-    if (schema.id !== initial.id || schema.type !== initial.type) return null;
+    if (schema.id !== initial.id || schema.type !== initial.type || schema.people) return null;
     const option = schema.options?.find((entry) => entry.name === currentName);
+    if (isMarkField(initial) && option?.color !== o.color) return null;
     return option ? { schema, option } : null;
   };
   const save = (mut: (option: SelectOption) => SelectOption) =>
@@ -1371,17 +1384,18 @@ export function openOptionEditor(
     });
   //                                                                                                                                         
   //                                                                                                
-  name.addEventListener('change', () => {
+  const commitName = () => {
     const next = name.value.trim();
+    if (!next || next === currentName || renaming) return;
     const state = currentOption();
-    if (!state || !next || next === currentName || renaming) return;
+    if (!state) return;
     const existing = statusOption(state.schema.options, next);
-    if (existing && existing !== state.option && existing.name !== next) {
+    if (existing && existing !== state.option && (isMarkField(initial) || existing.name !== next)) {
       new Notice(t('optionNameTaken', { name: existing.name }));
       name.value = currentName;
       return;
     }
-    name.disabled = true;
+    name.readOnly = true;
     renaming = renameOption(db, prop, currentName, next)
       .then((ok) => {
         if (ok) currentName = next;
@@ -1394,16 +1408,33 @@ export function openOptionEditor(
       });
     void renaming.then((ok) => {
       renaming = null;
-      name.disabled = false;
+      name.readOnly = false;
       name.value = currentName;
       if (ok) changed();
     });
+  };
+  name.addEventListener('change', commitName);
+  name.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || event.isComposing) return;
+    event.preventDefault();
+    event.stopPropagation();
+    commitName();
+    afterRename(() => pop.close());
   });
+  // Escape cancels the draft even if removing the focused input triggers a change event.
+  pop.cancelDraft = () => {
+    name.value = currentName;
+    pop.close();
+  };
+  // Dismissing a popover can detach its focused input before a native change fires.
+  pop.onClose = commitName;
+  // A file mark is identified by its palette color. Only the display name is editable.
+  if (isMarkField(initial)) return;
   const deleteRow = () =>
     menuRow(pop.el, { icon: 'trash-2', label: t('deleteOption'), danger: true }, () => {
       pop.close();
       afterRename(() => {
-        if (currentOption()) void deleteOption(db, prop, currentName).then(changed);
+        if (currentOption()) void told(deleteOption(db, prop, currentName), 'delete option').then(changed);
       });
     });
   // A status option belongs to a group; "Incoming", "Backlog" and "Cancelled" are looks within "Not started" and

@@ -4060,9 +4060,9 @@ export class BubaBaseView extends BasesHostView implements MenuHost, ViewCtx {
         case 'checkbox':
           el.createSpan({
             cls: key === 'true' ? 'buba-square-check is-checked' : 'buba-square-check',
-            attr: { 'aria-hidden': 'true' },
+            attr: { role: 'img', 'aria-label': key === 'true' ? t('checked') : t('unchecked') },
           });
-          el.createSpan({ text: key === 'true' ? t('checked') : t('unchecked') });
+          el.createSpan({ text: db.displayName(prop) });
           return;
         case 'relation': {
           const target = db.resolve(parseLink(sample)?.path ?? key, '');

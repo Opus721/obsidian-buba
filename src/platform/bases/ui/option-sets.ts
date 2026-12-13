@@ -39,6 +39,9 @@ function optionSetsPage(nav: FieldNav, focusNew = false): void {
     const box = el.createDiv({ cls: 'buba-base-option-set' });
     const head = box.createDiv({ cls: 'buba-base-option-set-head' });
     const name = head.createEl('input', { cls: 'buba-base-picker-input', value: set.name });
+    name.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && !event.isComposing) name.blur();
+    });
     name.addEventListener('change', () => {
       const next = name.value.trim();
       if (next === set.name) return;
@@ -69,7 +72,7 @@ function optionSetsPage(nav: FieldNav, focusNew = false): void {
   });
   add.addEventListener('keydown', (e) => {
     const value = add.value.trim();
-    if (e.key !== 'Enter' || !value) return;
+    if (e.key !== 'Enter' || e.isComposing || !value) return;
     const next = addedSet(db.schema(prop), value);
     if (!next) return void new Notice(t('optionSetTaken', { name: value }));
     db.saveSchema(prop, next);

@@ -2,6 +2,14 @@
 
 What changed in each release of Buba, in plain words. The newest release is at the top.
 
+## 1.7.6
+
+- Press Enter to save a renamed option. The open list, selected values and checkmarks now reflect changes, including edits that only change capitalization.
+- You can edit status options immediately after naming a new property. Renaming a file mark keeps its color, and the picker offers only the seven supported colors for new mark fields.
+- Both checkbox groups now use the current property name. Checked and unchecked icons distinguish the groups.
+
+No manual conversion is needed.
+
 ## 1.7.5
 
 - Compact links to pages and databases now show the icons and colors chosen in the tree. Changing an icon updates open pages too.

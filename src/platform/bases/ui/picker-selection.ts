@@ -21,13 +21,18 @@ export class PickerSelection {
     this.#write = write;
   }
 
+  /** A mass edit changes selected names without going through the picker writer. */
+  refresh(): void {
+    const observed = this.#read?.();
+    if (observed && JSON.stringify(observed) !== this.#lastRead) {
+      this.values = observed;
+      this.#lastRead = JSON.stringify(observed);
+    }
+  }
+
   change(edit: (current: string[]) => string[]): Promise<boolean> {
     const update = this.#pending.then(async () => {
-      const observed = this.#read?.();
-      if (observed && JSON.stringify(observed) !== this.#lastRead) {
-        this.values = observed;
-        this.#lastRead = JSON.stringify(observed);
-      }
+      this.refresh();
       const next = edit(this.values);
       if (next.length === this.values.length && next.every((value, i) => this.values[i] === value))
         return true;

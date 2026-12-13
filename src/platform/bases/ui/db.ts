@@ -987,7 +987,8 @@ export class Db {
     const next = `note.${clean}`;
     if (
       prop === TITLE_PROP ||
-      // A stamp keeps the key the module writes (G22): only its name changes.
+      // Stamps and the file mark are bound to their reserved keys even in an empty table.
+      isMarkField(field) ||
       isStampType(field.type) ||
       field.type === 'uid' ||
       !prop.startsWith('note.') ||

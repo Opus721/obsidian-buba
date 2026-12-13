@@ -5,6 +5,7 @@ import { Notice, Platform, setIcon, setTooltip } from 'obsidian';
 import {
   fullProp,
   isDateLike,
+  isMarkField,
   isStampType,
   MENU_TYPE_GROUPS,
   menuType,
@@ -1542,12 +1543,16 @@ export function fieldPage(
   panel.removeClass('buba-base-format-page');
   el.empty();
   const header = popHeader(el, t('property'), back && (() => (current() ? back(prop) : close())));
-  const s = db.schema(prop);
+  // Naming an empty property changes its key while its menu stays mounted.
+  // Keep this editor's snapshot in sync without modifying the stored schema.
+  const s = { ...db.schema(prop) };
   const sameField = () => current() && db.schema(prop).id === s.id && db.schema(prop).type === s.type;
   const nav: FieldNav = {
     db,
     el,
-    prop,
+    get prop() {
+      return prop;
+    },
     back: backToProperty,
     close,
     replace,
@@ -1596,6 +1601,7 @@ export function fieldPage(
   name.addEventListener('change', () => {
     if (!sameField() || db.structureRefused()) return close();
     prop = db.renameProp(prop, name.value);
+    s.prop = prop;
     keyHint?.setText(t('propertyKey', { key: propName(prop) }));
   });
 
@@ -1857,19 +1863,21 @@ export function fieldPage(
       },
       again,
     );
-    const add = optionNameInput(list, 'label');
-    // After an option is added the menu re-renders: the cursor goes back to the field to type the next one.
-    if (refocusAddOption) {
-      refocusAddOption = false;
-      window.setTimeout(() => add.focus(), 30);
+    if (!isMarkField(s)) {
+      const add = optionNameInput(list, 'label');
+      // After an option is added the menu re-renders: the cursor goes back to the field to type the next one.
+      if (refocusAddOption) {
+        refocusAddOption = false;
+        window.setTimeout(() => add.focus(), 30);
+      }
+      add.addEventListener('keydown', (e) => {
+        const value = add.value.trim();
+        if (e.key !== 'Enter' || e.isComposing || !value || !sameField()) return;
+        if (!addOption(db, prop, value)) return;
+        refocusAddOption = true;
+        again();
+      });
     }
-    add.addEventListener('keydown', (e) => {
-      const value = add.value.trim();
-      if (e.key !== 'Enter' || !value) return;
-      if (!addOption(db, prop, value)) return;
-      refocusAddOption = true;
-      again();
-    });
   }
   el.createDiv({ cls: 'buba-base-pop-sep' });
   // View settings from a field: not while the view is locked.

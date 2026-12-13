@@ -333,7 +333,7 @@ export function optionNameInput(parent: HTMLElement, kind: 'status' | 'label'): 
 }
 
 export function statusRows(nav: FieldNav, s: FieldSchema): void {
-  const { db, el, prop } = nav;
+  const { db, el } = nav;
   const options = s.options ?? [];
   // Heads and options in one list: an option is dragged within its group or into another, as in Notion
   //                                                                      
@@ -362,7 +362,7 @@ export function statusRows(nav: FieldNav, s: FieldSchema): void {
       statusMark(row, statusLook(o), o.color);
       row.createSpan({ cls: 'buba-base-pop-label', text: o.name });
       if (statusDefault(s) === o.name) row.createSpan({ cls: 'buba-base-pop-value', text: t('defaultMark') });
-      optionActions(row, o.name, (button) => openOptionEditor(db, button, prop, o, nav.again));
+      optionActions(row, o.name, (button) => openOptionEditor(db, button, nav.prop, o, nav.again));
       row.addEventListener('click', (e) => {
         e.stopPropagation();
         row.querySelector<HTMLElement>('.buba-base-menu-action')?.click();
@@ -388,7 +388,7 @@ export function statusRows(nav: FieldNav, s: FieldSchema): void {
         (row) =>
           row.dataset.head ? { head: row.dataset.head as StatusGroup } : { name: row.dataset.name ?? '' },
       );
-      db.saveSchema(prop, {
+      db.saveSchema(nav.prop, {
         ...field,
         options: regroupStatus(field.options ?? [], moveItem(items, from, to)),
       });
@@ -406,8 +406,9 @@ export function statusRows(nav: FieldNav, s: FieldSchema): void {
     input.addEventListener('keydown', (e) => {
       const name = input.value.trim();
       if (e.key === 'Escape') slot.hide();
-      if (e.key !== 'Enter' || !name || db.structureRefused()) return;
-      const field = db.schema(prop);
+      if (e.key !== 'Enter' || e.isComposing || !name) return;
+      const field = current();
+      if (!field) return;
       const opts = field.options ?? [];
       const existing = statusOption(opts, name);
       if (existing) {
@@ -419,7 +420,7 @@ export function statusRows(nav: FieldNav, s: FieldSchema): void {
         return;
       }
       const next: SelectOption = { name, color: nextColor(opts, name), group: g };
-      db.saveSchema(prop, { ...field, options: [...opts, next] });
+      db.saveSchema(nav.prop, { ...field, options: [...opts, next] });
       nav.again();
     });
   };
@@ -455,10 +456,10 @@ export function statusRows(nav: FieldNav, s: FieldSchema): void {
     });
     b.addEventListener('click', (e) => {
       e.stopPropagation();
-      const next = { ...db.schema(prop) };
+      const next = { ...db.schema(nav.prop) };
       if (l.id === 'checkbox') next.display = 'checkbox';
       else delete next.display;
-      db.saveSchema(prop, next);
+      db.saveSchema(nav.prop, next);
       nav.again();
     });
   }
@@ -470,15 +471,15 @@ export function statusRows(nav: FieldNav, s: FieldSchema): void {
  * own among its groups): what a new row gets (core/bases/row.ts `defaultValue`), as in Notion.
  */
 export function defaultRow(nav: FieldNav, s: FieldSchema): void {
-  const { db, prop } = nav;
+  const { db } = nav;
   if (!DEFAULT_TYPES.includes(s.type) || s.type === 'status') return;
   const def = s.default;
   const list = Array.isArray(def) ? def : def ? [def] : [];
   const save = (value: string | string[] | null) => {
-    const next = { ...db.schema(prop) };
+    const next = { ...db.schema(nav.prop) };
     if (value === null || (Array.isArray(value) && !value.length)) delete next.default;
     else next.default = value;
-    db.saveSchema(prop, next);
+    db.saveSchema(nav.prop, next);
   };
   const shown = (): string => {
     if (s.type === 'priority') {
@@ -571,12 +572,12 @@ export function defaultRow(nav: FieldNav, s: FieldSchema): void {
 
 /** "Label beside the mark": off — the label shows on hover. */
 export function labelToggle(nav: FieldNav, s: FieldSchema): void {
-  const { db, el, prop } = nav;
+  const { db, el } = nav;
   toggle(el, t('showLabel'), 'type', !!s.showLabel, (on) => {
-    const next = { ...db.schema(prop) };
+    const next = { ...db.schema(nav.prop) };
     if (on) next.showLabel = true;
     else delete next.showLabel;
-    db.saveSchema(prop, next);
+    db.saveSchema(nav.prop, next);
     nav.again();
   });
 }

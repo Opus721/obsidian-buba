@@ -241,6 +241,13 @@ export class BasesStore {
   readonly #fields = new Map<string, Map<string, FieldSchema>>();
   /** Only the newest read of each description may publish. Startup waits for the read that overtook it. */
   readonly #descriptionReads = new Map<string, { emit: boolean; done: Promise<void> }>();
+  /** A schema event may describe the temporary two-name stage of an option rename.
+   * Defer its read until all writes on that path settle. Reads already in flight
+   * are superseded by the next write, just as they are by a newer file event. */
+  readonly #fieldWrites = new Map<
+    string,
+    { count: number; reload: boolean; readers: ((done: Promise<void>) => void)[] }
+  >();
   readonly #listeners = new Set<Listener>();
   readonly #rowListeners = new Set<(file: TFile) => void>();
   readonly #goneListeners = new Set<(path: string) => void>();
@@ -657,6 +664,12 @@ export class BasesStore {
     if (this.#retired || !where || (where.kind !== 'json' && where.kind !== 'schema'))
       return Promise.resolve();
     const reads = this.#descriptionReads;
+    const writing = this.#fieldWrites.get(path);
+    if (writing) {
+      writing.reload = true;
+      // Watch events are fire-and-forget. Explicit reloadBase callers wait for the final read.
+      return emit ? Promise.resolve() : new Promise<void>((resolve) => writing.readers.push(resolve));
+    }
     const pending = { emit: emit || !!reads.get(path)?.emit, done: Promise.resolve() };
     reads.set(path, pending);
     const current = () => reads.get(path) === pending;
@@ -1090,13 +1103,18 @@ export class BasesStore {
       if (before?.options) saved.options = before.options;
       else delete saved.options;
     }
+    const path = fieldPath(baseId, saved.id, this.root);
+    const writing = this.#fieldWrites.get(path) ?? { count: 0, reload: false, readers: [] };
+    writing.count++;
+    if (this.#descriptionReads.delete(path)) writing.reload = true;
+    this.#fieldWrites.set(path, writing);
     fields.set(saved.id, saved);
     try {
       // Guarded edits compare the cached schema with the native write's input. Rollup edits also
       // recheck the linked field there, since its type determines which calculations are valid.
       const text = fieldJson(saved);
       await this.#writeText(
-        fieldPath(baseId, saved.id, this.root),
+        path,
         text,
         backup,
         compareExisting
@@ -1124,6 +1142,13 @@ export class BasesStore {
       }
       throw error;
     } finally {
+      if (--writing.count === 0) {
+        this.#fieldWrites.delete(path);
+        if (writing.reload) {
+          const read = this.#reloadPath(path);
+          for (const resolve of writing.readers) resolve(read);
+        }
+      }
       this.#emit(baseId);
     }
     return fixed ? mergeFixed(fixed, saved) : saved;
