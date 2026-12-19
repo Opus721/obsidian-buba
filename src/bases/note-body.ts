@@ -72,6 +72,7 @@ type EmbedFactory = (
 
 /** What a page asks of its text editor beyond the text. */
 export interface NoteBodyOptions {
+  move?: import('./markdown-block-menu.ts').BlockHost['move'];
   linkStore?: import('./markdown-block-menu.ts').BlockHost['linkStore'];
   child?: import('./markdown-block-menu.ts').BlockHost['child'];
   commentsAvailable?: () => boolean;
@@ -623,6 +624,21 @@ export class NoteBody extends Component {
                       app: this.app,
                       file,
                       linkStore: this.#options.linkStore,
+                      move:
+                        this.#options.move &&
+                        ((request) =>
+                          this.#options.move?.({
+                            ...request,
+                            ready: (destination) =>
+                              ![...editors].some(
+                                (editor) =>
+                                  editor !== this &&
+                                  editor.app === this.app &&
+                                  (editor.#file() === destination || editor.#file() === file) &&
+                                  (editor.#embed?.dirty || editor.#saves.size > 0),
+                              ),
+                          })),
+                      checkSource: (data) => this.#refuseFormat?.(file, data),
                       child: this.#options.child,
                       liveUse: (mentions) =>
                         [...editors].some(

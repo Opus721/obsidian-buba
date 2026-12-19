@@ -6,8 +6,11 @@
   display: none;
 }
 
-/* Standalone page title under native breadcrumbs; embeds retain their existing context. */
+/* Shared database heading above the view tabs. */
 .buba-base-document-heading {
+  /* H1 uses em units. Match the base tab's UI font even in a note with a different text size. */
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-medium);
   box-sizing: border-box;
   width: 100%;
   max-width: 100%;
@@ -31,6 +34,7 @@
 .buba-base-document-name {
   margin: 0;
   min-width: 0;
+  white-space: normal;
   font-size: var(--h1-size);
   font-weight: var(--h1-weight);
   line-height: var(--h1-line-height);

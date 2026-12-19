@@ -34,8 +34,11 @@ import { ICON_KEY, titleOf } from '../core/bases/row.ts';
 import { t } from '../core/i18n/dict/bases.ts';
 import { ownsMarkdownSurface, renderedAt } from './markdown-block-geometry.ts';
 import { pageViewLink } from './page-view-link.ts';
+import type { BlockMove } from '../platform/bases/block-move.ts';
 
 export interface BlockHost {
+  move?: (request: BlockMove) => void;
+  checkSource?: (text: string) => void;
   linkStore?: Pick<BasesStore, 'baseIdOf' | 'base' | 'onChange'>;
   app: App;
   file: TFile;
@@ -46,7 +49,7 @@ export interface BlockHost {
     text: string,
     from: number,
     path: string,
-  ) => { kind: 'page' | 'base'; delete: (current: () => boolean) => void } | undefined;
+  ) => { id: string; kind: 'page' | 'base'; delete: (current: () => boolean) => void } | undefined;
 }
 
 function objectLink(host: BlockHost, line: string) {
@@ -198,7 +201,70 @@ function blockActions(view: EditorView, host: BlockHost, block: MarkdownBlock) {
     );
   };
 
-  return { doc, source, link, current, child, owned, remove, destroy };
+  const move =
+    host.move && host.flush && !block.separator
+      ? () => {
+          if (!current()) return;
+          const active =
+            link?.base && link.expanded ? activeView(view, block, link.target !== link.path) : undefined;
+          const selected = active?.view;
+          const index = Number(active?.index);
+          const target = link?.targetFile ?? undefined;
+          const path = target?.path;
+          const label =
+            target &&
+            (hereTitle(host.app, target, () => {}) ||
+              titleOf(host.app.metadataCache.getFileCache(target)?.frontmatter ?? {}));
+          const valid = () =>
+            view.state.doc === doc &&
+            canEdit(view, host) &&
+            target?.path === path &&
+            (!link || objectLink(host, doc.lineAt(block.from).text)?.targetFile === link.targetFile);
+          host.move?.({
+            file: host.file,
+            text: doc.toString(),
+            block,
+            childId: child?.id,
+            target,
+            label,
+            current: valid,
+            flush: host.flush!,
+            checkSource: host.checkSource,
+            viewLink:
+              target && link && selected && link.target !== link.path + '#' + selected
+                ? async () =>
+                    '!' +
+                    (await pageViewLink(
+                      host.app,
+                      target,
+                      selected,
+                      index,
+                      link.alias || label || target.basename,
+                      valid,
+                    ))
+                : undefined,
+          });
+        }
+      : undefined;
+  return { doc, source, link, current, child, owned, remove, destroy, move };
+}
+
+/** At the first body line Backspace would target the hidden YAML delimiter.
+ * Remove exactly one empty line forward and keep the following widget intact. */
+export function deleteLeadingBlank(view: EditorView, key: string): boolean {
+  const { doc, selection } = view.state;
+  const { from, empty } = selection.main;
+  if (!empty || selection.ranges.length !== 1 || view.composing || view.state.readOnly) return false;
+  const line = doc.lineAt(from);
+  if (line.text.trim() || line.to === doc.length) return false;
+  const { front, body } = splitNote(doc.toString());
+  if (line.from !== front.length || !body.trim() || (key !== 'Backspace' && key !== 'Delete')) return false;
+  view.dispatch({
+    changes: { from: line.from, to: line.to + 1 },
+    selection: { anchor: line.from },
+    userEvent: 'delete.forward',
+  });
+  return true;
 }
 
 // A selected object, or a key facing the edge of an atomic object. Never interpret a
@@ -216,6 +282,7 @@ function deleteObject(view: EditorView, host: BlockHost, e: KeyboardEvent) {
     return false;
   const { doc, selection } = view.state;
   if (selection.ranges.length !== 1) return false;
+  if (!e.defaultPrevented && deleteLeadingBlank(view, e.key)) return true;
   const { from, to, empty } = selection.main;
   const line = doc.lineAt(from);
   if (!line.text.trimStart().match(/^!?\[/)) return false;
@@ -233,7 +300,7 @@ function deleteObject(view: EditorView, host: BlockHost, e: KeyboardEvent) {
 /** Never write a stale range, in particular after awaiting the system clipboard. */
 export function showBlockMenu(view: EditorView, host: BlockHost, block: MarkdownBlock, at: Point) {
   if (!canEdit(view, host) || block.separator) return;
-  const { doc, source, link, current, child, owned, remove, destroy } = blockActions(view, host, block);
+  const { doc, source, link, current, child, owned, remove, destroy, move } = blockActions(view, host, block);
   const copy = async (cut: boolean) => {
     if (!current()) return;
     try {
@@ -291,6 +358,7 @@ export function showBlockMenu(view: EditorView, host: BlockHost, block: Markdown
         .onClick(() => copy(false)),
     );
   }
+  if (move) menu.addItem((i) => i.setIcon('folder-input').setTitle(t('itemMoveTo')).onClick(move));
   if (Platform.isMobile) {
     for (const direction of [-1, 1] as const) {
       const move = adjacentMove(doc.toString(), block, direction);
@@ -444,6 +512,7 @@ export function inlineBaseActions(anchor: HTMLElement) {
   const link = objectLink(host, doc.lineAt(block.from).text);
   if (!link?.base || !link.expanded) return null;
   return {
+    move: blockActions(view, host, block).move,
     open: () => openTarget(host, link),
     collapse: () => {
       if (view.state.doc === doc && canEdit(view, host)) void toggleBlock(view, block, host);

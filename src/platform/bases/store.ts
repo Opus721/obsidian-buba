@@ -947,11 +947,18 @@ export class BasesStore {
     await this.#saveBase(next);
   }
 
+  /** Only the parent belongs to this edit. Keep concurrent view and metadata edits. */
+  async saveParent(info: BaseInfo, previous: string | null) {
+    this.refuse(info.id, 'structure-write');
+    await this.#saveBase(info, undefined, false, undefined, previous);
+  }
+
   async #saveBase(
     info: BaseInfo,
     backup?: Backup | null,
     pageOnly = false,
     expected?: { page: BaseInfo['page'] },
+    previousParent?: string | null,
   ): Promise<void> {
     this.#refuseRetired();
     const before = this.#bases.get(info.id);
@@ -996,13 +1003,22 @@ export class BasesStore {
           const read = jsonText(current);
           const actual = read.ok && parseBase(read.value, info.id);
           if (!read.ok || !actual) {
-            if (pageOnly) throw new WriteRefused();
+            if (pageOnly || previousParent !== undefined) throw new WriteRefused();
             return text;
           }
           const raw = read.value as Record<string, unknown>;
           if (Object.hasOwn(raw, 'id') && raw.id !== info.id) throw new WriteRefused();
           // If the native write refuses this edit, the input of its transform is still the committed document.
           state.confirmed = actual;
+          if (previousParent !== undefined) {
+            refuseBase(baseRefusal(actual, 'structure-write'), actual.name);
+            if ((actual.parent ?? null) !== previousParent) throw new WriteRefused();
+            const data = { ...raw };
+            if (info.parent) data.parent = info.parent;
+            else delete data.parent;
+            saved = parseBase(data, info.id)!;
+            return JSON.stringify(data, null, 2) + '\n';
+          }
           if (expected && JSON.stringify(actual.page) !== JSON.stringify(expected.page))
             throw new WriteRefused();
           if (pageOnly) refuseBase(baseRefusal(actual, 'structure-write'), actual.name);
@@ -1015,7 +1031,7 @@ export class BasesStore {
           saved = parseBase(data, info.id)!;
           return JSON.stringify(data, null, 2) + '\n';
         },
-        pageOnly,
+        pageOnly || previousParent !== undefined,
       );
       state.confirmed = saved;
     };

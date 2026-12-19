@@ -36,7 +36,7 @@ import { NoteBody } from './note-body.ts';
 import { pageFileDrops } from './page-drop.ts';
 import { menuRow, Popover } from '../platform/bases/ui/popover.ts';
 import { copyPathRow } from '../platform/bases/ui/copy-path.ts';
-import { askDelete, BASE_ICON, sectionLink, openEntry, PAGE_ICON } from './section-actions.ts';
+import { askBlockMove, askDelete, BASE_ICON, sectionLink, openEntry, PAGE_ICON } from './section-actions.ts';
 import { told } from '../platform/bases/ui/refused.ts';
 import './section.css';
 import './row-page.css';
@@ -95,12 +95,13 @@ export class DocPage extends Component {
     this.#text = this.addChild(
       new NoteBody(this.app, () => this.#file, {
         linkStore: this.#store,
+        move: askBlockMove,
         child: (text, from, path) => {
           const id = sectionTarget(path);
           if (!id || this.service.childBlocks(this.#file, text).get(id)?.from !== from) return;
           const entry = this.service.node(id)?.entry;
           if (!entry || entry.parent !== this.#file.basename) return;
-          return { kind: entry.kind, delete: (valid) => askDelete(entry, undefined, valid) };
+          return { id, kind: entry.kind, delete: (valid) => askDelete(entry, undefined, valid) };
         },
         commentsAvailable: () => !!this.#threadsHost(),
         comment: (block, quote) => this.#threadOver(block, { quote }),

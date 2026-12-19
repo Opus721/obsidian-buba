@@ -110,6 +110,7 @@ import { drawBaseTab, tabName } from './page-tabs.ts';
 import { rowTitlePlaceholder } from '../platform/bases/ui/db.ts';
 import { keepFieldAboveKeyboard, phoneTitleTap, selectPageTitle } from '../platform/bases/ui/keyboard.ts';
 import { NoteBody } from './note-body.ts';
+import { askBlockMove, section } from './section-actions.ts';
 import { copyPathRow } from '../platform/bases/ui/copy-path.ts';
 import { BackStep, menuRow, Popover } from '../platform/bases/ui/popover.ts';
 import { deleteRows } from '../platform/bases/ui/row-delete.ts';
@@ -294,6 +295,7 @@ export class RowPage extends Component {
     this.#text = this.addChild(
       new NoteBody(this.app, () => this.#file, {
         linkStore: this.db.store,
+        move: section()?.service.store === this.db.store ? askBlockMove : undefined,
         stamp: this.db.store.textStamper(this.#file),
         //                                                                            
         readOnly: () => this.db.baseLocked(this.db.store.baseIdOf(this.#file.path) ?? this.db.baseId),

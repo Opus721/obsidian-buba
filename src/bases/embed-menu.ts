@@ -24,5 +24,10 @@ export function openEmbedMenu(
       pop.close();
       occurrence.collapse();
     });
+  if (occurrence?.move)
+    menuRow(pop.el, { icon: 'folder-input', label: t('itemMoveTo') }, () => {
+      pop.close();
+      occurrence.move?.();
+    });
   more?.(pop);
 }

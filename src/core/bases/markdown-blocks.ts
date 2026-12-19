@@ -745,3 +745,75 @@ export function insertMarkdownInBlank(doc: string, target: MarkdownBlock, text: 
   }));
   return spliceBlocks(doc, ix, null, slot.first, slot.parent, lines, true);
 }
+
+/** Cut a single unit for another page. Keep the source's line endings and
+ * verify the neighbours, including any bound list or explicit block id. */
+export function takeMarkdownBlock(text: string, block: MarkdownBlock) {
+  const ix = indexed(text),
+    unit = resolve(ix, block);
+  if (!unit || block.separator || (unit.kind === 'blank' && listSeparator(ix, unit.first))) return null;
+  const { first, end } = unit;
+  const lines = ix.lines.slice(first, end);
+  const column = unit.parent ? (item(unit) ? unit.markerColumn : unit.parent.contentColumn) : 0;
+  const content = lines.map((l) => reindent(l.text, column, 0)).join('\n');
+  const extracted = indexLines(linesOf(content), '\n', false);
+  if (!sameTopology(ix, extracted, first, end)) return null;
+  const before = ix.lines.slice(0, first),
+    after = ix.lines.slice(end);
+  // Do not strand a paragraph separator at the beginning of the note, or
+  // double the separator between neighbours. Preserve extra user blank lines.
+  if (
+    unit.kind !== 'blank' &&
+    !unit.parent &&
+    (first === ix.bodyStart || before.at(-1)?.text === '') &&
+    after[0]?.text === '' &&
+    after[0].eol &&
+    !listSeparator(ix, end)
+  )
+    after.shift();
+  // The closing newline of YAML belongs to the header, even when the last block leaves.
+  if (!after.length && before.length > ix.bodyStart && !lines.at(-1)?.eol) {
+    before[before.length - 1] = { ...before.at(-1)!, eol: '' };
+  }
+  const gap = { text: '', eol: ix.defaultEol, id: -1 };
+  for (const middle of [[], [gap]]) {
+    const out = [...before, ...middle, ...after];
+    if (!validate(ix, indexLines(out, ix.defaultEol), null, null)) continue;
+    const remaining = out.map((l) => l.text + l.eol).join('');
+    if (remaining !== text) return { remaining, content };
+  }
+  return null;
+}
+
+/** No implicit continuation of a paragraph, fence, quote or list at the destination. */
+export function appendMarkdownBlock(text: string, content: string, kind: MarkdownBlock['kind']) {
+  const ix = indexed(text),
+    eol = ix.defaultEol;
+  if (kind === 'blank') {
+    const next = text + eol;
+    return markdownBlockAt(next, next.length)?.kind === 'blank' ? next : null;
+  }
+  const extracted = indexLines(linesOf(content), '\n', false);
+  if (extracted.units[0]?.kind !== kind) return null;
+  const suffix = content.replaceAll('\n', eol);
+  const prefix = text && !text.endsWith('\n') ? text + eol : text;
+  const gap =
+    prefix && ix.lines.slice(ix.bodyStart).some((l) => l.text.trim()) && !prefix.endsWith(eol + eol)
+      ? eol
+      : '';
+  // Compact cards normally sit on consecutive lines. Keep a separator only
+  // when otherwise absorbed into a list, paragraph or another block.
+  const gaps = gap && kind === 'embed' ? ['', gap] : [gap];
+  for (const separator of gaps) {
+    const result = prefix + separator + suffix + eol;
+    const next = indexed(result);
+    const start = lineAt(next, prefix.length + separator.length);
+    if (
+      sameTopology(ix, next, 0, ix.lines.length) &&
+      sameTopology(next, extracted, start, start + extracted.lines.length) &&
+      !next.units[start]?.parent
+    )
+      return result;
+  }
+  return null;
+}

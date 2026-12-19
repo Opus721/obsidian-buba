@@ -1239,12 +1239,12 @@ export class BubaBaseView extends BasesHostView implements MenuHost, ViewCtx {
     await this.#selectWhenReady(free);
   }
 
-  /** A standalone base gets a page title under native breadcrumbs; embeds already have their context. */
-  #baseHeading(header: HTMLElement): void {
+  /** Share the base's icon and H1 with embeds. Rename only in the base itself. */
+  #baseHeading(header: HTMLElement, embedded: boolean, visible: boolean): void {
     const parent = header.parentElement;
     if (!parent) return;
     let heading = parent.querySelector<HTMLElement>(':scope > .buba-base-document-heading');
-    if (this.embedKind() !== 'own') {
+    if (!visible) {
       heading?.remove();
       return;
     }
@@ -1253,8 +1253,15 @@ export class BubaBaseView extends BasesHostView implements MenuHost, ViewCtx {
       parent.insertBefore(heading, header);
     }
     const icon = this.db.baseIcon();
-    const shape = JSON.stringify([this.#owner, this.db.baseName(), icon, this.db.structureLocked()]);
+    const shape = JSON.stringify([
+      this.#owner,
+      embedded,
+      this.db.baseName(),
+      icon,
+      this.db.structureLocked(),
+    ]);
     if (heading.dataset.shape === shape) return;
+    heading.toggleClass('buba-base-embed-heading', embedded);
     heading.dataset.shape = shape;
     heading.empty();
     const mark = heading.createEl('button', {
@@ -1278,7 +1285,7 @@ export class BubaBaseView extends BasesHostView implements MenuHost, ViewCtx {
       text: name,
       attr: { title: name },
     });
-    if (this.db.structureLocked() || !this.db.store.base(this.db.baseId)) return;
+    if (embedded || this.db.structureLocked() || !this.db.store.base(this.db.baseId)) return;
     title.setAttr('contenteditable', 'plaintext-only');
     title.setAttr('aria-label', t('itemRename'));
     const baseId = this.db.baseId;
@@ -1373,8 +1380,11 @@ export class BubaBaseView extends BasesHostView implements MenuHost, ViewCtx {
     // No tab is active while the leaf asks for a view the file no longer has (Obsidian says "not found").
     const current = this.#shownExists() ? this.#shownPlace() : -1;
     const names = this.viewNames();
-    const baseIcon = this.db.baseIcon();
-    this.#baseHeading(h);
+    const embedded = this.embedKind() !== 'own';
+    // Never expose a local view's storage key while the base metadata loads.
+    const headingVisible = !embedded || (this.showBaseTitle() && !!this.db.store.base(this.db.baseId)?.name);
+    this.#baseHeading(h, embedded, headingVisible);
+    const baseIcon = headingVisible ? undefined : this.db.baseIcon();
     const shape = JSON.stringify([
       names,
       current,
@@ -1389,8 +1399,8 @@ export class BubaBaseView extends BasesHostView implements MenuHost, ViewCtx {
       this.#tabsShape = shape;
       this.#tabsWidth = -1;
       tabs.empty();
-      // The base's icon before its views, as Notion shows a database's icon before its title.
-      if (baseIcon && this.embedKind() !== 'own') {
+      // Keep the compact icon beside the tabs only while the heading is hidden.
+      if (baseIcon) {
         const b = tabs.createSpan({ cls: 'buba-base-base-icon', attr: { 'aria-label': t('baseIcon') } });
         renderIcon(b, baseIcon);
         if (!this.db.structureLocked())
@@ -2688,6 +2698,17 @@ export class BubaBaseView extends BasesHostView implements MenuHost, ViewCtx {
 
   setGroupLines(on: boolean): void {
     this.set('groupLines', on ? true : null);
+  }
+
+  showBaseTitle(): boolean {
+    return this.get('showBaseTitle') !== false;
+  }
+
+  setShowBaseTitle(on: boolean): void {
+    if (this.locked() || this.embedKind() === 'own') return;
+    this.set('showBaseTitle', on ? null : false);
+    const header = this.headerEl();
+    if (header?.dataset.bubaBaseOwner === this.#owner) this.#decorateHeader();
   }
 
   verticalLines(): boolean {

@@ -484,6 +484,8 @@ export function askDuplicate(entry: SectionEntry): void {
   ).open();
 }
 
+import type { BlockMove } from '../platform/bases/block-move.ts';
+
 interface Place {
   id: string | null;
   title: string;
@@ -523,6 +525,7 @@ export function pickLinkedPage(
   service: SectionService,
   source: TFile,
   pick: (id: string, title: string) => void,
+  options?: { banned: ReadonlySet<string>; placeholder: string },
 ) {
   const paths = new Map<string, string>();
   const places: Place[] = [];
@@ -531,7 +534,8 @@ export function pickLinkedPage(
     const title = n.entry.title || t('untitled');
     const path = (n.parent ? (paths.get(n.parent) ?? '') + ' / ' : '') + title;
     paths.set(n.entry.id, path);
-    if (service.pageFile(n.entry.id) !== source) places.push({ id: n.entry.id, title, path });
+    if (!options?.banned.has(n.entry.id) && service.pageFile(n.entry.id) !== source)
+      places.push({ id: n.entry.id, title, path });
   }
   new MoveModal(
     app,
@@ -539,8 +543,42 @@ export function pickLinkedPage(
     (p) => {
       if (p.id && service.pageFile(p.id)) pick(p.id, p.title);
     },
-    t('insPageLink'),
+    options?.placeholder ?? t('insPageLink'),
   ).open();
+}
+
+export function askBlockMove(request: BlockMove): void {
+  const origin = ctx;
+  if (!origin || !request.current()) return;
+  const { app, service } = origin;
+  const node = request.childId ? service.node(request.childId) : null;
+  const banned = new Set(node ? subtree(node).map((n) => n.entry.id) : []);
+  if (request.target && service.pageFile(request.target.basename) === request.target)
+    banned.add(request.target.basename);
+  pickLinkedPage(
+    app,
+    service,
+    request.file,
+    (id, title) => {
+      const target = service.pageFile(id);
+      if (!target || ctx !== origin || !request.current()) {
+        new Notice(t('insertPlaceChanged'));
+        return;
+      }
+      void service.moveBlock(request, target).then(
+        (ordered) => {
+          if (ctx === origin && node) origin.expand(id);
+          new Notice(t(ordered ? 'blockMoved' : 'blockMovedOrder', { name: title }));
+        },
+        (error: unknown) =>
+          new Notice(isNewerBase(error) ? t('newerBaseNotice') : t('moveFailed', { error: String(error) })),
+      );
+    },
+    {
+      banned,
+      placeholder: node ? t('moveTitle', { name: node.entry.title || t('untitled') }) : t('moveBlockTo'),
+    },
+  );
 }
 
 export function askMove(entry: SectionEntry): void {

@@ -401,9 +401,14 @@ class SectionList {
     if (!inner) return;
     this.#renaming = entry.id;
     inner.empty();
+    inner.createSpan({
+      cls: 'buba-section-rename-label',
+      text: entry.title || t('untitled'),
+      attr: { 'aria-hidden': 'true' },
+    });
     const input = inner.createEl('input', {
       cls: 'buba-section-rename',
-      attr: { type: 'text', spellcheck: 'false' },
+      attr: { type: 'text', spellcheck: 'false', 'aria-label': t('itemRename') },
     });
     input.value = entry.title;
     let done = false;
@@ -418,7 +423,7 @@ class SectionList {
     input.addEventListener('keydown', (e) => {
       e.stopPropagation();
       //                                                                
-      if (e.key === 'Enter' || e.key === 'Escape') finish(true);
+      if (!e.isComposing && (e.key === 'Enter' || e.key === 'Escape')) finish(true);
     });
     input.addEventListener('blur', () => finish(true));
     input.addEventListener('click', (e) => e.stopPropagation());

@@ -171,6 +171,8 @@ export interface MenuHost {
   setLocked(on: boolean): void;
   /** Where the view is shown: embedded from the base's file, from its own file, a base block in a note, or itself. */
   embedKind(): 'file' | 'here' | 'block' | 'own';
+  showBaseTitle(): boolean;
+  setShowBaseTitle(on: boolean): void;
   /** «Related to this page»: the relation key, `null` for any link, `undefined` — off. */
   relatedHere(): string | null | undefined;
   setRelatedHere(key: string | null | undefined): Promise<void>;
@@ -751,6 +753,12 @@ export function openViewSettings(
         guard(rulesPage),
       );
       section('viewSectionLook');
+      if (embed !== 'own' && db.store.base(db.baseId))
+        toggleRow(body, { icon: 'heading', label: t('showBaseTitle') }, host.showBaseTitle(), (on) => {
+          if (host.locked() || openedView !== host.currentViewName()) return;
+          host.setShowBaseTitle(on);
+          again();
+        });
       if (host.layout() === 'table')
         toggleRow(body, { icon: 'columns-3', label: t('verticalLines') }, host.verticalLines(), (on) => {
           if (locked) return;

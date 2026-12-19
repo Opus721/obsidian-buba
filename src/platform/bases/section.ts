@@ -43,6 +43,7 @@ import { suggestPrefix, takenPrefixes } from '../../core/bases/base-role.ts';
 import { withoutNumber } from '../../core/bases/log/numbers.ts';
 import { appendBlocks, placements, sectionTarget } from '../../core/bases/child-blocks.ts';
 import { compactBaseLink } from '../../core/bases/page-block.ts';
+import { requireMove, savedBlock, transferBlock, type BlockMove } from './block-move.ts';
 import { isHerePath } from '../../core/bases/embed-here.ts';
 import { ICON_KEY, type Frontmatter } from '../../core/bases/row.ts';
 import {
@@ -855,27 +856,98 @@ export class SectionService {
           if (text !== original) throw new Error(t('insertPlaceChanged'));
           return text.slice(0, found.from) + text.slice(found.end);
         });
-      if (entry.kind === 'page') {
-        const file = this.pageFile(id);
-        if (!file) throw new Error(t('insertPlaceChanged'));
-        await this.store.write(file, PARENT_KEY, parent, {}, (actual) => {
-          if (parentOf({ [PARENT_KEY]: actual }) !== entry.parent) throw new Error(t('insertPlaceChanged'));
-          return parent;
-        });
-      } else {
-        const info = this.store.base(id);
-        if (!info || (info.parent ?? null) !== entry.parent) throw new Error(t('insertPlaceChanged'));
-        const updated = { ...info };
-        if (parent) updated.parent = parent;
-        else delete updated.parent;
-        await this.store.saveBase(updated);
-      }
-      this.#changed();
+      await this.#writeParent(entry, parent);
     } catch (error) {
       for (const reverse of undo.reverse())
         await reverse().catch((e) => console.error('Buba: placement rollback', e));
       throw error;
     }
+  }
+
+  async #writeParent(entry: SectionEntry, parent: string | null) {
+    const id = entry.id;
+    if (entry.kind === 'page') {
+      const file = this.pageFile(id);
+      if (!file) throw new Error(t('insertPlaceChanged'));
+      await this.store.write(file, PARENT_KEY, parent, {}, (actual) => {
+        if (parentOf({ [PARENT_KEY]: actual }) !== entry.parent) throw new Error(t('insertPlaceChanged'));
+        return parent;
+      });
+    } else {
+      const info = this.store.base(id);
+      if (!info || (info.parent ?? null) !== entry.parent) throw new Error(t('insertPlaceChanged'));
+      const updated = { ...info };
+      if (parent) updated.parent = parent;
+      else delete updated.parent;
+      await this.store.saveParent(updated, entry.parent);
+    }
+    this.#changed();
+  }
+
+  /** A menu move is bound to one occurrence. Only the actual child uses the tree plan. */
+  moveBlock(request: BlockMove, destination: TFile): Promise<boolean> {
+    return this.#serial(async () => {
+      const file = request.file,
+        parent = pageIdOf(destination.path),
+        owner = pageIdOf(file.path);
+      const current = () =>
+        request.current() &&
+        file !== destination &&
+        !!parent &&
+        this.pageFile(parent) === destination &&
+        this.app.vault.getFileByPath(file.path) === file &&
+        this.node(parent)?.entry.kind === 'page';
+      requireMove(parent && current());
+      await request.flush();
+      const [source, target] = await Promise.all([
+        this.app.vault.read(file),
+        this.app.vault.read(destination),
+      ]);
+      requireMove(current());
+      const block = savedBlock(request, source);
+      const placements = this.childBlocks(file, source);
+      const children = owner ? (this.node(owner)?.children ?? []) : [];
+      const inside = children.filter((n) => {
+        const place = placements.get(n.entry.id);
+        return place && place.from >= block.from && place.from <= block.to;
+      });
+      const child = inside[0]?.entry;
+      requireMove(inside.length <= 1 && child?.id === request.childId);
+      if (!child) {
+        await transferBlock(this.app, request, destination, source, target, block);
+        return true;
+      }
+      const id = child.id;
+      this.store.refuse(id, 'structure-write');
+      requireMove(
+        child.parent === owner &&
+          placements.get(id)?.from === block.from &&
+          !this.childBlocks(destination, target).has(id) &&
+          this.fileOf(child),
+      );
+      const plan = planMove(this.tree(), id, { kind: 'inside', target: parent });
+      requireMove(plan);
+      const original = this.fileOf(child);
+      await transferBlock(this.app, request, destination, source, target, block, async () => {
+        this.store.refuse(id, 'structure-write');
+        requireMove(
+          original === this.fileOf(child) &&
+            this.node(id)?.entry.parent === owner &&
+            planMove(this.tree(), id, { kind: 'inside', target: parent }),
+        );
+        await this.#writeParent(child, parent);
+      });
+      // Both bodies and the parent are committed. A failure saving the advisory
+      // tree order must not prompt the user to retry the entire move.
+      try {
+        for (const [key, ids] of plan.orders) await this.#writeOrder(key, ids);
+        return true;
+      } catch {
+        for (const key of plan.orders.keys()) await this.#readOrder(orderPath(key));
+        this.#changed();
+        return false;
+      }
+    });
   }
 
   /** Use Obsidian's parsed embeds so code samples, prose links and unrelated inline content survive. */

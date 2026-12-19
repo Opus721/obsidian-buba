@@ -2,6 +2,15 @@
 
 What changed in each release of Buba, in plain words. The newest release is at the top.
 
+## 1.7.8
+
+- Choose **Move to…** from a block menu to move it to another page. Child pages keep their children, and databases keep their rows and selected view. Moving a reference or an embedded attachment leaves the original file in place.
+- Embedded databases now show the same title and icon as the full database. Turn off **Show database title** in the view's appearance settings to hide the heading for that view.
+- Renaming an item in the sidebar keeps the row and its neighbours in place.
+- Backspace and Delete now remove an empty first line above a child page without disturbing the page.
+
+No manual conversion is needed.
+
 ## 1.7.7
 
 - Use **Copy path** on a page, database or row to copy its path from the vault folder, its full system path on a supported desktop, or its internal Obsidian link.
