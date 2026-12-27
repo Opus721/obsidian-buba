@@ -1622,7 +1622,7 @@ export class RowsLayout implements CursorLayout {
   #emptyActionPlan = '';
   #emptyActionWidth = 0;
   #activeTitleInput: HTMLInputElement | null = null;
-  #finishActiveTitle: (() => Promise<void>) | null = null;
+  #finishActiveTitle: ((options?: { returnFocus: boolean }) => Promise<void>) | null = null;
   /** A late save may update its displayed text only while no newer editor has taken this title. */
   readonly #titleEditOwner = new WeakMap<HTMLElement, object>();
   #titleInputWidth = 0;
@@ -2770,11 +2770,28 @@ export class RowsLayout implements CursorLayout {
         this.#ctx.requestUpdate();
       });
     }
-    if (table)
-      open.addEventListener('pointerdown', (event) => {
-        // Blurring on press can replace the pinned row or move the compact Open control before release.
-        if (event.button === 0 && parent.hasClass('is-title-editing')) event.preventDefault();
+    if (table) {
+      // Blurring on press would move the compact Open button and the marks at the end of the
+      // expanded input before release. Let clicks in the input itself place the caret normally.
+      const editingAction = (event: Event) =>
+        parent.hasClass('is-title-editing') && isA(event.target, Element)
+          ? event.target.closest('.buba-base-open, .buba-base-comment-badge, .buba-base-subcount')
+          : null;
+      parent.addEventListener('pointerdown', (event) => {
+        if (event.button === 0 && editingAction(event)) event.preventDefault();
       });
+      // Commit before a mark places its popover at the restored position. Open awaits its own save below.
+      parent.addEventListener(
+        'click',
+        (event) => {
+          const action = editingAction(event);
+          // Restore the grid's focus first. Its deferred focusout recovery must not push the grid's
+          // keymap above the popover after the latter has opened.
+          if (action && action !== open) void this.#finishActiveTitle?.({ returnFocus: true });
+        },
+        true,
+      );
+    }
     open.addEventListener('click', (ev) => {
       ev.stopPropagation();
       void (async () => {
@@ -2933,7 +2950,7 @@ export class RowsLayout implements CursorLayout {
       else if (parentRow) void ctx.newSubitem(parentRow, g?.values ?? {}, { after: file, carry: nextCarry });
       else void ctx.newRow(g?.values ?? {}, { after: file, edit: true, carry: nextCarry });
     };
-    this.#finishActiveTitle = () => finish(true);
+    this.#finishActiveTitle = (options) => finish(true, options);
     input.addEventListener('keydown', (e) => {
       if (e.isComposing) return;
       if (e.key === 'Enter') {

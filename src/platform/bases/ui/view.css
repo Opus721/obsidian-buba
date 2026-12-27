@@ -4002,7 +4002,7 @@ input[type='checkbox'].buba-base-gutter-check {
 .buba-section-row.is-drop-target {
   background-color: var(--background-modifier-active-hover);
 }
-/* The title edited in place (A1, A2): a field over the cell, a bit wider than it, as in Notion. */
+/* The title edited in place (A1, A2). */
 .buba-base-cell.is-title-editing,
 .buba-base-list-title.is-title-editing {
   overflow: visible;
@@ -4016,6 +4016,10 @@ input[type='checkbox'].buba-base-gutter-check {
   flex: 0 1 auto;
   min-width: 0;
   min-height: 1lh;
+}
+/* Let both flex items fill the space between the icon, badges and Open, even for a short title. */
+body:not(.is-phone) .buba-base-cell.is-title-editing :is(.buba-base-title, .buba-base-title-edit-slot) {
+  flex-grow: 1;
 }
 .buba-base-list-title.is-title-editing > .buba-base-title {
   flex: 0 1 auto;
@@ -4064,7 +4068,7 @@ body:not(.is-phone) .buba-base-cell[data-type='title'] .buba-base-title-edit-slo
 body:not(.is-phone) .buba-base-cell[data-type='title'] {
   container: buba-table-title / inline-size;
 }
-/* The action floats over long titles unless there is a discussion badge sharing the cell. */
+/* The action floats over long titles unless a comment or subitem count shares the cell. */
 .buba-base-cell > button.buba-base-open.mod-table {
   display: flex;
   right: auto;
@@ -4082,9 +4086,9 @@ body:not(.is-phone) .buba-base-cell[data-type='title'] {
   opacity: 0;
   pointer-events: none;
 }
-/* Leave the title and its discussion badge in their own track. Reserving the button's space
-   before hover keeps the badge under the pointer when the button appears. */
-.buba-base-cell:has(> .buba-base-title > .buba-base-comment-badge) > button.buba-base-open.mod-table {
+/* Reserve the button's space before hover so marks stay under the pointer. */
+.buba-base-cell:has(> .buba-base-title > :is(.buba-base-comment-badge, .buba-base-subcount))
+  > button.buba-base-open.mod-table {
   position: static;
   flex: none;
   margin-inline: auto -4px;
@@ -4122,8 +4126,9 @@ body:not(.is-phone) .buba-base-cell[data-type='title'] {
 .is-title-editing > .buba-base-open.mod-table > .buba-base-open-label {
   display: none;
 }
-/* A narrow track (also at very large UI font sizes) still has the icon and the button's accessible name. */
-@container buba-table-title (inline-size < calc(24px + 4em)) {
+/* Keep the title clickable on hover even without a badge. At the 120px column minimum the full
+   label would cover the start of the title. The icon button keeps its accessible name. */
+@container buba-table-title (inline-size < calc(60px + 6em)) {
   .buba-base-cell > button.buba-base-open.mod-table {
     width: 26px;
     padding-inline: 0;
@@ -4132,13 +4137,64 @@ body:not(.is-phone) .buba-base-cell[data-type='title'] {
     display: none;
   }
 }
-@container buba-table-title (inline-size < calc(60px + 6em)) {
-  .buba-base-title:has(> .buba-base-comment-badge) + button.buba-base-open.mod-table {
-    width: 26px;
+/* A disclosure, row icon, both marks and Open must still leave a clickable title at the
+   column minimum. The icons and gaps need about 136px. Reserve 4em for the counts and text
+   and another 6em for the Open label. Limit indentation at both transitions, so restoring
+   labels cannot squeeze the title out of its own cell. */
+body:not(.is-phone) .buba-base-cell[data-type='title'] .buba-base-nest {
+  padding-inline-start: min(
+    calc(var(--buba-base-depth, 0) * var(--buba-nest-step)),
+    max(0px, 100cqi - var(--buba-title-reserve, calc(136px + 10em)))
+  );
+}
+@container buba-table-title (inline-size < calc(136px + 10em)) {
+  .buba-base-title:has(> :is(.buba-base-nest, .buba-base-comment-badge, .buba-base-subcount))
+    + button.buba-base-open.mod-table {
+    width: var(--buba-hit);
     padding-inline: 0;
   }
-  .buba-base-title:has(> .buba-base-comment-badge) + button.buba-base-open.mod-table > .buba-base-open-label {
+  .buba-base-title:has(> :is(.buba-base-nest, .buba-base-comment-badge, .buba-base-subcount))
+    + .buba-base-open
+    > .buba-base-open-label {
     display: none;
+  }
+  .buba-base-title:has(> .buba-base-nest, > .buba-base-subcount) {
+    --buba-title-reserve: calc(136px + 4em);
+    --buba-nest-step: var(--buba-gap-pair);
+    gap: var(--buba-gap);
+  }
+  .buba-base-title > .buba-base-subcount {
+    margin-inline-start: 0;
+  }
+}
+@container buba-table-title (inline-size < calc(136px + 4em)) {
+  .buba-base-title:has(> .buba-base-nest, > .buba-base-subcount) {
+    --buba-title-reserve: max(7.5em, calc(4 * var(--buba-hit)));
+    --buba-nest-step: var(--buba-gap);
+    gap: var(--size-2-1);
+    margin-inline-start: calc(-1 * var(--buba-gap));
+  }
+  /* Keep both actions and their accessible counts. Only the numeric labels give way. */
+  .buba-base-title:has(> .buba-base-nest, > .buba-base-subcount)
+    > :is(.buba-base-comment-badge, .buba-base-subcount)
+    > span:last-child {
+    display: none;
+  }
+  .buba-base-title:has(> .buba-base-nest) + button.buba-base-open.mod-table {
+    width: var(--buba-nest-toggle);
+  }
+  /* A task with a blocker and subitems also uses the outer inset. The blocker stays visible. */
+  .buba-base-title:has(> .buba-base-blocked):has(> .buba-base-subcount) {
+    --buba-icon: var(--buba-icon-small);
+    --buba-nest-toggle: var(--buba-icon-small);
+    margin-inline-start: calc(-1 * var(--buba-gap-pair));
+  }
+  .buba-base-title:has(> .buba-base-subcount) > .buba-base-blocked {
+    margin-inline-start: 0;
+  }
+  .buba-base-title:has(> .buba-base-blocked):has(> .buba-base-subcount) + button.buba-base-open.mod-table {
+    margin-inline-end: calc(-1 * var(--buba-gap-pair));
+    width: var(--buba-icon);
   }
 }
 .has-expanded .buba-base-list-row:not(.is-expanded) .buba-base-open.mod-list {

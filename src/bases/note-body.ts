@@ -784,13 +784,16 @@ export class NoteBody extends Component {
             if (same) return;
           }
           // A click on the empty space under the text puts the cursor at the end.
+          // An embedded table can replace the clicked value with an input before this click bubbles here.
+          // Use the original path so a detached value is never mistaken for empty space below the note.
+          const path = e.composedPath();
+          if (path.some((node) => isA(node, HTMLElement) && node.hasClass('cm-content'))) return;
           const target = e.target as HTMLElement;
-          if (target.closest('.cm-content')) return;
           // Obsidian removes the Mermaid widget when its edit button selects the source.
           // The original event path still identifies the block after its button is detached.
           if (
             target.closest('.edit-block-button') &&
-            e.composedPath().some((node) => isA(node, HTMLElement) && node.hasClass('cm-lang-mermaid'))
+            path.some((node) => isA(node, HTMLElement) && node.hasClass('cm-lang-mermaid'))
           )
             return;
           this.focusEnd();

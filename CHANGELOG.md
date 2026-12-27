@@ -2,6 +2,13 @@
 
 What changed in each release of Buba, in plain words. The newest release is at the top.
 
+## 1.7.9
+
+- On pages with several embedded tables, clicking a number to edit it keeps the cursor in that cell and the page in place.
+- On desktop, the title field now extends to the next button, even when the saved title is short. In narrow columns, the buttons switch to icons to leave more room for typing.
+
+No changes to your notes or settings are needed.
+
 ## 1.7.8
 
 - Choose **Move to…** from a block menu to move it to another page. Child pages keep their children, and databases keep their rows and selected view. Moving a reference or an embedded attachment leaves the original file in place.
