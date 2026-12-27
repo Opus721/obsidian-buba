@@ -1,0 +1,226 @@
+name: Test Buba 1.7.9 from source in Obsidian
+on:
+  push:
+    branches: [release/buba-1.7.9]
+    paths: ['.github/workflows/smoke-buba-1.7.9.yml']
+permissions:
+  contents: read
+jobs:
+  store:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 2abe0698ddb15e7d59d6aee97cc1e68bf43c7b39
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Prepare an empty Linux profile and 54 synthetic rows
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install --no-install-recommends -y xvfb xauth libgtk-3-0t64 libnotify4 libnss3 libxss1 libxtst6 xdg-utils libatspi2.0-0t64 libuuid1 libsecret-1-0 libasound2t64 libgbm1
+          npm ci --no-audit --no-fund
+          npm run build
+          node tools/third-party.mjs --check
+          git diff --exit-code HEAD --
+      - name: Install from the native community plugin manager and test the first table
+        shell: bash
+        run: |
+          set -euo pipefail
+          root=$(mktemp -d /tmp/buba-check.XXXXXXXX)
+          mkdir -p "$root"/{home,cache,config,data,tmp,runtime,appdata/obsidian}
+          chmod 700 "$root/runtime"
+          export HOME="$root/home" APPDATA="$root/appdata" TMPDIR="$root/tmp" TEMP="$root/tmp" TMP="$root/tmp"
+          export XDG_CONFIG_HOME="$root/config" XDG_DATA_HOME="$root/data" XDG_CACHE_HOME="$root/cache" XDG_RUNTIME_DIR="$root/runtime"
+          export OBSIDIAN_BIN="$root/app/opt/Obsidian/obsidian"
+          curl --fail --location --retry 3 --proto '=https' --tlsv1.2 --silent --show-error --output "$root/obsidian.deb" https://github.com/obsidianmd/obsidian-releases/releases/download/v1.15.1/obsidian_1.15.1_amd64.deb
+          echo "f77b6dfc8c040214f2febad2b1b9b051b6a838a47b0f4fb90a31cfcb79b8fcec  $root/obsidian.deb" | sha256sum -c -
+          dpkg-deb -x "$root/obsidian.deb" "$root/app"
+          cp "$root/app/opt/Obsidian/resources/obsidian.asar" "$APPDATA/obsidian/obsidian-1.15.1.asar"
+          xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24 -nolisten tcp" node --input-type=module - <<'SMOKE'
+          await (async function smoke(target,expected){
+           const fs=await import('node:fs'),{createHash}=await import('node:crypto'),{default:assert}=await import('node:assert/strict');
+           const {resolve}=await import('node:path');
+           const nap=ms=>new Promise(ok=>setTimeout(ok,ms));
+           const vault=resolve('Buba-testing');
+           const get=async url=>{const r=await fetch(url,{signal:AbortSignal.timeout(45000)});if(!r.ok)throw Error('Public metadata returned '+r.status+' for '+url);return await r.json()};
+           const listing=(await get('https://raw.githubusercontent.com/obsidianmd/obsidian-releases/master/community-plugins.json')).find(x=>x.id==='buba');
+           assert.equal(listing.repo.toLowerCase(),'opus721/obsidian-buba');
+           console.log('Community listing:',listing.id,listing.repo);
+           const pluginDir=resolve(vault,'.obsidian/plugins/buba');
+           const fixture=await (async function sampleVault(){
+            const fs=await import('node:fs');
+            const {resolve,dirname}=await import('node:path');
+            const {baseData}=await import('./src/core/bases/base.ts');
+            const {fieldData}=await import('./src/core/bases/fields.ts');
+            const {seededId}=await import('./src/core/bases/ids.ts');
+            const {noteText,toYaml}=await import('./src/core/bases/notion.ts');
+            const {newPageFrontmatter,orderPath,pagePath,FULL_WIDTH_KEY}=await import('./src/core/bases/pages.ts');
+            const {basePaths,fieldPath,rowPath,rowsFilter,VIEW_TYPE}=await import('./src/core/bases/paths.ts');
+            const {newRowFrontmatter}=await import('./src/core/bases/row.ts');
+            const time=Date.UTC(2026,0,1), id=label=>seededId(time,'buba-example-'+label);
+            const root=resolve('Buba-testing'),page=id('page'),tables=[],links=['A page with repeated labels in three tables.\n'],files=new Map();
+            const json=data=>JSON.stringify(data,null,2)+'\n';
+            const keys=[['Priority','priority'],['Amount','number'],['Code','text']];
+            let rowFile;
+            for(let i=0;i<3;i++){
+              const caption='Table '+(i+1),base=id(caption),paths=basePaths(base);
+              const embed=paths.dir+'/'+caption+'.base';
+              tables.push(base);links.push('![['+embed+']]\n');
+              files.set(paths.json,json(baseData({id:base,name:caption,parent:page,created:new Date(time).toISOString()})));
+              for(const [name,type] of keys){
+                const key=id(caption+'.'+name);
+                files.set(fieldPath(base,key),json(fieldData({id:key,prop:'note.'+name,type})));
+              }
+              const view={type:VIEW_TYPE,name:'Items',order:['Priority','title','Amount','Code'],groupBy:{property:'note.Priority',direction:'ASC'},columnSize:{'note.title':[300,164,452][i],'note.Priority':100,'note.Amount':120,'note.Code':150}};
+              files.set(embed,toYaml({filters:{and:[rowsFilter(base)]},views:[view]})+'\n');
+              for(let n=1;n<=18;n++){
+                const key=id(caption+'-'+n);
+                const label=(i+1)+'-'+n;
+                const row=newRowFrontmatter(key,time+i*100+n,n%2?'Tea':'Paper',{
+                  Priority:['urgent','high','low'][Math.floor((n-1)/6)],Amount:100*(i+1)+n,Code:label
+                });
+                const file=rowPath(base,key);
+                files.set(file,noteText(row,'Example '+label));
+                if(i===0&&n===3)rowFile=file;
+              }
+            }
+            const pageData=newPageFrontmatter(page,time,'Embedded tables',null);
+            pageData[FULL_WIDTH_KEY]=true;
+            files.set(pagePath(page),noteText(pageData,links.join('\n\n')));
+            files.set(orderPath(page),json({order:tables}));
+            if(files.size!==71||!rowFile)throw Error('Unexpected sample size');
+            if(process.env.GITHUB_ACTIONS==='true'){
+              if(process.cwd()!==process.env.GITHUB_WORKSPACE)throw Error('Requires a clean CI checkout');
+              fs.mkdirSync(root);
+              fs.mkdirSync(resolve(root,'.obsidian'));
+              for(const [key,content] of files){
+                const path=resolve(root,key);
+                if(!path.startsWith(root+'/'))throw Error('Invalid generated path');
+                fs.mkdirSync(dirname(path),{recursive:true});
+                fs.writeFileSync(path,content,{flag:'wx'});
+              }
+            }
+            return {page,rowFile,files:files.size};
+          })();
+           console.log('Prepared three synthetic tables:',fixture.files,'files');
+           const profile=resolve(process.env.TMPDIR,'obsidian-profile');
+           fs.mkdirSync(profile);
+           fs.writeFileSync(resolve(profile,'obsidian.json'),JSON.stringify({vaults:{'987abc1012109876':{path:vault,open:true,ts:Date.now()}}}),{flag:'wx'});
+           const {spawn}=await import('node:child_process');
+           const app=spawn(process.env.OBSIDIAN_BIN,[
+             '--user-data-dir='+profile,'--remote-debugging-address=127.0.0.1','--remote-debugging-port=9339',
+             '--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--disable-renderer-backgrounding','--disable-background-timer-throttling'
+           ],{stdio:'ignore'});
+           let tab;
+           for(let attempt=0;attempt<140&&!tab;attempt++){
+             if(app.exitCode!==null)throw Error('Obsidian exited during startup: '+app.exitCode);
+             await nap(500);
+             try{tab=(await get('http://127.0.0.1:9339/json/list')).find(t=>t.type==='page'&&t.url.startsWith('app://obsidian.md/'))}catch{}
+           }
+           if(!tab)throw Error('Obsidian did not open the test vault');
+           const ws=new WebSocket(tab.webSocketDebuggerUrl);
+           await new Promise((ok,fail)=>{ws.onopen=ok;ws.onerror=fail});
+           const pending=new Map();let seq=0;
+           ws.onmessage=event=>{const m=JSON.parse(event.data);const c=pending.get(m.id);if(!c)return;pending.delete(m.id);if(m.error)c.fail(Error(m.error.message));else c.ok(m.result)};
+           const send=(method,params={})=>new Promise((ok,fail)=>{const id=++seq;pending.set(id,{ok,fail});ws.send(JSON.stringify({id,method,params}))});
+           const run=async expression=>{const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true,timeout:90000});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description??r.exceptionDetails.text);return r.result.value};
+           const until=async (expr,checks=100)=>{for(let k=0;k<checks;k++){const v=await run(expr);if(v)return v;await nap(200)}throw Error('Timed out: '+expr)};
+           const click=async selector=>{
+            const pos=await run(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});if(!el)throw Error("No target");const r=el.getBoundingClientRect(),x=r.left+Math.min(30,r.width/2),y=r.top+r.height/2;if(!el.contains(document.elementFromPoint(x,y)))throw Error("Target is covered: "+[x,y,innerWidth,innerHeight,document.elementFromPoint(x,y)?.className]);return {x,y}})()`);
+            for(const type of ['mouseMoved','mousePressed','mouseReleased'])await send('Input.dispatchMouseEvent',{type,...pos,button:type==='mouseMoved'?'none':'left',clickCount:type==='mouseMoved'?0:1,buttons:type==='mousePressed'?1:0});
+           };
+           const key=async(key,code,modifiers=0)=>{for(const type of ['keyDown','keyUp'])await send('Input.dispatchKeyEvent',{type,key,code:key==='a'?'KeyA':key,windowsVirtualKeyCode:code,nativeVirtualKeyCode:code,modifiers})};
+           const readRows=()=>run(`(async()=>{const a={};for(const f of app.vault.getMarkdownFiles().filter(f=>f.path.includes('/rows/')&&f.path.startsWith('__buba-data/bases/')))a[f.path]=await app.vault.read(f);return a})()`);
+           const install=async version=>{
+            const manifest=await get('https://github.com/'+listing.repo+'/releases/download/'+version+'/manifest.json');
+            assert.equal(manifest.id,'buba');assert.equal(manifest.version,version);
+            const ok=await run(`(async()=>{const manager=app.plugins;if(!manager.isEnabled())await manager.setEnable(true);if(typeof manager.installPlugin!=='function')throw Error("No native installer");return await manager.installPlugin(${JSON.stringify(listing.repo)},${JSON.stringify(version)},${JSON.stringify(manifest)})})()`);
+            console.log('Native installer returned',version,ok);assert.notEqual(ok,false);
+            
+            for(const [name,hash] of Object.entries(expected[version])){
+             const bytes=fs.readFileSync(resolve(pluginDir,name));
+             const asset=await fetch('https://github.com/'+listing.repo+'/releases/download/'+version+'/'+name,{signal:AbortSignal.timeout(45000)});
+             assert(asset.ok);
+             const remote=Buffer.from(await asset.arrayBuffer());
+             const digest=buf=>createHash('sha256').update(buf).digest('hex');
+             assert.equal(digest(remote),hash,name+' GitHub release checksum');
+             const installed=name==='main.js'?Buffer.concat([remote,Buffer.from(String.fromCharCode(10)+'/* nosourcemap */')]):remote;
+             assert(bytes.equals(installed),name+' full native payload match including the exact Obsidian marker');
+             console.log('Exact installed checksum',name,digest(bytes));
+            }
+            const active=await run(`(async()=>{const p=app.plugins;await p.loadManifests();if(!p.enabledPlugins.has('buba'))await p.enablePluginAndSave('buba');return p.manifests.buba.version})()`);
+            assert.equal(active,version);
+            console.log('Awaiting startup for version',version,await run("({loaded:app.plugins.plugins.buba?.manifest?.version,enabled:app.plugins.enabledPlugins.has('buba'),started:app.plugins.plugins.buba?.basesStart?.done})"));
+            await until(`app.plugins.plugins.buba?.manifest?.version===${JSON.stringify(version)} && app.plugins.plugins.buba.basesStart?.done && app.metadataCache.inProgressTaskCount===0`,900);
+            console.log('Loaded Buba',version,'with three verified assets');
+           };
+           try{
+            await until('window.app?.workspace?.layoutReady===true',450);
+            const identity=await run(`({vault:app.vault.adapter.getBasePath(),profile:(require('electron').remote??require('@electron/remote')).app.getPath('userData')})`);
+            assert.equal(identity.vault,vault);assert.equal(identity.profile,profile);assert.equal(await run("(require('electron').remote??require('@electron/remote')).process.pid"),app.pid);
+            await run(`(()=>{const win=(require('electron').remote??require('@electron/remote')).getCurrentWindow();if(win.isMaximized())win.unmaximize();win.setSize(1500,930);return true})()`);
+            const closeFirstRun=async()=>{for(let i=0;i<3;i++){
+             const modal=await run("document.querySelector('.modal-container .modal')?.innerText?.slice(0,100)");
+             if(!modal)return;
+             console.log('Dismissing first-run dialog with Escape',modal);
+             await key('Escape',27);await nap(500);
+            }};
+            await install('1.7.8');
+            await nap(1500);
+            await closeFirstRun();
+            const before=await readRows();assert.equal(Object.keys(before).length,54);
+            if(target==='1.7.9'){
+             await run("app.plugins.disablePluginAndSave('buba')");
+             for(const [name,sha] of Object.entries(expected[target])){
+              const bytes=fs.readFileSync(resolve(name));
+              assert.equal(createHash('sha256').update(bytes).digest('hex'),sha);
+              fs.writeFileSync(resolve(pluginDir,name),bytes);
+             }
+             const loaded=await run("(async()=>{const p=app.plugins;await p.loadManifests();await p.enablePluginAndSave('buba');return p.plugins.buba?.manifest?.version})()");
+             assert.equal(loaded,target);
+             await until("app.plugins.plugins.buba?.basesStart?.done && app.metadataCache.inProgressTaskCount===0",900);
+             console.log('Loaded Buba',loaded,'from the verified public source build in the synthetic vault');
+             await nap(1500);
+             assert.deepEqual(await readRows(),before);
+             console.log('Update preserved all 54 synthetic rows');
+            }
+            await closeFirstRun();
+            await run(`app.commands.executeCommandById('buba:open')`);
+            await nap(450);await closeFirstRun();
+            const selector='.tree-item-self[data-kind="page"][data-id="'+fixture.page+'"]';
+            await until('!!document.querySelector('+JSON.stringify(selector)+')');await nap(700);
+            await click(selector);await until("!!document.querySelector('.buba-doc-page .buba-base-row')");await nap(1100);
+            const path=fixture.rowFile;
+            assert(Object.hasOwn(before,path));
+            const row='.buba-base-row[data-buba-open="'+path+'"] ';
+            const offset=()=>run("document.querySelector('.buba-base-page-main').scrollTop");
+            const at=await offset();
+            await click(row+'.buba-base-cell[data-type="number"] .buba-base-num');await nap(700);
+            const focus=await run(`({cell:document.activeElement.closest('.buba-base-cell')?.dataset.type,row:document.activeElement.closest('.buba-base-row')?.dataset.bubaOpen})`);
+            console.log('Edit amount: initial offset',at,'final offset',await offset(),'cell',focus.cell,'correct row',focus.row===path);
+            if(target==='1.7.8'){
+             assert.notEqual(focus.row,path);assert((await offset())>at+100);
+             console.log('Reproduced the previous focus and scroll issue');
+            }
+            if(target==='1.7.9'){
+             assert.equal(focus.cell,'number');assert.equal(focus.row,path);assert.equal(await offset(),at);
+             await key('Escape',27);await nap(350);
+             await click(row+'.buba-base-cell[data-type="title"] .buba-base-title-text');await nap(500);
+             const title=await run(`(()=>{const f=document.activeElement,c=f.closest('.buba-base-cell'),r=f.getBoundingClientRect(),btn=c.querySelector('button.buba-base-open').getBoundingClientRect();return {type:c.dataset.type,width:r.width,gap:btn.left-r.right,row:c.closest('.buba-base-row').dataset.bubaOpen}})()`);
+             console.log('Title geometry',title.width,title.gap);assert.equal(title.type,'title');assert.equal(title.row,path);assert(title.width>190&&title.gap>=0&&title.gap<=8);assert.equal(await offset(),at);
+             await key('a',65,2);await send('Input.insertText',{text:'Updated synthetic row 3'});await key('Enter',13);await nap(1000);
+             const after=await readRows();assert.equal(Object.keys(after).length,54);assert.deepEqual(Object.keys(after).filter(p=>before[p]!==after[p]),[path]);assert(after[path].includes('Updated synthetic row 3'));
+             console.log('Saved only intended row 3 in table 1, all other 53 preserved');
+             await run("app.workspace.getLeaf(false).setViewState({type:'empty',active:true})");await nap(850);
+             await click(selector);await until("!!document.querySelector('.buba-doc-page .buba-base-row')");await nap(850);
+             const titleSelector=row+'.buba-base-cell[data-type="title"] .buba-base-title-text';
+             assert.equal(await run('document.querySelector('+JSON.stringify(titleSelector)+')?.textContent'),'Updated synthetic row 3');
+             assert.deepEqual(await readRows(),after);console.log('Reopen confirmed',target);
+            }
+           }finally{ws.close();app.kill('SIGTERM')}
+          })("1.7.9",{"1.7.8":{"main.js":"07b9ce8b47dcfad4260f3c6d594ed3b052b3d268f7edff8aabff00d5000190a9","styles.css":"3195bb6832a9813fd0df2ecf425d9c8e888185fae3c41c1d37f7a7c90474689f","manifest.json":"e012ff18cb7fa22bb77a19598825cc0c3a2df1d7487d51adb7a1c876bff944f6"},"1.7.9":{"main.js":"a843f0cd433cc9091c6f87caa871dbb7b4a43d071fc0e9fbff5c29183d18b74d","styles.css":"3d0f198a1cabd9742d0771ca3dd41fd7acd18695d648f4fc49d47334e365f160","manifest.json":"cacf92a054660532bcbb323d7375514ed6caffbd9cfac70b5c955490ccdec1f7"}});
+          SMOKE
