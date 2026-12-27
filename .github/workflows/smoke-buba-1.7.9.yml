@@ -212,7 +212,7 @@ jobs:
              await click(row+'.buba-base-cell[data-type="title"] .buba-base-title-text');await nap(500);
              const title=await run(`(()=>{const f=document.activeElement,c=f.closest('.buba-base-cell'),r=f.getBoundingClientRect(),btn=c.querySelector('button.buba-base-open').getBoundingClientRect();return {type:c.dataset.type,width:r.width,gap:btn.left-r.right,row:c.closest('.buba-base-row').dataset.bubaOpen}})()`);
              console.log('Title geometry',title.width,title.gap);assert.equal(title.type,'title');assert.equal(title.row,path);assert(title.width>190&&title.gap>=0&&title.gap<=8);assert.equal(await offset(),at);
-             await key('a',65,2);await send('Input.insertText',{text:'Updated synthetic row 3'});await key('Enter',13);await nap(1000);
+             await key('a',65,2);await send('Input.insertText',{text:'Updated synthetic row 3'});await key('Tab',9);await nap(1000);
              const after=await readRows();assert.equal(Object.keys(after).length,54);assert.deepEqual(Object.keys(after).filter(p=>before[p]!==after[p]),[path]);assert(after[path].includes('Updated synthetic row 3'));
              console.log('Saved only intended row 3 in table 1, all other 53 preserved');
              await run("app.workspace.getLeaf(false).setViewState({type:'empty',active:true})");await nap(850);
@@ -220,6 +220,14 @@ jobs:
              const titleSelector=row+'.buba-base-cell[data-type="title"] .buba-base-title-text';
              assert.equal(await run('document.querySelector('+JSON.stringify(titleSelector)+')?.textContent'),'Updated synthetic row 3');
              assert.deepEqual(await readRows(),after);console.log('Reopen confirmed',target);
+             await click(titleSelector);await nap(350);
+             await key('Enter',13);await nap(1400);
+             const withNew=await readRows();
+             const created=Object.keys(withNew).filter(k=>!Object.hasOwn(after,k));
+             assert.equal(Object.keys(withNew).length,55);assert.equal(created.length,1);
+             assert.equal(created[0].split('/rows/')[0],path.split('/rows/')[0]);
+             for(const [p,bytes] of Object.entries(after))assert.equal(withNew[p],bytes);
+             console.log('Enter created one new row in the same table and preserved all 54 existing rows');
             }
            }finally{ws.close();app.kill('SIGTERM')}
           })("1.7.9",{"1.7.8":{"main.js":"07b9ce8b47dcfad4260f3c6d594ed3b052b3d268f7edff8aabff00d5000190a9","styles.css":"3195bb6832a9813fd0df2ecf425d9c8e888185fae3c41c1d37f7a7c90474689f","manifest.json":"e012ff18cb7fa22bb77a19598825cc0c3a2df1d7487d51adb7a1c876bff944f6"},"1.7.9":{"main.js":"a843f0cd433cc9091c6f87caa871dbb7b4a43d071fc0e9fbff5c29183d18b74d","styles.css":"3d0f198a1cabd9742d0771ca3dd41fd7acd18695d648f4fc49d47334e365f160","manifest.json":"cacf92a054660532bcbb323d7375514ed6caffbd9cfac70b5c955490ccdec1f7"}});
