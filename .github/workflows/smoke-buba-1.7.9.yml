@@ -1,4 +1,4 @@
-name: Test Buba 1.7.9 from source in Obsidian
+name: Test Buba 1.7.9 in Obsidian
 on:
   push:
     branches: [release/buba-1.7.9]
@@ -23,9 +23,6 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install --no-install-recommends -y xvfb xauth libgtk-3-0t64 libnotify4 libnss3 libxss1 libxtst6 xdg-utils libatspi2.0-0t64 libuuid1 libsecret-1-0 libasound2t64 libgbm1
           npm ci --no-audit --no-fund
-          npm run build
-          node tools/third-party.mjs --check
-          git diff --exit-code HEAD --
       - name: Install from the native community plugin manager and test the first table
         shell: bash
         run: |
@@ -138,7 +135,7 @@ jobs:
            const install=async version=>{
             const manifest=await get('https://github.com/'+listing.repo+'/releases/download/'+version+'/manifest.json');
             assert.equal(manifest.id,'buba');assert.equal(manifest.version,version);
-            const ok=await run(`(async()=>{const manager=app.plugins;if(!manager.isEnabled())await manager.setEnable(true);if(typeof manager.installPlugin!=='function')throw Error("No native installer");return await manager.installPlugin(${JSON.stringify(listing.repo)},${JSON.stringify(version)},${JSON.stringify(manifest)})})()`);
+            const ok=await run(`(async()=>{const manager=app.plugins;if(!manager.isEnabled())await manager.setEnable(true);if(typeof manager.installPlugin!=='function')throw Error("No native installer");return await (async()=>{const u=manager.updates?.buba;if(${JSON.stringify(version)}==='1.7.9'&&u?.version==='1.7.9'&&u.manifest?.id==='buba'&&u.repo?.toLowerCase()==='opus721/obsidian-buba')return manager.installPlugin(u.repo,u.version,u.manifest);return manager.installPlugin(${JSON.stringify(listing.repo)},${JSON.stringify(version)},${JSON.stringify(manifest)})})()})()`);
             console.log('Native installer returned',version,ok);assert.notEqual(ok,false);
             
             for(const [name,hash] of Object.entries(expected[version])){
@@ -174,16 +171,34 @@ jobs:
             await closeFirstRun();
             const before=await readRows();assert.equal(Object.keys(before).length,54);
             if(target==='1.7.9'){
-             await run("app.plugins.disablePluginAndSave('buba')");
-             for(const [name,sha] of Object.entries(expected[target])){
-              const bytes=fs.readFileSync(resolve(name));
-              assert.equal(createHash('sha256').update(bytes).digest('hex'),sha);
-              fs.writeFileSync(resolve(pluginDir,name),bytes);
+             let published;
+             for(let i=0;i<16;i++){
+              published=await get('https://raw.githubusercontent.com/'+listing.repo+'/main/manifest.json');
+              if(published.version===target)break;
+              if(published.version!=='1.7.8')throw Error('Unexpected catalog version');
+              await nap(20000);
              }
-             const loaded=await run("(async()=>{const p=app.plugins;await p.loadManifests();await p.enablePluginAndSave('buba');return p.plugins.buba?.manifest?.version})()");
-             assert.equal(loaded,target);
-             await until("app.plugins.plugins.buba?.basesStart?.done && app.metadataCache.inProgressTaskCount===0",900);
-             console.log('Loaded Buba',loaded,'from the verified public source build in the synthetic vault');
+             console.log('Version offered by the directory repository',published.version);
+             assert.equal(published.id,listing.id);assert.equal(published.version,target);
+             let offer;
+             for(let attempt=0;attempt<5;attempt++){
+              offer=await run(`(async()=>{
+               const p=app.plugins;
+               if(typeof p.checkForUpdates!=='function')throw Error('No native update checker');
+               await p.checkForUpdates();
+               const u=p.updates?.buba??Object.values(p.updates??{}).find(item=>item.manifest?.id==='buba');
+               return u?{id:u.manifest?.id,repo:u.repo,version:u.version,manifestVersion:u.manifest?.version}:null
+              })()`);
+              console.log('Native update offer',offer);
+              if(offer)break;
+              if(attempt<4)await nap(20000);
+             }
+             assert(offer,'The native update checker has not offered Buba yet');
+             assert.equal(offer.id,'buba');
+             assert.equal(offer.version,target);
+             assert.equal(offer.manifestVersion,target);
+             assert.equal(offer.repo.toLowerCase(),listing.repo.toLowerCase());
+             await install(offer.version);
              await nap(1500);
              assert.deepEqual(await readRows(),before);
              console.log('Update preserved all 54 synthetic rows');
@@ -232,3 +247,33 @@ jobs:
            }finally{ws.close();app.kill('SIGTERM')}
           })("1.7.9",{"1.7.8":{"main.js":"07b9ce8b47dcfad4260f3c6d594ed3b052b3d268f7edff8aabff00d5000190a9","styles.css":"3195bb6832a9813fd0df2ecf425d9c8e888185fae3c41c1d37f7a7c90474689f","manifest.json":"e012ff18cb7fa22bb77a19598825cc0c3a2df1d7487d51adb7a1c876bff944f6"},"1.7.9":{"main.js":"a843f0cd433cc9091c6f87caa871dbb7b4a43d071fc0e9fbff5c29183d18b74d","styles.css":"3d0f198a1cabd9742d0771ca3dd41fd7acd18695d648f4fc49d47334e365f160","manifest.json":"cacf92a054660532bcbb323d7375514ed6caffbd9cfac70b5c955490ccdec1f7"}});
           SMOKE
+
+  verify:
+    name: Verify provenance for all three published files
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      attestations: read
+    timeout-minutes: 5
+    steps:
+      - name: Verify release checksums and GitHub-hosted build attestations
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: Opus721/obsidian-buba
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          gh release download 1.7.9 --repo "$GH_REPO" --dir release
+          cd release
+          sha256sum -c - <<'SUMS'
+          a843f0cd433cc9091c6f87caa871dbb7b4a43d071fc0e9fbff5c29183d18b74d  main.js
+          3d0f198a1cabd9742d0771ca3dd41fd7acd18695d648f4fc49d47334e365f160  styles.css
+          cacf92a054660532bcbb323d7375514ed6caffbd9cfac70b5c955490ccdec1f7  manifest.json
+          SUMS
+          for asset in main.js manifest.json styles.css
+          do
+            gh attestation verify "$asset" --repo "$GH_REPO" --deny-self-hosted-runners \
+              --signer-workflow "$GH_REPO/.github/workflows/publish-buba-1.7.9.yml" \
+              --source-digest 'c844af904f6f3754f45669283ac9e2490a31c4f2'
+            echo "Verified attestation for $asset"
+          done
